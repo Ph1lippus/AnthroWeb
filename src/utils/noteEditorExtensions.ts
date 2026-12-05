@@ -2,6 +2,8 @@ import { Extension } from '@tiptap/core';
 import { Plugin, PluginKey, TextSelection } from '@tiptap/pm/state';
 import { ReplaceStep, ReplaceAroundStep } from '@tiptap/pm/transform';
 import { Fragment } from '@tiptap/pm/model';
+import type { Node as PMNode } from '@tiptap/pm/model';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import StarterKit from '@tiptap/starter-kit';
 import Placeholder from '@tiptap/extension-placeholder';
 import TaskList from '@tiptap/extension-task-list';
@@ -39,6 +41,7 @@ import {
     unwrapDetails,
 } from './noteToggle';
 import { TabIndent, TAB_SIZE } from './noteTabIndent';
+import { alarmOccurrenceAt, parseAlarmLine } from './noteAlarmParser';
 
 import { createLowlight } from 'lowlight';
 import bash from 'highlight.js/lib/languages/bash';
@@ -999,6 +1002,161 @@ const StrayEmptyParagraphCleanup = Extension.create({
     },
 });
 
+/**
+ * A quiet bell and a tinted time beside every recognised `@` time block.
+ *
+ * The parser already decides what counts as an alarm; this only draws the
+ * verdict. Doing it in the document rather than in the surrounding React tree
+ * means the mark follows the text as it is edited, and it is still there after a
+ * reload without anything having to re-parse in an effect.
+ *
+ * A widget decoration, not a mark or a node, so nothing about it is saved. The
+ * stored HTML stays exactly what was typed; if the feature were switched off
+ * tomorrow, the pages would be unchanged.
+ *
+ * The text-offset-to-document-position map is necessary because a block can
+ * contain inline leaves (a hard break, an inline image) whose characters are not
+ * one-to-one with document positions. Walking the inline content and recording
+ * where each character actually sits is what keeps the badge attached to the
+ * right time instead of drifting by the length of whatever came before it.
+ *
+ * Time passing is part of the decoration, not part of the document. A block
+ * whose start has already gone by today has its title dimmed, which is the only
+ * on-screen difference between "this will ring" and "this already has". The
+ * clock is re-read on a slow timer so a note left open all afternoon does not
+ * keep claiming its morning alarms are still ahead.
+ */
+const NoteAlarmBadges = Extension.create({
+    name: 'noteAlarmBadges',
+
+    addProseMirrorPlugins() {
+        const build = (doc: PMNode, now: number): DecorationSet => {
+            const decorations: Decoration[] = [];
+            const nowDate = new Date(now);
+
+            doc.descendants((node, pos) => {
+                if (!node.isTextblock) return true;
+
+                const chars: string[] = [];
+                const positions: number[] = [];
+                node.descendants((child, childPos) => {
+                    const absolute = pos + 1 + childPos;
+                    if (child.isText) {
+                        const text = child.text ?? '';
+                        for (let i = 0; i < text.length; i++) {
+                            chars.push(text[i]);
+                            positions.push(absolute + i);
+                        }
+                    } else if (child.isLeaf) {
+                        // Hard breaks and inline atoms are line-ish content that
+                        // the parser must not see as part of the nearby title.
+                        chars.push('\n');
+                        positions.push(absolute);
+                    }
+                });
+
+                const text = chars.join('');
+                if (!text.includes('@')) return false;
+
+                let lineStart = 0;
+                while (lineStart <= text.length) {
+                    const breakAt = text.indexOf('\n', lineStart);
+                    const lineEnd = breakAt === -1 ? text.length : breakAt;
+                    const line = text.slice(lineStart, lineEnd);
+                    const match = parseAlarmLine(line);
+
+                    if (match && match.matchEnd > match.matchStart) {
+                        const timeStart = positions[lineStart + match.matchStart];
+                        const lastTimeChar = positions[lineStart + match.matchEnd - 1];
+                        const passed = now >= alarmOccurrenceAt(match, nowDate);
+
+                        if (timeStart !== undefined && lastTimeChar !== undefined) {
+                            decorations.push(
+                                Decoration.inline(timeStart, lastTimeChar + 1, {
+                                    class: passed
+                                        ? 'note-alarm-time note-alarm-time--past'
+                                        : 'note-alarm-time',
+                                }),
+                            );
+
+                            // The title is dimmed rather than struck through: a
+                            // passed block is still useful text, it has just
+                            // stopped being something that will ring. The
+                            // range starts at the end of the time so the
+                            // separator fades with the title instead of
+                            // staying as the brightest mark on the line.
+                            if (match.titleEnd > match.titleStart) {
+                                const titleFrom = positions[lineStart + match.matchEnd];
+                                const titleLast = positions[lineStart + match.titleEnd - 1];
+                                if (titleFrom !== undefined && titleLast !== undefined) {
+                                    decorations.push(
+                                        Decoration.inline(titleFrom, titleLast + 1, {
+                                            class: passed
+                                                ? 'note-alarm-title note-alarm-title--past'
+                                                : 'note-alarm-title',
+                                        }),
+                                    );
+                                }
+                            }
+
+                            const badge = document.createElement('span');
+                            badge.className = passed
+                                ? 'note-alarm-badge note-alarm-badge--past'
+                                : 'note-alarm-badge';
+                            badge.setAttribute('aria-hidden', 'true');
+                            badge.innerHTML =
+                                '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+                            decorations.push(
+                                Decoration.widget(timeStart, badge, {
+                                    side: -1,
+                                    ignoreSelection: true,
+                                }),
+                            );
+                        }
+                    }
+
+                    if (breakAt === -1) break;
+                    lineStart = breakAt + 1;
+                }
+
+                // Already consumed this block's inline content.
+                return false;
+            });
+
+            return DecorationSet.create(doc, decorations);
+        };
+
+        return [
+            new Plugin({
+                key: new PluginKey('noteAlarmBadges'),
+                props: {
+                    decorations(state) {
+                        return build(state.doc, Date.now());
+                    },
+                },
+                view(editorView) {
+                    // Decorations only recompute when the state changes, so a
+                    // note that sits untouched across an alarm's start time
+                    // would keep the title bright forever. Re-reading the clock
+                    // is enough; the transaction has no steps, so it cannot
+                    // dirty the document or the undo stack.
+                    const timer = window.setInterval(() => {
+                        editorView.dispatch(
+                            editorView.state.tr.setMeta('noteAlarmClock', Date.now()),
+                        );
+                    }, 30_000);
+
+                    return {
+                        destroy() {
+                            window.clearInterval(timer);
+                        },
+                    };
+                },
+            }),
+        ];
+    },
+});
+
 /* ------------------------------------------------------------------ *
  * Extension set
  * ------------------------------------------------------------------ */
@@ -1119,6 +1277,9 @@ export const buildNoteExtensions = ({
     // so a row cannot grow a blank line. Runs as a transaction, not a
     // load-time DOMParser pass, to avoid re-serialising the document.
     StrayEmptyParagraphCleanup,
+    // A bell beside every `@` time block, drawn as a decoration so the saved
+    // page keeps only the text that was typed.
+    NoteAlarmBadges,
     // Backspace and Delete at the edges of a toggle's label. Ahead of ListItem and
     // TaskItem in the keymap for the same reason ExitEmptyListItem is.
     LiftToggleOnBackspace,

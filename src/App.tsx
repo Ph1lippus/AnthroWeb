@@ -14,6 +14,7 @@ import { LoadingBarProvider } from './hooks/useLoadingBar'
 import { ConfirmModalProvider } from './hooks/useConfirmModal'
 import AppLockGate from './Components/Security/AppLockGate'
 import { TimerEngineProvider } from './hooks/useTimerEngine'
+import { NoteAlarmProvider } from './hooks/useNoteAlarms'
 import { useBootFetchHandoff, useBootHold, dismissBootScreenImmediate } from './services/bootScreen'
 import { useAuthSession } from './hooks/useAuthSession'
 import { useNightTheme } from './hooks/useNightTheme'
@@ -234,6 +235,13 @@ const AuthenticatedApp: React.FC = () => {
                 re-mounting it on every navigation, which drops a tip that was
                 up as the page changes underneath it. */}
             <TipLayer />
+            {/* Note alarms have to outlive the Notes route: the whole point is
+                to be reminded while somewhere else in the app, and a scheduler
+                mounted in the workspace would be gone the moment you navigated
+                away from the page that set it. It sits below the lock gate, so
+                a locked keyring cannot read note text, and it does not fetch
+                anything until at least one page has alarms switched on. */}
+            <NoteAlarmProvider />
             <UpdateModal />
             <Suspense fallback={<RouteLoadingFallback />}>
             <Routes location={deferredLocation}>

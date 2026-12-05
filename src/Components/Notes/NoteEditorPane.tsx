@@ -17,6 +17,7 @@ import {
     X,
 } from 'lucide-react';
 import NoteToc from './NoteToc';
+import NoteAlarmPill from './NoteAlarmPill';
 import NoteIconBadge from './NoteIconBadge';
 import NoteColorPicker from './NoteColorPicker';
 import NoteIconPicker from './NoteIconPicker';
@@ -34,6 +35,7 @@ import { noteAncestors } from '../../utils/noteTree';
 import { copyNoteAsMarkdown, downloadNoteHtml, downloadNoteMarkdown } from '../../utils/noteExport';
 import { resolveNoteColor } from '../../utils/noteColors';
 import { resolveNoteIcon } from '../../utils/noteIcons';
+import { clearLiveNote, publishLiveNote } from '../../utils/noteAlarmLive';
 import {
     absoluteTime,
     isBlankNote,
@@ -292,6 +294,22 @@ const NoteEditorPane: React.FC<NoteEditorPaneProps> = ({
         scheduleSave(titleRef.current, value);
     };
 
+    // Keep the alarm scheduler looking at the text currently on screen, not at
+    // the last autosaved copy. The scheduler debounces this itself, so publishing
+    // on every keystroke is only a map write and a notification.
+    useEffect(() => {
+        if (!note.id) return;
+        publishLiveNote(note.id, title, content);
+    }, [note.id, title, content]);
+
+    // The pane is keyed by note id, so switching pages unmounts this one. The
+    // overlay belongs to the open page only; left behind it would out-vote the
+    // freshly loaded copy of the note being switched to.
+    useEffect(() => {
+        if (!note.id) return;
+        return () => clearLiveNote(note.id!);
+    }, [note.id]);
+
     const handleColor = (color: string) => {
         if (color !== localColor) setLocalColor(color);
         updateAppearance.mutate(
@@ -422,6 +440,14 @@ return (
                         <ChevronLeft size={13} />
                         Pages
                     </button>
+                )}
+
+                {/* First in the row, with `margin-right: auto` holding the
+                    rest of the controls against the right edge. It is the one
+                    control here that is about the page's schedule rather than
+                    its appearance, so it leads. */}
+                {note.id && (
+                    <NoteAlarmPill noteId={note.id} title={title} content={content} />
                 )}
 
                 <div className="note-pane-actions">

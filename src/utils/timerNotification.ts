@@ -31,6 +31,12 @@
 export interface TimerNotification {
     title: string;
     body: string;
+    /**
+     * Notification slot. A later alert with the same tag replaces an earlier
+     * one rather than stacking under it. Defaults to the timer's own slot so
+     * existing callers keep their behaviour; note alarms use their own.
+     */
+    tag?: string;
 }
 
 /**
@@ -77,7 +83,7 @@ export async function requestNotificationPermission(): Promise<NotificationPermi
  * puts an overlay on the page, and none of that should be lost because the one
  * channel the user cannot see failed.
  */
-export async function showNotification({ title, body }: TimerNotification): Promise<void> {
+export async function showNotification({ title, body, tag }: TimerNotification): Promise<void> {
     if (!notifyGranted()) return;
 
     const options: NotificationOptions = {
@@ -89,7 +95,7 @@ export async function showNotification({ title, body }: TimerNotification): Prom
         // One slot, not a stack: a later alert replaces an earlier one rather
         // than sitting above it, and an interval crossing a phase boundary does
         // not leave the previous phase's banner on screen.
-        tag: 'anthroweb-timer',
+        tag: tag ?? 'anthroweb-timer',
     };
 
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
