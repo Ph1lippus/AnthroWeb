@@ -41,6 +41,15 @@ export interface AlarmLineMatch {
 
 /** One block, resolved and ready to schedule or render. */
 export interface ParsedNoteAlarm {
+    /**
+     * Ordinal among the recognised blocks in this note, from zero.
+     *
+     * The editor walks its document and numbers the same blocks the same way,
+     * which is what lets follow mode map "the next alarm" back to a line without
+     * depending on exact text offsets between the saved HTML and the live
+     * ProseMirror tree.
+     */
+    index: number;
     startMinutes: MinuteOfDay;
     endMinutes: MinuteOfDay | null;
     /** The task title, or the note title / "Alarm" when the line had none. */
@@ -182,6 +191,7 @@ export function parseNoteAlarms(
 
         if (match) {
             current = {
+                index: alarms.length,
                 startMinutes: match.startMinutes,
                 endMinutes: match.endMinutes,
                 title: match.title || fallbackTitle,

@@ -27,6 +27,11 @@ const {
     alarmOccurrenceAt,
 } = await import('../src/utils/noteAlarmParser.ts');
 const { htmlToAlarmLines } = await import('../src/utils/noteAlarmHtml.ts');
+const {
+    selectAlarmTargets,
+    alarmTargetKey,
+    ALARM_RECENT_MS,
+} = await import('../src/utils/noteAlarmTarget.ts');
 
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost/' });
 globalThis.DOMParser = dom.window.DOMParser;
@@ -160,6 +165,20 @@ same(
     ['one', 'two', 'three'],
 );
 
+same(
+    'blocks are numbered in document order, skipping non-alarm lines',
+    parseNoteAlarms([
+        'Intro',
+        '',
+        '@0900 - First',
+        'detail',
+        '@1200 - Second',
+        '',
+        '@1500 - Third',
+    ]).map(alarm => alarm.index),
+    [0, 1, 2],
+);
+
 // ============================================================================
 // THE DOCUMENT
 // ============================================================================
@@ -234,6 +253,59 @@ check(
 const day = new Date(2026, 11, 5, 8, 0, 0);
 same('the occurrence lands on the given day at the parsed time', alarmOccurrenceAt({ startMinutes: 675 }, day), new Date(2026, 11, 5, 11, 15, 0).getTime());
 same('the local date key is the calendar day, not UTC', localDateKey(day), '2026-12-05');
+
+// ============================================================================
+// THE TARGET
+// ============================================================================
+
+console.log('\n== the current target is the fired block, then the next one ==');
+
+const targetAlarms = parseNoteAlarms([
+    '@1115 - Water setup',
+    '@1200 - Lunch',
+    '@1300 - Standup',
+]);
+
+const beforeFirst = new Date(2026, 11, 5, 11, 0, 0).getTime();
+const first = selectAlarmTargets(targetAlarms, beforeFirst);
+same('before the first alarm the next block is the target', first.target?.alarm.index, 0);
+check('nothing has fired before the first alarm', first.recent === null);
+same('the countdown points at the first start', first.upcoming?.alarm.startMinutes, 675);
+
+const justFired = new Date(2026, 11, 5, 11, 15, 5).getTime();
+const fired = selectAlarmTargets(targetAlarms, justFired);
+same('a just-fired block becomes the target', fired.target?.alarm.index, 0);
+check('the target is marked as fired', fired.target?.fired === true);
+same('the next block is still known as upcoming', fired.upcoming?.alarm.index, 1);
+
+const windowClosed = new Date(2026, 11, 5, 11, 15, 15).getTime();
+const movedOn = selectAlarmTargets(targetAlarms, windowClosed);
+same('after the recent window the target moves to the next block', movedOn.target?.alarm.index, 1);
+check('the recent block is no longer current', movedOn.recent === null);
+same(
+    'the recent window boundary is exclusive on the far side',
+    selectAlarmTargets(
+        targetAlarms,
+        new Date(2026, 11, 5, 11, 15, 0).getTime() + ALARM_RECENT_MS - 1,
+    ).target?.alarm.index,
+    0,
+);
+
+const afterAll = new Date(2026, 11, 5, 14, 0, 0).getTime();
+const noneLeft = selectAlarmTargets(targetAlarms, afterAll);
+check('with nothing upcoming there is no target', noneLeft.target === null);
+
+const firstKey = alarmTargetKey('note-1', first.target);
+const firedKey = alarmTargetKey('note-1', fired.target);
+const nextKey = alarmTargetKey('note-1', movedOn.target);
+check('firing changes the follow key even though the block is the same', firstKey !== firedKey);
+check('moving to the next block changes the follow key', firedKey !== nextKey);
+check('no target has no key', alarmTargetKey('note-1', null) === null);
+same(
+    'the key names the note, the block ordinal and the occurrence',
+    firedKey,
+    `note-1|0|${new Date(2026, 11, 5, 11, 15, 0).getTime()}|fired`,
+);
 
 console.log(`\n${fail === 0 ? 'ALL PASS' : 'FAILURES'}: ${pass} passed, ${fail} failed\n`);
 process.exit(fail === 0 ? 0 : 1);

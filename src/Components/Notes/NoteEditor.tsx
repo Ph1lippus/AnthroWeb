@@ -36,6 +36,7 @@ import {
     buildTableCommands,
 } from '../../utils/noteBlockMenuItems';
 import { normalizeNoteHtml } from '../../utils/noteContent';
+import { collectAlarmDocEntries } from '../../utils/noteAlarmDoc';
 import { handleMarkdownPaste } from '../../utils/notePaste';
 import BlockMenu from './BlockMenu';
 import type { BlockMenuRef } from './BlockMenu';
@@ -66,6 +67,16 @@ export interface NoteEditorHandle {
     openBlockMenu: (anchor: DOMRect) => void;
     /** Apply (or remove, when url is null/empty) a link to the current selection. */
     setLink: (url: string | null) => void;
+    /**
+     * Scroll the note pane to the alarm with this ordinal.
+     *
+     * Deliberately not `scrollIntoView`: it would move the caret and can scroll
+     * the whole page on some browsers. This only changes the pane's scroll
+     * offset, so it works while the reader is typing somewhere else. Returns
+     * false when the editor or the block is not ready yet, which is the pane's
+     * cue to retry after the lazy editor mounts.
+     */
+    scrollToAlarm: (alarmIndex: number) => boolean;
 }
 
 /** Everything the block menu needs, resolved once at the moment it opens. */
@@ -722,6 +733,41 @@ const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function NoteEd
                 } else {
                     editor.chain().focus().setLink({ href: trimmed }).run();
                 }
+            },
+            scrollToAlarm: alarmIndex => {
+                if (!editor || editor.isDestroyed) return false;
+
+                const entry = collectAlarmDocEntries(editor.state.doc)
+                    .find(candidate => candidate.index === alarmIndex);
+                if (!entry) return false;
+
+                const scroll = editor.view.dom.closest('.note-pane-scroll');
+                if (!(scroll instanceof HTMLElement)) return false;
+
+                // Put the line around the upper third rather than against the
+                // top edge, where it would sit under the header on the next
+                // resize. `coordsAtPos` is viewport-relative, so the line's
+                // current offset from the pane top is what moves the scroll.
+                const coords = editor.view.coordsAtPos(entry.from);
+                const rect = scroll.getBoundingClientRect();
+                const targetOffset = rect.height * 0.32;
+                const maxTop = Math.max(0, scroll.scrollHeight - scroll.clientHeight);
+                const top = Math.max(
+                    0,
+                    Math.min(
+                        scroll.scrollTop + (coords.top - rect.top) - targetOffset,
+                        maxTop,
+                    ),
+                );
+
+                const reduceMotion = typeof window.matchMedia === 'function'
+                    && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+                scroll.scrollTo({
+                    top,
+                    behavior: reduceMotion ? 'auto' : 'smooth',
+                });
+                return true;
             },
         }),
         [editor, openMenu],

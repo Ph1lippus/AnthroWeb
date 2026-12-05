@@ -12,10 +12,12 @@
 import { useSyncExternalStore } from 'react';
 
 const ENABLED_STORAGE_KEY = 'anthroweb:note-alarms:enabled:v1';
+const FOLLOW_STORAGE_KEY = 'anthroweb:note-alarms:follow:v1';
 
 const listeners = new Set<() => void>();
 
 let cache: Set<string> | null = null;
+let followCache: boolean | null = null;
 
 function readFromStorage(): Set<string> {
     if (typeof localStorage === 'undefined') return new Set();
@@ -72,6 +74,50 @@ export function useNoteAlarmsEnabled(noteId: string): boolean {
     return useSyncExternalStore(
         subscribeNoteAlarmSettings,
         () => getEnabledNoteIds().has(noteId),
+        () => false,
+    );
+}
+
+/**
+ * Whether the open page should scroll to its current alarm.
+ *
+ * One device-wide switch rather than a per-note one: the intent is "when I have
+ * a page with alarms open, keep it in view", and a second monitor does not care
+ * which page that is. It still does nothing on a page whose alarms are off.
+ */
+export function getNoteAlarmFollow(): boolean {
+    if (followCache === null) {
+        if (typeof localStorage === 'undefined') {
+            followCache = false;
+        } else {
+            try {
+                followCache = localStorage.getItem(FOLLOW_STORAGE_KEY) === 'true';
+            } catch {
+                followCache = false;
+            }
+        }
+    }
+    return followCache;
+}
+
+/** Turn follow mode on or off for this device, and persist the choice. */
+export function setNoteAlarmFollow(enabled: boolean): void {
+    if (getNoteAlarmFollow() === enabled) return;
+
+    followCache = enabled;
+    try {
+        localStorage.setItem(FOLLOW_STORAGE_KEY, String(enabled));
+    } catch {
+        // Private mode or a full quota: the switch still works for this visit.
+    }
+    emit();
+}
+
+/** Reactive version of `getNoteAlarmFollow` for the header button. */
+export function useNoteAlarmFollow(): boolean {
+    return useSyncExternalStore(
+        subscribeNoteAlarmSettings,
+        getNoteAlarmFollow,
         () => false,
     );
 }

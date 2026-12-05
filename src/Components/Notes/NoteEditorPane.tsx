@@ -17,7 +17,7 @@ import {
     X,
 } from 'lucide-react';
 import NoteToc from './NoteToc';
-import NoteAlarmPill from './NoteAlarmPill';
+import NoteAlarmCluster from './NoteAlarmCluster';
 import NoteIconBadge from './NoteIconBadge';
 import NoteColorPicker from './NoteColorPicker';
 import NoteIconPicker from './NoteIconPicker';
@@ -442,12 +442,18 @@ return (
                     </button>
                 )}
 
-                {/* First in the row, with `margin-right: auto` holding the
-                    rest of the controls against the right edge. It is the one
-                    control here that is about the page's schedule rather than
-                    its appearance, so it leads. */}
+                {/* First in the row, with `margin-right: auto` on the cluster
+                    holding the rest of the controls against the right edge. It
+                    is the one control here that is about the page's schedule
+                    rather than its appearance, so it leads. Follow mode only
+                    means anything once the page's alarms are on. */}
                 {note.id && (
-                    <NoteAlarmPill noteId={note.id} title={title} content={content} />
+                    <NoteAlarmCluster
+                        noteId={note.id}
+                        title={title}
+                        content={content}
+                        editorRef={editorRef}
+                    />
                 )}
 
                 <div className="note-pane-actions">

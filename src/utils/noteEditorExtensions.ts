@@ -41,7 +41,8 @@ import {
     unwrapDetails,
 } from './noteToggle';
 import { TabIndent, TAB_SIZE } from './noteTabIndent';
-import { alarmOccurrenceAt, parseAlarmLine } from './noteAlarmParser';
+import { alarmOccurrenceAt } from './noteAlarmParser';
+import { collectAlarmDocEntries } from './noteAlarmDoc';
 
 import { createLowlight } from 'lowlight';
 import bash from 'highlight.js/lib/languages/bash';
@@ -1034,94 +1035,48 @@ const NoteAlarmBadges = Extension.create({
             const decorations: Decoration[] = [];
             const nowDate = new Date(now);
 
-            doc.descendants((node, pos) => {
-                if (!node.isTextblock) return true;
+            // The same walker follow mode uses to find a block's position, so
+            // the bell and the scroll target cannot drift apart.
+            for (const entry of collectAlarmDocEntries(doc)) {
+                const passed = now >= alarmOccurrenceAt(entry.match, nowDate);
 
-                const chars: string[] = [];
-                const positions: number[] = [];
-                node.descendants((child, childPos) => {
-                    const absolute = pos + 1 + childPos;
-                    if (child.isText) {
-                        const text = child.text ?? '';
-                        for (let i = 0; i < text.length; i++) {
-                            chars.push(text[i]);
-                            positions.push(absolute + i);
-                        }
-                    } else if (child.isLeaf) {
-                        // Hard breaks and inline atoms are line-ish content that
-                        // the parser must not see as part of the nearby title.
-                        chars.push('\n');
-                        positions.push(absolute);
-                    }
-                });
+                decorations.push(
+                    Decoration.inline(entry.from, entry.to, {
+                        class: passed
+                            ? 'note-alarm-time note-alarm-time--past'
+                            : 'note-alarm-time',
+                    }),
+                );
 
-                const text = chars.join('');
-                if (!text.includes('@')) return false;
-
-                let lineStart = 0;
-                while (lineStart <= text.length) {
-                    const breakAt = text.indexOf('\n', lineStart);
-                    const lineEnd = breakAt === -1 ? text.length : breakAt;
-                    const line = text.slice(lineStart, lineEnd);
-                    const match = parseAlarmLine(line);
-
-                    if (match && match.matchEnd > match.matchStart) {
-                        const timeStart = positions[lineStart + match.matchStart];
-                        const lastTimeChar = positions[lineStart + match.matchEnd - 1];
-                        const passed = now >= alarmOccurrenceAt(match, nowDate);
-
-                        if (timeStart !== undefined && lastTimeChar !== undefined) {
-                            decorations.push(
-                                Decoration.inline(timeStart, lastTimeChar + 1, {
-                                    class: passed
-                                        ? 'note-alarm-time note-alarm-time--past'
-                                        : 'note-alarm-time',
-                                }),
-                            );
-
-                            // The title is dimmed rather than struck through: a
-                            // passed block is still useful text, it has just
-                            // stopped being something that will ring. The
-                            // range starts at the end of the time so the
-                            // separator fades with the title instead of
-                            // staying as the brightest mark on the line.
-                            if (match.titleEnd > match.titleStart) {
-                                const titleFrom = positions[lineStart + match.matchEnd];
-                                const titleLast = positions[lineStart + match.titleEnd - 1];
-                                if (titleFrom !== undefined && titleLast !== undefined) {
-                                    decorations.push(
-                                        Decoration.inline(titleFrom, titleLast + 1, {
-                                            class: passed
-                                                ? 'note-alarm-title note-alarm-title--past'
-                                                : 'note-alarm-title',
-                                        }),
-                                    );
-                                }
-                            }
-
-                            const badge = document.createElement('span');
-                            badge.className = passed
-                                ? 'note-alarm-badge note-alarm-badge--past'
-                                : 'note-alarm-badge';
-                            badge.setAttribute('aria-hidden', 'true');
-                            badge.innerHTML =
-                                '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
-                            decorations.push(
-                                Decoration.widget(timeStart, badge, {
-                                    side: -1,
-                                    ignoreSelection: true,
-                                }),
-                            );
-                        }
-                    }
-
-                    if (breakAt === -1) break;
-                    lineStart = breakAt + 1;
+                // The title is dimmed rather than struck through: a passed
+                // block is still useful text, it has just stopped being
+                // something that will ring. The range starts at the end of the
+                // time so the separator fades with the title instead of
+                // staying as the brightest mark on the line.
+                if (entry.titleFrom !== null && entry.titleTo !== null) {
+                    decorations.push(
+                        Decoration.inline(entry.titleFrom, entry.titleTo, {
+                            class: passed
+                                ? 'note-alarm-title note-alarm-title--past'
+                                : 'note-alarm-title',
+                        }),
+                    );
                 }
 
-                // Already consumed this block's inline content.
-                return false;
-            });
+                const badge = document.createElement('span');
+                badge.className = passed
+                    ? 'note-alarm-badge note-alarm-badge--past'
+                    : 'note-alarm-badge';
+                badge.setAttribute('aria-hidden', 'true');
+                badge.innerHTML =
+                    '<svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>';
+                decorations.push(
+                    Decoration.widget(entry.from, badge, {
+                        side: -1,
+                        ignoreSelection: true,
+                    }),
+                );
+            }
 
             return DecorationSet.create(doc, decorations);
         };

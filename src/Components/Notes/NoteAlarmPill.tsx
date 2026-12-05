@@ -1,28 +1,11 @@
-import React, { useDeferredValue, useEffect, useMemo, useState } from 'react';
+import React from 'react';
 import { Bell, BellOff } from 'lucide-react';
-import { htmlToAlarmLines } from '../../utils/noteAlarmHtml';
-import {
-    alarmOccurrenceAt,
-    formatAlarmTimeLabel,
-    parseNoteAlarms,
-} from '../../utils/noteAlarmParser';
+import { formatAlarmTimeLabel } from '../../utils/noteAlarmParser';
 import type { ParsedNoteAlarm } from '../../utils/noteAlarmParser';
-import {
-    setNoteAlarmsEnabled,
-    useNoteAlarmsEnabled,
-} from '../../utils/noteAlarmSettings';
-import { unlockAudio } from '../../utils/timerChime';
-import { requestNotificationPermission } from '../../utils/timerNotification';
+import type { NoteAlarmSchedule } from '../../hooks/useNoteAlarmSchedule';
 
 interface NoteAlarmPillProps {
-    noteId: string;
-    title: string;
-    content: string;
-}
-
-interface AlarmSlot {
-    alarm: ParsedNoteAlarm;
-    at: number;
+    schedule: NoteAlarmSchedule;
 }
 
 function formatCountdown(ms: number): string {
@@ -52,54 +35,8 @@ function describeAlarm(alarm: ParsedNoteAlarm): string {
  * an hour later is not silent because the permission prompt appeared at the
  * wrong moment.
  */
-const NoteAlarmPill: React.FC<NoteAlarmPillProps> = ({ noteId, title, content }) => {
-    const enabled = useNoteAlarmsEnabled(noteId);
-    // The editor updates on every keystroke; deferring the parse keeps the
-    // header pill from doing a DOM walk while the user is still typing.
-    const deferredContent = useDeferredValue(content);
-
-    const alarms = useMemo(
-        () => parseNoteAlarms(
-            htmlToAlarmLines(deferredContent).map(line => line.text),
-            title.trim() || 'Alarm',
-        ),
-        [deferredContent, title],
-    );
-
-    const [now, setNow] = useState(() => Date.now());
-
-    useEffect(() => {
-        if (!enabled) return;
-        // A zero-delay kick rather than a synchronous `setNow`: the component
-        // can sit switched off for hours, so the first interval tick is too
-        // late to make the just-enabled label correct.
-        const kick = window.setTimeout(() => setNow(Date.now()), 0);
-        const id = window.setInterval(() => setNow(Date.now()), 1_000);
-        return () => {
-            window.clearTimeout(kick);
-            window.clearInterval(id);
-        };
-    }, [enabled]);
-
-    const { upcoming, recent } = useMemo<{
-        upcoming: AlarmSlot | null;
-        recent: AlarmSlot | null;
-    }>(() => {
-        const day = new Date(now);
-        let next: AlarmSlot | null = null;
-        let justFired: AlarmSlot | null = null;
-
-        for (const alarm of alarms) {
-            const at = alarmOccurrenceAt(alarm, day);
-            if (at >= now) {
-                if (!next || at < next.at) next = { alarm, at };
-            } else if (now - at < 15_000) {
-                if (!justFired || at > justFired.at) justFired = { alarm, at };
-            }
-        }
-
-        return { upcoming: next, recent: justFired };
-    }, [alarms, now]);
+const NoteAlarmPill: React.FC<NoteAlarmPillProps> = ({ schedule }) => {
+    const { enabled, upcoming, recent, now, toggle } = schedule;
 
     let label = 'Alarms off';
     let tip = 'Turn on alarms for this page';
@@ -128,23 +65,11 @@ const NoteAlarmPill: React.FC<NoteAlarmPillProps> = ({ noteId, title, content })
         }
     }
 
-    const handleClick = () => {
-        if (enabled) {
-            setNoteAlarmsEnabled(noteId, false);
-            return;
-        }
-
-        // Both of these need the click that is happening right now.
-        unlockAudio();
-        void requestNotificationPermission();
-        setNoteAlarmsEnabled(noteId, true);
-    };
-
     return (
         <button
             type="button"
             className={`note-alarm-pill${stateClass}`}
-            onClick={handleClick}
+            onClick={toggle}
             data-tip={tip}
             aria-label={enabled
                 ? `Turn off alarms for this page (${label})`

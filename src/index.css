@@ -5598,17 +5598,22 @@ textarea.form-control {
 /* ---------- note alarm pill ----------
    The page's alarm switch and its next-alarm countdown, first in the header row.
 
-   The `auto` margin is what puts it at the left edge and holds the action group
-   against the right, the same trick the rail toggle uses. Off is deliberately
-   quiet -- a page's alarm state is not something to be nagged about until it is
-   switched on. */
+   The cluster's `auto` margin is what puts it at the left edge and holds the
+   action group against the right, the same trick the rail toggle uses. Off is
+   deliberately quiet -- a page's alarm state is not something to be nagged
+   about until it is switched on. */
+.note-alarm-cluster {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-right: auto;
+}
 .note-alarm-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.32rem;
   height: 28px;
   padding: 0 0.6rem;
-  margin-right: auto;
   border: 1px solid #ffffff12;
   border-radius: 999px;
   background: #ffffff08;
@@ -5656,6 +5661,36 @@ textarea.form-control {
 }
 @media (prefers-reduced-motion: reduce) {
   .note-alarm-pill--now { animation: none; }
+}
+
+/* Follow mode: a small locate button beside the pill, same height and quiet
+   border so the pair reads as one control group. Active uses the alarm accent;
+   it is a display preference, so it never pulses or competes with a countdown. */
+.note-alarm-follow {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #ffffff12;
+  border-radius: 999px;
+  background: #ffffff08;
+  color: var(--color-light);
+  cursor: pointer;
+  opacity: 0.62;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+}
+.note-alarm-follow:hover {
+  opacity: 1;
+  color: var(--note-alarm-accent);
+  background: transparent;
+  border-color: var(--note-alarm-accent-line);
+}
+.note-alarm-follow--on {
+  opacity: 1;
+  color: var(--note-alarm-accent);
+  background: transparent;
+  border-color: var(--note-alarm-accent-line);
 }
 
 /* ---------- recognised @ time blocks ----------
