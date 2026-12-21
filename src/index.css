@@ -17395,6 +17395,9 @@ body.topbar-visible .ambient-bar { top: 36px; }
 }
 .money-account-row:last-child { border-bottom: 0; }
 .money-account-main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.money-account-main--button { background: transparent; border: 0; padding: 0; text-align: left; cursor: pointer; color: inherit; }
+.money-account-main--button:hover .money-account-name { color: var(--color-primary); }
+.money-account-row--active { outline: 1px solid color-mix(in srgb, var(--color-primary) 35%, transparent); border-radius: 0.5rem; padding: 0.35rem 0.45rem; margin: -0.05rem -0.45rem; }
 .money-account-name { font-size: 0.82rem; }
 .money-account-row .money-account-balance { font-size: 0.86rem; }
 .money-category-form {

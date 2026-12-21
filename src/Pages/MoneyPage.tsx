@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-    ArrowDownLeft, ArrowUpRight, Landmark, PiggyBank, Plus, RefreshCw, Trash2, TrendingUp, X,
+    ArrowDownLeft, ArrowUpRight, Landmark, PiggyBank, RefreshCw, Trash2, TrendingUp, X,
 } from 'lucide-react';
 import Title from '../Components/Title';
 import { useFinance } from '../hooks/useFinance';
@@ -66,11 +66,11 @@ const MoneyPage: React.FC = () => {
     const [tab, setTab] = useState<MoneyTab>('overview');
     const [busy, setBusy] = useState(false);
 
-    const [accountOpen, setAccountOpen] = useState(false);
-    const [accountDraft, setAccountDraft] = useState<FinanceAccount>(blankAccount());
+    const [accountDraft, setAccountDraft] = useState<FinanceAccount>({ ...blankAccount(), name: 'Cash' });
     const [accountBalanceText, setAccountBalanceText] = useState('0');
+    const [editingAccountId, setEditingAccountId] = useState<string | null>(null);
 
-    const [txnDraft, setTxnDraft] = useState<FinanceTransaction | null>(null);
+    const [txnDraft, setTxnDraft] = useState<FinanceTransaction>(blankTransaction(''));
     const [categoryName, setCategoryName] = useState('');
     const [categoryKind, setCategoryKind] = useState<CategoryKind>('expense');
     const [categoriesOpen, setCategoriesOpen] = useState(false);
@@ -82,11 +82,11 @@ const MoneyPage: React.FC = () => {
         frequency: 'monthly' as RecurringFrequency, interval_count: 1, next_due_on: today,
     });
 
-    const [holdingOpen, setHoldingOpen] = useState(false);
     const [holdingDraft, setHoldingDraft] = useState<InvestmentHolding>(blankHolding());
     const [holdingQtyText, setHoldingQtyText] = useState('0');
 
     const activeAccounts = useMemo(() => accounts.filter(account => !account.is_archived), [accounts]);
+    const defaultAccountId = activeAccounts[0]?.id ?? '';
     const net = useMemo(() => netWorth(accounts, transactions), [accounts, transactions]);
     const monthTotals = useMemo(() => periodTotals(transactions, thisMonth.from, thisMonth.to), [transactions]);
     const spendByCategory = useMemo(() => categorySpend(transactions, thisMonth.from, thisMonth.to), [transactions]);
@@ -122,25 +122,27 @@ const MoneyPage: React.FC = () => {
         const opening_balance = Number(accountBalanceText.replace(',', '.'));
         await run(() => saveFinanceAccount({
             ...accountDraft,
+            id: editingAccountId ?? accountDraft.id,
             opening_balance: Number.isFinite(opening_balance) ? opening_balance : 0,
         }));
-        setAccountDraft(blankAccount());
+        setAccountDraft({ ...blankAccount(), name: 'Cash' });
         setAccountBalanceText('0');
-        setAccountOpen(false);
+        setEditingAccountId(null);
     };
 
     const submitTransaction = async () => {
         if (!txnDraft || busy) return;
         const amount = Number(txnDraft.amount);
-        if (!(amount > 0) || !txnDraft.account_id) return;
+        if (!(amount > 0) || !(txnDraft.account_id || defaultAccountId)) return;
         const isTransfer = txnDraft.kind === 'transfer';
         await run(() => saveFinanceTransaction({
             ...txnDraft,
+            account_id: txnDraft.account_id || defaultAccountId,
             amount,
             category_id: isTransfer ? null : txnDraft.category_id || null,
             transfer_account_id: isTransfer ? txnDraft.transfer_account_id || null : null,
         }));
-        setTxnDraft(null);
+        setTxnDraft(blankTransaction(defaultAccountId));
     };
 
     const submitCategory = async () => {
@@ -195,7 +197,6 @@ const MoneyPage: React.FC = () => {
         }));
         setHoldingDraft(blankHolding());
         setHoldingQtyText('0');
-        setHoldingOpen(false);
     };
 
     const confirmDelete = (title: string, action: () => Promise<unknown>) => {
@@ -292,14 +293,23 @@ const MoneyPage: React.FC = () => {
                                                     ) : (
                                                         <ul className="money-account-list">
                                                             {activeAccounts.map(account => (
-                                                                <li key={account.id} className="money-account-row">
-                                                                    <div className="money-account-main">
+                                                                <li key={account.id} className={`money-account-row${editingAccountId === account.id ? ' money-account-row--active' : ''}`}>
+                                                                    <button
+                                                                        type="button"
+                                                                        className="money-account-main money-account-main--button"
+                                                                        onClick={() => {
+                                                                            setEditingAccountId(account.id ?? null);
+                                                                            setAccountDraft({ ...account });
+                                                                            setAccountBalanceText(String(account.opening_balance ?? 0));
+                                                                        }}
+                                                                        title="Edit account"
+                                                                    >
                                                                         <span className="money-account-name">{account.name}</span>
                                                                         <span className="money-account-kind">
-                                                                            {account.kind}
+                                                                            {kindLabel(account.kind)}
                                                                             {account.institution ? ` · ${account.institution}` : ''}
                                                                         </span>
-                                                                    </div>
+                                                                    </button>
                                                                     <span className="money-account-balance">
                                                                         {money(accountBalance(account, transactions), account.currency)}
                                                                     </span>
@@ -331,7 +341,6 @@ const MoneyPage: React.FC = () => {
                                                         style={{ marginLeft: 'auto' }}
                                                         onClick={() => {
                                                             setTab('investments');
-                                                            setHoldingOpen(true);
                                                         }}
                                                     >
                                                         Manage
@@ -647,122 +656,93 @@ const MoneyPage: React.FC = () => {
                                 {tab === 'overview' && (
                                     <div className="card puzzle-card">
                                         <div className="card-header">
-                                            <h3 className="card-title">Add account</h3>
-                                            <button
-                                                type="button"
-                                                className={`book-action-btn${accountOpen ? ' book-action-btn--on' : ''}`}
-                                                style={{ marginLeft: 'auto' }}
-                                                onClick={() => setAccountOpen(open => {
-                                                    const next = !open;
-                                                    if (next) {
-                                                        setAccountDraft(prev => {
-                                                            const name = prev.name.trim() ? prev.name : kindLabel(prev.kind);
-                                                            return { ...prev, name };
-                                                        });
-                                                        setAccountBalanceText(prev => prev || '0');
-                                                    }
-                                                    return next;
-                                                })}
-                                                data-tip={accountOpen ? 'Hide form' : 'Show form'}
-                                                aria-label={accountOpen ? 'Hide form' : 'Show form'}
-                                            >
-                                                {accountOpen ? <X size={14} /> : <Plus size={14} />}
-                                            </button>
+                                            <h3 className="card-title">{editingAccountId ? 'Edit account' : 'Add account'}</h3>
+                                            {editingAccountId && (
+                                                <button
+                                                    type="button"
+                                                    className="btn-secondary"
+                                                    style={{ marginLeft: 'auto' }}
+                                                    onClick={() => { setEditingAccountId(null); setAccountDraft({ ...blankAccount(), name: 'Cash' }); setAccountBalanceText('0'); }}
+                                                >
+                                                    Cancel edit
+                                                </button>
+                                            )}
                                         </div>
-                                        {accountOpen ? (
-                                            <div className="card-body">
-                                                <div className="scored-input-wrap">
-                                                    <input
-                                                        className="scored-input"
-                                                        value={accountDraft.name}
-                                                        onChange={event => setAccountDraft({ ...accountDraft, name: event.target.value })}
-                                                        placeholder=" "
-                                                    />
-                                                    <label className="scored-input-label">Name</label>
-                                                </div>
-                                                <div className="grid grid-cols-2 gap-4">
-                                                    {field('Kind', (
-                                                        <select
-                                                            className="form-control"
-                                                            value={accountDraft.kind}
-                                                            onChange={event => {
-                                                                const nextKind = event.target.value as AccountKind;
-                                                                setAccountDraft(prev => {
-                                                                    const prevAuto = kindLabel(prev.kind);
-                                                                    const shouldAutofill = !prev.name.trim() || prev.name === prevAuto;
-                                                                    return {
-                                                                        ...prev,
-                                                                        kind: nextKind,
-                                                                        name: shouldAutofill ? kindLabel(nextKind) : prev.name,
-                                                                    };
-                                                                });
-                                                            }}
-                                                        >
-                                                            {ACCOUNT_KINDS.map(kind => <option key={kind} value={kind}>{kindLabel(kind)}</option>)}
-                                                        </select>
-                                                    ))}
-                                                    {field('Currency', (
-                                                        <select
-                                                            className="form-control"
-                                                            value={accountDraft.currency}
-                                                            onChange={event => setAccountDraft({ ...accountDraft, currency: event.target.value })}
-                                                        >
-                                                            {CURRENCIES.map(code => <option key={code} value={code}>{code}</option>)}
-                                                        </select>
-                                                    ))}
-                                                </div>
-                                                <div className="scored-input-wrap">
-                                                    <input
-                                                        className="scored-input"
-                                                        inputMode="decimal"
-                                                        value={accountBalanceText}
-                                                        onChange={event => setAccountBalanceText(event.target.value)}
-                                                        placeholder=" "
-                                                    />
-                                                    <label className="scored-input-label">Opening balance</label>
-                                                </div>
-                                                <div className="scored-input-wrap">
-                                                    <input
-                                                        className="scored-input"
-                                                        value={accountDraft.institution ?? ''}
-                                                        onChange={event => setAccountDraft({ ...accountDraft, institution: event.target.value })}
-                                                        placeholder=" "
-                                                    />
-                                                    <label className="scored-input-label">Institution</label>
-                                                </div>
-                                                <div className="domain-actions">
-                                                    <button type="button" className="btn-secondary" onClick={() => { setAccountDraft(blankAccount()); setAccountBalanceText('0'); }}>
-                                                        Clear
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        className="btn-primary"
-                                                        onClick={() => void submitAccount()}
-                                                        disabled={busy || !accountDraft.name.trim()}
-                                                    >
-                                                        Save account
-                                                    </button>
-                                                </div>
+                                        <div className="card-body">
+                                            <div className="scored-input-wrap">
+                                                <input
+                                                    className="scored-input"
+                                                    value={accountDraft.name}
+                                                    onChange={event => setAccountDraft({ ...accountDraft, name: event.target.value })}
+                                                    placeholder=" "
+                                                />
+                                                <label className="scored-input-label">Name</label>
                                             </div>
-                                        ) : (
-                                            <div className="card-body">
-                                                <p className="domain-hint">
-                                                    Manual accounts only - nothing connects to a bank.
-                                                </p>
+                                            <div className="grid grid-cols-2 gap-4">
+                                                {field('Kind', (
+                                                    <select
+                                                        className="form-control"
+                                                        value={accountDraft.kind}
+                                                        onChange={event => {
+                                                            const nextKind = event.target.value as AccountKind;
+                                                            setAccountDraft(prev => {
+                                                                const prevAuto = kindLabel(prev.kind);
+                                                                const shouldAutofill = !prev.name.trim() || prev.name === prevAuto;
+                                                                return {
+                                                                    ...prev,
+                                                                    kind: nextKind,
+                                                                    name: shouldAutofill ? kindLabel(nextKind) : prev.name,
+                                                                };
+                                                            });
+                                                        }}
+                                                    >
+                                                        {ACCOUNT_KINDS.map(kind => <option key={kind} value={kind}>{kindLabel(kind)}</option>)}
+                                                    </select>
+                                                ))}
+                                                {field('Currency', (
+                                                    <select
+                                                        className="form-control"
+                                                        value={accountDraft.currency}
+                                                        onChange={event => setAccountDraft({ ...accountDraft, currency: event.target.value })}
+                                                    >
+                                                        {CURRENCIES.map(code => <option key={code} value={code}>{code}</option>)}
+                                                    </select>
+                                                ))}
+                                            </div>
+                                            <div className="scored-input-wrap">
+                                                <input
+                                                    className="scored-input"
+                                                    inputMode="decimal"
+                                                    value={accountBalanceText}
+                                                    onChange={event => setAccountBalanceText(event.target.value)}
+                                                    placeholder=" "
+                                                />
+                                                <label className="scored-input-label">Opening balance</label>
+                                            </div>
+                                            <div className="scored-input-wrap">
+                                                <input
+                                                    className="scored-input"
+                                                    value={accountDraft.institution ?? ''}
+                                                    onChange={event => setAccountDraft({ ...accountDraft, institution: event.target.value })}
+                                                    placeholder=" "
+                                                />
+                                                <label className="scored-input-label">Institution</label>
+                                            </div>
+                                            <p className="domain-hint">Manual accounts only - nothing connects to a bank. Click an account on the left to edit it.</p>
+                                            <div className="domain-actions">
+                                                <button type="button" className="btn-secondary" onClick={() => { setEditingAccountId(null); setAccountDraft({ ...blankAccount(), name: 'Cash' }); setAccountBalanceText('0'); }}>
+                                                    Clear
+                                                </button>
                                                 <button
                                                     type="button"
                                                     className="btn-primary"
-                                                    onClick={() => {
-                                                        const draft = blankAccount();
-                                                        setAccountDraft({ ...draft, name: kindLabel(draft.kind) });
-                                                        setAccountBalanceText('0');
-                                                        setAccountOpen(true);
-                                                    }}
+                                                    onClick={() => void submitAccount()}
+                                                    disabled={busy || !accountDraft.name.trim()}
                                                 >
-                                                    New account
+                                                    {editingAccountId ? 'Save changes' : 'Save account'}
                                                 </button>
                                             </div>
-                                        )}
+                                        </div>
                                     </div>
                                 )}
 
@@ -770,30 +750,10 @@ const MoneyPage: React.FC = () => {
                                     <>
                                         <div className="card puzzle-card">
                                             <div className="card-header">
-                                                <h3 className="card-title">New transaction</h3>
-                                                {txnDraft && (
-                                                    <button
-                                                        type="button"
-                                                        className="book-action-btn"
-                                                        style={{ marginLeft: 'auto' }}
-                                                        onClick={() => setTxnDraft(null)}
-                                                        aria-label="Close"
-                                                    >
-                                                        <X size={14} />
-                                                    </button>
-                                                )}
+                                                <h3 className="card-title">{txnDraft?.id ? 'Edit transaction' : 'New transaction'}</h3>
                                             </div>
                                             <div className="card-body">
-                                                {!txnDraft ? (
-                                                    <button
-                                                        type="button"
-                                                        className="btn-primary"
-                                                        onClick={() => setTxnDraft(blankTransaction(activeAccounts[0]?.id ?? ''))}
-                                                    >
-                                                        <Plus size={14} /> Add transaction
-                                                    </button>
-                                                ) : (
-                                                    <>
+                                                <>
                                                         <div className="grid grid-cols-2 gap-4">
                                                             {field('Kind', (
                                                                 <select
@@ -830,7 +790,7 @@ const MoneyPage: React.FC = () => {
                                                         {field(txnDraft.kind === 'transfer' ? 'From' : 'Account', (
                                                             <select
                                                                 className="form-control"
-                                                                value={txnDraft.account_id}
+                                                                value={txnDraft.account_id || defaultAccountId}
                                                                 onChange={event => setTxnDraft({ ...txnDraft, account_id: event.target.value })}
                                                             >
                                                                 <option value="">Choose…</option>
@@ -876,20 +836,19 @@ const MoneyPage: React.FC = () => {
                                                             <label className="scored-input-label">Payee</label>
                                                         </div>
                                                         <div className="domain-actions">
-                                                            <button type="button" className="btn-secondary" onClick={() => setTxnDraft(null)}>
+                                                            <button type="button" className="btn-secondary" onClick={() => setTxnDraft(blankTransaction(defaultAccountId))}>
                                                                 Cancel
                                                             </button>
                                                             <button
                                                                 type="button"
                                                                 className="btn-primary"
                                                                 onClick={() => void submitTransaction()}
-                                                                disabled={busy || !(txnDraft.amount > 0) || !txnDraft.account_id}
+                                                                disabled={busy || !(txnDraft.amount > 0) || !(txnDraft.account_id || defaultAccountId)}
                                                             >
                                                                 Save
                                                             </button>
                                                         </div>
-                                                    </>
-                                                )}
+                                                </>
                                             </div>
                                         </div>
 
@@ -1129,20 +1088,10 @@ const MoneyPage: React.FC = () => {
                                                     disabled={busy}
                                                     onClick={() => void run(async () => { await refreshInvestmentPrices(); })}
                                                 >
-                                                    <RefreshCw size={14} /> Refresh
-                                                </button>
-                                                <button
-                                                    type="button"
-                                                    className={`book-action-btn${holdingOpen ? ' book-action-btn--on' : ''}`}
-                                                    onClick={() => setHoldingOpen(open => !open)}
-                                                    data-tip={holdingOpen ? 'Hide form' : 'Show form'}
-                                                    aria-label={holdingOpen ? 'Hide form' : 'Show form'}
-                                                >
-                                                    {holdingOpen ? <X size={14} /> : <Plus size={14} />}
+                                                    <RefreshCw size={14} /> Refresh prices
                                                 </button>
                                             </div>
                                         </div>
-                                        {holdingOpen ? (
                                             <div className="card-body">
                                                 <div className="scored-input-wrap">
                                                     <input
@@ -1258,20 +1207,10 @@ const MoneyPage: React.FC = () => {
                                                         onClick={() => void submitHolding()}
                                                         disabled={busy || !holdingDraft.symbol.trim()}
                                                     >
-                                                        Save holding
+                                                        Save
                                                     </button>
                                                 </div>
                                             </div>
-                                        ) : (
-                                            <div className="card-body">
-                                                <p className="domain-hint">
-                                                    Add what you own. <strong>Symbol</strong> = ticker (e.g. <code>VUAA.MI</code>, <code>AAPL</code>). <strong>Quantity</strong> = how many shares/units you have. <strong>Average cost</strong> = what you paid per unit (optional, for gain/loss). Use <strong>Automatic</strong> price + Refresh to fetch prices (needs the Edge Function deployed/scheduled). Use <strong>Manual</strong> if you want to enter the price yourself.
-                                                </p>
-                                                <button type="button" className="btn-primary" onClick={() => setHoldingOpen(true)}>
-                                                    <Plus size={14} /> New holding
-                                                </button>
-                                            </div>
-                                        )}
                                     </div>
                                 )}
                             </div>
