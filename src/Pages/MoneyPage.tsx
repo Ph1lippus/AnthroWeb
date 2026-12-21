@@ -726,7 +726,7 @@ const MoneyPage: React.FC = () => {
                                                 />
                                                 <label className="scored-input-label">Institution</label>
                                             </div>
-                                            <p className="domain-hint">Manual accounts only - nothing connects to a bank. Click an account on the left to edit it.</p>
+                                            <p className="domain-hint">Manual accounts only. Click an account on the left to edit it.</p>
                                             <div className="domain-actions">
                                                 <button type="button" className="btn-secondary" onClick={() => { setEditingAccountId(null); setAccountDraft({ ...blankAccount(), name: 'Cash' }); setAccountBalanceText('0'); }}>
                                                     Clear
@@ -1075,6 +1075,7 @@ const MoneyPage: React.FC = () => {
                                                     type="button"
                                                     className="btn-secondary"
                                                     disabled={busy}
+                                                    title="Fetch latest prices for auto-priced holdings (requires refresh-investment-prices function)"
                                                     onClick={() => void run(async () => { await refreshInvestmentPrices(); })}
                                                 >
                                                     <RefreshCw size={14} /> Refresh prices
