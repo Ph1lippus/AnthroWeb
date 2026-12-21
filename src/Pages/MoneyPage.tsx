@@ -82,6 +82,8 @@ const MoneyPage: React.FC = () => {
 
     const [holdingDraft, setHoldingDraft] = useState<InvestmentHolding>(blankHolding());
     const [holdingQtyText, setHoldingQtyText] = useState('0');
+    const [holdingAvgCostText, setHoldingAvgCostText] = useState('');
+    const [holdingManualPriceText, setHoldingManualPriceText] = useState('');
 
     const activeAccounts = useMemo(() => accounts.filter(account => !account.is_archived), [accounts]);
     const defaultAccountId = activeAccounts[0]?.id ?? '';
@@ -188,13 +190,19 @@ const MoneyPage: React.FC = () => {
     const submitHolding = async () => {
         if (!holdingDraft.symbol.trim() || busy) return;
         const quantity = Number(holdingQtyText.replace(',', '.'));
+        const avgCost = holdingAvgCostText.trim() === '' ? null : Number(holdingAvgCostText.replace(',', '.'));
+        const manualPrice = holdingManualPriceText.trim() === '' ? null : Number(holdingManualPriceText.replace(',', '.'));
         await run(() => saveInvestmentHolding({
             ...holdingDraft,
             symbol: holdingDraft.symbol.trim().toUpperCase(),
             quantity: Number.isFinite(quantity) ? quantity : 0,
+            avg_cost: avgCost != null && Number.isFinite(avgCost) ? avgCost : null,
+            manual_price: manualPrice != null && Number.isFinite(manualPrice) ? manualPrice : null,
         }));
         setHoldingDraft(blankHolding());
         setHoldingQtyText('0');
+        setHoldingAvgCostText('');
+        setHoldingManualPriceText('');
     };
 
     const confirmDelete = (title: string, action: () => Promise<unknown>) => {
@@ -1136,11 +1144,8 @@ const MoneyPage: React.FC = () => {
                                                         <input
                                                             className="scored-input"
                                                             inputMode="decimal"
-                                                            value={holdingDraft.avg_cost ?? ''}
-                                                            onChange={event => setHoldingDraft({
-                                                                ...holdingDraft,
-                                                                avg_cost: event.target.value ? Number(event.target.value) : null,
-                                                            })}
+                                                            value={holdingAvgCostText}
+                                                            onChange={event => setHoldingAvgCostText(event.target.value)}
                                                             placeholder=" "
                                                         />
                                                         <label className="scored-input-label">Average cost <span className="scored-input-goal-inline">per unit</span></label>
@@ -1165,11 +1170,8 @@ const MoneyPage: React.FC = () => {
                                                             <input
                                                                 className="scored-input"
                                                                 inputMode="decimal"
-                                                                value={holdingDraft.manual_price ?? ''}
-                                                                onChange={event => setHoldingDraft({
-                                                                    ...holdingDraft,
-                                                                    manual_price: event.target.value ? Number(event.target.value) : null,
-                                                                })}
+                                                                value={holdingManualPriceText}
+                                                                onChange={event => setHoldingManualPriceText(event.target.value)}
                                                                 placeholder=" "
                                                             />
                                                             <label className="scored-input-label">Manual price</label>
@@ -1188,7 +1190,7 @@ const MoneyPage: React.FC = () => {
                                                     </div>
                                                 )}
                                                 <div className="domain-actions">
-                                                    <button type="button" className="btn-secondary" onClick={() => { setHoldingDraft(blankHolding()); setHoldingQtyText('0'); }}>
+                                                    <button type="button" className="btn-secondary" onClick={() => { setHoldingDraft(blankHolding()); setHoldingQtyText('0'); setHoldingAvgCostText(''); setHoldingManualPriceText(''); }}>
                                                         Clear
                                                     </button>
                                                     <button
