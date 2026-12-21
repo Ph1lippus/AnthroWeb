@@ -17174,6 +17174,7 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .nutrition-macro { display: flex; flex-direction: column; gap: 0.1rem; }
 .nutrition-macro-label { font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-muted); }
 .nutrition-macro-value { font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+.nutrition-macro-hint { font-size: 0.62rem; color: var(--text-muted); opacity: 0.75; }
 .nutrition-macrobar { display: flex; height: 6px; width: 100%; border-radius: 999px; overflow: hidden; background: rgba(255, 255, 255, 0.07); }
 .nutrition-macrobar-p { background: #4da6ff; }
 .nutrition-macrobar-c { background: #ffb84d; }

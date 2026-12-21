@@ -57,6 +57,10 @@ const HEADER_ALIASES: Record<keyof Omit<ParsedFoodRow, 'meal'>, string[]> = {
     sodium: ['sodium', 'salt', 'na'],
 };
 
+// Recognised but not stored. Prevents a "Water" column from being mistaken for
+// fibre when a pasted table is parsed positionally/header-mapped.
+const IGNORED_HEADER_ALIASES = new Set(['water', 'water ml', 'water (ml)', 'fluid', 'fluids']);
+
 const clean = (value: string): string =>
     value.replace(/\*\*/g, '').replace(/^#+\s*/, '').trim();
 
@@ -98,7 +102,7 @@ const headerMap = (cells: string[]): Partial<Record<keyof Omit<ParsedFoodRow, 'm
     let hits = 0;
     cells.forEach((cell, index) => {
         const key = clean(cell).toLowerCase();
-        if (!key) return;
+        if (!key || IGNORED_HEADER_ALIASES.has(key)) return;
         for (const [field, aliases] of Object.entries(HEADER_ALIASES) as Array<
             [keyof Omit<ParsedFoodRow, 'meal'>, string[]]
         >) {
@@ -175,6 +179,9 @@ const fromPositional = (cells: string[], meal: FoodMeal): ParsedFoodRow | null =
     if (!name) return null;
 
     const [calories, protein, carbs, fat, fiber, sugar, sodium] = macros;
+    // Guard: a 5th macro slot is sometimes water (ml), not fibre (g). Fibre above
+    // this is implausible; water is commonly 200+.
+    const safeFiber = fiber != null && fiber <= 150 ? fiber : null;
     return {
         name,
         meal,
@@ -184,7 +191,7 @@ const fromPositional = (cells: string[], meal: FoodMeal): ParsedFoodRow | null =
         protein: protein ?? null,
         carbs: carbs ?? null,
         fat: fat ?? null,
-        fiber: fiber ?? null,
+        fiber: safeFiber,
         sugar: sugar ?? null,
         sodium: sodium ?? null,
     };
