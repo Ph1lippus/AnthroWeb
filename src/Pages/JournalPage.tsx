@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import Title from '../Components/Title';
@@ -10,12 +10,20 @@ import { Sparkles, Calendar, ChevronLeft, ChevronRight, CalendarCheck2, Eye } fr
 import { todayString, addDays, isDateString, formatDayLabel } from '../utils/dates';
 import { journalHabitFor } from '../utils/journalHabit';
 import { useBootHold } from '../services/bootScreen';
+import { useDailyLogs } from '../hooks/useDailyLogs';
 import JournalEditor from '../Components/Journal/JournalEditor';
 import JournalBreakdown from '../Components/Journal/JournalBreakdown';
 import { journalDocumentText, journalTopicSuggestions, parseJournalDocument, serializeJournalDocument } from '../utils/journalContent';
 import type { JournalDocument } from '../utils/journalContent';
 import { queryKeys } from '../utils/queryKeys';
-import { moodFor } from '../utils/moodSeries';
+import { hasWellbeing, moodColumnsFromReadings, readingsFromLog } from '../utils/wellbeing';
+import type { WellbeingReadings } from '../utils/wellbeing';
+import {
+    buildTopicAliasMap,
+    canonicalTopicLabels,
+    normalizeTopicAliases,
+} from '../utils/topicAliases';
+import { topicLabelsForLog } from '../Components/MindCharts/graph';
 
 /**
  * The journal, laid out like the daily log.
@@ -49,17 +57,42 @@ const JournalPage: React.FC = () => {
 
     const [journalDocument, setJournalDocument] = useState<JournalDocument>(parseJournalDocument());
     /**
-     * Both ratings held here rather than read back from the fetched log.
+     * The day's wellbeing, keyed by morning/afternoon/evening.
      *
-     * A deliberate exception to the rule the daily log follows. That page only
-     * *displays* mood, so it can read the stored value; this page *writes* it,
-     * and the rating has to appear the instant it is tapped rather than a round
-     * trip later. The autosave below is what makes it durable.
+     * Mood is one of its seven factors rather than a separate value. Owned here
+     * because this page writes it, so a rating has to appear the instant it is
+     * tapped rather than a round trip later. The daily log reads the same column
+     * back and never edits it.
      */
-    const [morningMood, setMorningMood] = useState<number | null>(null);
-    const [middayMood, setMiddayMood] = useState<number | null>(null);
-    const [eveningMood, setEveningMood] = useState<number | null>(null);
+    const [wellbeing, setWellbeing] = useState<WellbeingReadings>({});
     const [focusMode, setFocusMode] = useState(false);
+
+    const aliases = useMemo(
+        () => normalizeTopicAliases(settings?.journal_aliases),
+        [settings?.journal_aliases],
+    );
+    const aliasMap = useMemo(() => buildTopicAliasMap(aliases), [aliases]);
+
+    /**
+     * The topic vocabulary offered by `#` completion.
+     *
+     * Read from the same daily-log list the dashboard and Mind Charts already
+     * use, ranked by how often each topic recurs. Canonicalising through the
+     * alias table means `#job` is offered as `#career` rather than being typed
+     * again only to be merged a moment later.
+     */
+    const { logs: topicLogs } = useDailyLogs();
+    const topics = useMemo(() => {
+        const counts = new Map<string, number>();
+        for (const log of topicLogs ?? []) {
+            for (const label of topicLabelsForLog(log, aliasMap)) {
+                counts.set(label, (counts.get(label) ?? 0) + 1);
+            }
+        }
+        return [...counts.entries()]
+            .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+            .map(([label]) => label);
+    }, [topicLogs, aliasMap]);
 
     const dateParam = searchParams.get('date');
     const logDate = isDateString(dateParam) ? dateParam : todayString();
@@ -203,16 +236,12 @@ const JournalPage: React.FC = () => {
                 evening: dayLog.journal_evening ?? '',
                 links: dayLog.journal_links ?? [],
             }));
-            setMorningMood(moodFor(dayLog, 'morning'));
-            setMiddayMood(moodFor(dayLog, 'midday'));
-            setEveningMood(moodFor(dayLog, 'evening'));
+            setWellbeing(readingsFromLog(dayLog));
         } else {
             setExistingLog(null);
             setIsEditing(false);
             setJournalDocument(parseJournalDocument());
-            setMorningMood(null);
-            setMiddayMood(null);
-            setEveningMood(null);
+            setWellbeing({});
         }
         // A different day is a different entry, so the tip from last night's
         // writing is not this morning's prompt.
@@ -281,27 +310,48 @@ const JournalPage: React.FC = () => {
         const journalEntry = serializeJournalDocument(journalDocument);
         const journalText = journalDocumentText(journalDocument);
 
-        // A rating on its own is worth keeping even with no prose: setting a mood
+        // A rating on its own is worth keeping even with no prose: rating a factor
         // and writing nothing are two different intentions, and only the second
-        // one should be skipped.
-        const hasRating = morningMood !== null || middayMood !== null || eveningMood !== null;
+        // one should be skipped. Mood counts here because it is one of the factors.
+        const hasRating = hasWellbeing(wellbeing);
         if (!isEditing && !journalText && !hasRating) return;
 
         // setSaving(true);
         setSaveError(null);
         try {
+            // Mood is stored inside `wellbeing_readings` as the seventh factor.
+            // The three legacy columns are kept as a mirror so the daily log,
+            // the charts and the scorer can keep reading mood through
+            // `utils/moodSeries` without knowing about the fusion.
+            const moodColumns = moodColumnsFromReadings(wellbeing);
             const logData: Omit<DailyLog, 'id' | 'created_at' | 'updated_at'> = {
                 log_date: logDate,
                 journal_entry: journalEntry || null,
                 journal_morning: journalDocument.morning || null,
                 journal_evening: journalDocument.evening || null,
-                journal_links: journalTopicSuggestions(journalDocument),
-                // The day's two ratings. This page owns them: they are set above
-                // each half of the writing precisely because that is where the
-                // morning and the evening actually are.
-                morning_mood: morningMood,
-                midday_mood: middayMood,
-                evening_mood: eveningMood,
+                journal_links: canonicalTopicLabels(
+                    journalTopicSuggestions(journalDocument),
+                    aliasMap,
+                ),
+                ...moodColumns,
+                // The day's three wellbeing readings. This page owns them; the
+                // daily log only reads the column back. An empty object is the
+                // column's own "nothing rated" value, which keeps the NOT NULL
+                // shape without inventing a reading.
+                wellbeing_readings: wellbeing,
+                // The six pre-0051 day-level columns are migrated into the
+                // reading above and then cleared. They start life as the
+                // evening reading in the editor, so this moves a legacy day into
+                // the new shape instead of copying it, and stops an old value
+                // from reappearing after the user clears a reading -- the
+                // fallback would otherwise resurrect it from columns the
+                // journal had no way to empty.
+                anxiety: null,
+                stress: null,
+                energy: null,
+                focus: null,
+                irritability: null,
+                loneliness: null,
                 // Writing an entry ticks the "Journaled" habit for this day, so
                 // the habit charts and the daily score agree with the fact that
                 // something was written. An empty entry carries the stored tick
@@ -348,7 +398,7 @@ const JournalPage: React.FC = () => {
         } finally {
             // setSaving(false);
         }
-    }, [settings, logDate, appliedDate, journalDocument, morningMood, middayMood, eveningMood, isEditing, existingLog, queryClient]);
+    }, [settings, logDate, appliedDate, journalDocument, wellbeing, isEditing, existingLog, queryClient, aliasMap]);
 
     useEffect(() => {
         if (saveError) {
@@ -391,7 +441,7 @@ const JournalPage: React.FC = () => {
                 clearTimeout(autoSaveTimerRef.current);
             }
         };
-    }, [journalDocument, morningMood, middayMood, eveningMood, performSave, settings]);
+    }, [journalDocument, wellbeing, performSave, settings]);
 
     /**
      * Write the pending entry on the way out, instead of dropping it.
@@ -460,7 +510,7 @@ const JournalPage: React.FC = () => {
                         it holds the day's breakdown -- rather than a header row that
                         happened to be a column. */}
                     <div className="journal-logs-card">
-                        <div className="journal-score-col">
+                        <div className={`journal-score-col${focusMode ? ' journal-score-col--focus' : ''}`}>
                             {/* The day row and the action buttons, stacked above the
                                 breakdown. Same order as the Daily Log's score
                                 column: the controls pick a day, then the card
@@ -562,14 +612,11 @@ const JournalPage: React.FC = () => {
                                 which is the only reason to show it at all. */}
                             <JournalBreakdown
                                 document={journalDocument}
-                                morningMood={morningMood}
-                                middayMood={middayMood}
-                                eveningMood={eveningMood}
-                                onMorningMood={setMorningMood}
-                                onMiddayMood={setMiddayMood}
-                                onEveningMood={setEveningMood}
+                                wellbeing={wellbeing}
+                                onWellbeingChange={setWellbeing}
                                 dateLabel={formatDayLabel(logDate)}
                                 expanded={breakdownOpen}
+                                aliases={aliases}
                             />
                         </div>
 
@@ -603,6 +650,7 @@ const JournalPage: React.FC = () => {
                                     value={journalDocument}
                                     onChange={setJournalDocument}
                                     focusMode={focusMode}
+                                    topics={topics}
                                 />
                             </div>
                         </div>

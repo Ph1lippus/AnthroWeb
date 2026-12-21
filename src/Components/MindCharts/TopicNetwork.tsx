@@ -12,6 +12,8 @@ interface TopicNetworkProps {
     /** Days to plot. The caller's range control owns this. */
     maxDays: number;
     minTopicCount: number;
+    /** Alias table, so different spellings of one topic share a bubble. */
+    aliasMap?: ReadonlyMap<string, string> | null;
     selected: string | null;
     onSelect: (id: string | null) => void;
 }
@@ -37,7 +39,7 @@ const moodColorOrNull = (mood: number | null): string => {
  * a five-minute one.
  */
 const TopicNetwork: React.FC<TopicNetworkProps> = ({
-    logs, maxDays, minTopicCount, selected, onSelect,
+    logs, maxDays, minTopicCount, aliasMap, selected, onSelect,
 }) => {
     const svgRef = useRef<SVGSVGElement | null>(null);
     const frameRef = useRef<number | null>(null);
@@ -54,8 +56,8 @@ const TopicNetwork: React.FC<TopicNetworkProps> = ({
     const panRef = useRef<{ x: number; y: number; vx: number; vy: number } | null>(null);
 
     const graph = useMemo(
-        () => buildGraph(logs, { maxDays, minTopicCount }),
-        [logs, maxDays, minTopicCount],
+        () => buildGraph(logs, { maxDays, minTopicCount, aliasMap }),
+        [logs, maxDays, minTopicCount, aliasMap],
     );
 
     useEffect(() => {
@@ -217,6 +219,13 @@ const TopicNetwork: React.FC<TopicNetworkProps> = ({
         [positions],
     );
 
+    // An edge's tooltip needs the two topic names, and a co-occurrence edge has no
+    // direction. Resolved once rather than per edge, like `lookup` above.
+    const labelsById = useMemo(
+        () => positions ? new Map(positions.topics.map(topic => [topic.id, topic.label])) : null,
+        [positions],
+    );
+
     if (!positions || !lookup) {
         return <div className="mind-network-empty">Laying out the graph...</div>;
     }
@@ -254,14 +263,45 @@ const TopicNetwork: React.FC<TopicNetworkProps> = ({
                         if (!a || !b) return null;
                         const tone = moodTone(edge.mood);
                         const lit = !selected || edge.source === selected || edge.target === selected;
+                        const co = edge.kind === 'co';
+                        /**
+                         * A co-occurrence edge carries two facts: how often the
+                         * two subjects travelled together (its width) and how
+                         * those shared days felt (its colour). The tooltip names
+                         * both topics and gives the count, because a line whose
+                         * only meaning is its thickness is a decoration.
+                         */
+                        const tip = co
+                            ? `${labelsById?.get(edge.source) ?? 'topic'} + ${labelsById?.get(edge.target) ?? 'topic'}`
+                                + ` · shared ${edge.sharedDays} ${edge.sharedDays === 1 ? 'day' : 'days'}`
+                                + (edge.mood !== null
+                                    ? ` · avg ${Math.round(edge.mood * 10) / 10}/10`
+                                    : ' · not rated')
+                            : '';
                         return (
-                            <line
-                                key={`${edge.source}-${edge.target}-${i}`}
-                                x1={a.x} y1={a.y} x2={b.x} y2={b.y}
-                                stroke={tone ? MOOD_TONE_COLOR[tone] : 'var(--chart-axis)'}
-                                strokeWidth={edge.kind === 'topic' ? 1.1 : 0.6}
-                                strokeOpacity={lit ? (edge.kind === 'topic' ? 0.5 : 0.18) : 0.04}
-                            />
+                            <React.Fragment key={`${edge.source}-${edge.target}-${i}`}>
+                                {co && (
+                                    <line
+                                        x1={a.x} y1={a.y} x2={b.x} y2={b.y}
+                                        stroke="transparent"
+                                        strokeWidth={12}
+                                        pointerEvents="stroke"
+                                        data-tip={tip}
+                                        data-tip-side="top"
+                                    />
+                                )}
+                                <line
+                                    x1={a.x} y1={a.y} x2={b.x} y2={b.y}
+                                    stroke={tone ? MOOD_TONE_COLOR[tone] : 'var(--chart-axis)'}
+                                    strokeWidth={co
+                                        ? 0.55 + Math.min(3.2, edge.sharedDays * 0.32)
+                                        : 1.1}
+                                    strokeOpacity={lit
+                                        ? (co ? Math.min(0.45, 0.1 + edge.sharedDays * 0.05) : 0.5)
+                                        : 0.04}
+                                    pointerEvents="none"
+                                />
+                            </React.Fragment>
                         );
                     })}
 
@@ -330,7 +370,7 @@ const TopicNetwork: React.FC<TopicNetworkProps> = ({
                     </span>
                 ))}
                 <span className="mind-network__legend-note">
-                    bubble size = how often the topic recurs
+                    bubble size = recurrence · line thickness = shared days
                 </span>
             </div>
         </div>

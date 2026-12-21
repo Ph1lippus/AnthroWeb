@@ -1,10 +1,16 @@
 import React, { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import Title from '../Components/Title';
 import { getNightThemeOverride, setNightThemeOverride, type ThemeOverride } from '../hooks/useNightTheme';
-import { RotateCw, Download, Info, ChevronRight } from 'lucide-react';
+import { RotateCw, Download, Info, ChevronRight, MapPin, X } from 'lucide-react';
 import { checkForDesktopUpdate, checkForUpdate, downloadAndInstall, fetchLatestUpdate, getCurrentVersion, isCapacitorApp, isTauriApp } from '../services/updateService';
 import type { DesktopUpdate, UpdateInfo } from '../services/updateService';
 import { useInlineError } from '../Components/Feedback/useNotice';
+import { useUserSettings } from '../hooks/useUserSettings';
+import { updateUserSettings } from '../services/profileService';
+import { savedLocation, searchCity } from '../services/ambientService';
+import type { CityResult } from '../services/ambientService';
+import { queryKeys } from '../utils/queryKeys';
 
 type CheckStatus = 'idle' | 'checking' | 'up-to-date' | 'available' | 'unavailable';
 
@@ -19,6 +25,47 @@ const AppPage: React.FC = () => {
     const [desktopUpdate, setDesktopUpdate] = useState<DesktopUpdate | null>(null);
     const [themeOverride, setThemeOverride] = useState<ThemeOverride>(() => getNightThemeOverride());
     const [, raiseInstallError, clearInstallError] = useInlineError();
+
+    const queryClient = useQueryClient();
+    const { settings, refetch } = useUserSettings();
+    const [weatherQuery, setWeatherQuery] = useState('');
+    const [weatherResults, setWeatherResults] = useState<CityResult[]>([]);
+    const [weatherSearching, setWeatherSearching] = useState(false);
+    const [savingApp, setSavingApp] = useState(false);
+    const location = savedLocation(settings);
+
+    const patchSettings = async (patch: Record<string, unknown>) => {
+        if (!settings || savingApp) return;
+        setSavingApp(true);
+        try {
+            await updateUserSettings({ ...settings, ...patch } as typeof settings);
+            await queryClient.invalidateQueries({ queryKey: queryKeys.userSettings });
+            refetch();
+        } finally {
+            setSavingApp(false);
+        }
+    };
+
+    const findCity = async () => {
+        const query = weatherQuery.trim();
+        if (query.length < 2) return;
+        setWeatherSearching(true);
+        try {
+            setWeatherResults(await searchCity(query));
+        } finally {
+            setWeatherSearching(false);
+        }
+    };
+
+    const chooseCity = async (city: CityResult) => {
+        await patchSettings({
+            weather_lat: city.latitude,
+            weather_lon: city.longitude,
+            weather_place: [city.name, city.country].filter(Boolean).join(', '),
+        });
+        setWeatherResults([]);
+        setWeatherQuery('');
+    };
 
     useEffect(() => {
         let cancelled = false;
@@ -189,6 +236,110 @@ const AppPage: React.FC = () => {
                                 <ChevronRight />
                             </div>
                         </button>
+
+                        <div className="settings-item" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
+                            <div className="settings-item-content">
+                                <span className="settings-item-title">Ambient bar</span>
+                                <span className="settings-item-description">
+                                    The clock, weather, next deadline and birthday across the top of the app.
+                                </span>
+                            </div>
+                            <div className="app-settings-row">
+                                <label className="app-settings-check">
+                                    <input
+                                        type="checkbox"
+                                        checked={settings?.ambient_bar_enabled !== false}
+                                        disabled={!settings || savingApp}
+                                        onChange={event => void patchSettings({ ambient_bar_enabled: event.target.checked })}
+                                    />
+                                    Show bar
+                                </label>
+                                <label className="app-settings-check">
+                                    <input
+                                        type="checkbox"
+                                        checked={settings?.clock_24h !== false}
+                                        disabled={!settings || savingApp}
+                                        onChange={event => void patchSettings({ clock_24h: event.target.checked })}
+                                    />
+                                    24-hour clock
+                                </label>
+                                <label className="app-settings-check">
+                                    Units
+                                    <select
+                                        className="form-control app-settings-select"
+                                        value={settings?.weather_units ?? 'metric'}
+                                        disabled={!settings || savingApp}
+                                        onChange={event => void patchSettings({ weather_units: event.target.value })}
+                                    >
+                                        <option value="metric">°C</option>
+                                        <option value="imperial">°F</option>
+                                    </select>
+                                </label>
+                            </div>
+
+                            <div className="app-settings-location">
+                                <span className="form-label">Weather location</span>
+                                {location ? (
+                                    <div className="app-settings-place">
+                                        <span><MapPin size={13} aria-hidden="true" /> {location.place}</span>
+                                        <button
+                                            type="button"
+                                            className="domain-icon-btn domain-icon-btn--danger"
+                                            aria-label="Clear weather location"
+                                            disabled={savingApp}
+                                            onClick={() => void patchSettings({ weather_lat: null, weather_lon: null, weather_place: null })}
+                                        >
+                                            <X size={13} />
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <span className="settings-item-description">No location set, so the bar has no weather.</span>
+                                )}
+                                <div className="domain-inline-form">
+                                    <input
+                                        className="form-control"
+                                        value={weatherQuery}
+                                        placeholder="Search a city"
+                                        onChange={event => setWeatherQuery(event.target.value)}
+                                        onKeyDown={event => { if (event.key === 'Enter') void findCity(); }}
+                                    />
+                                    <button type="button" className="btn-secondary" disabled={weatherSearching} onClick={() => void findCity()}>
+                                        Search
+                                    </button>
+                                </div>
+                                {weatherResults.length > 0 && (
+                                    <div className="app-settings-results">
+                                        {weatherResults.map(city => (
+                                            <button
+                                                key={`${city.latitude},${city.longitude}`}
+                                                type="button"
+                                                onClick={() => void chooseCity(city)}
+                                            >
+                                                {city.name}{city.admin1 ? `, ${city.admin1}` : ''} · {city.country}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="settings-item">
+                            <div className="settings-item-content">
+                                <span className="settings-item-title">Display currency</span>
+                                <span className="settings-item-description">Used for the Money page and dashboard totals.</span>
+                            </div>
+                            <select
+                                className="form-control app-settings-select"
+                                value={settings?.display_currency ?? 'EUR'}
+                                disabled={!settings || savingApp}
+                                onChange={event => void patchSettings({ display_currency: event.target.value })}
+                                aria-label="Display currency"
+                            >
+                                {['EUR', 'USD', 'GBP', 'CHF', 'SEK', 'PLN'].map(code => (
+                                    <option key={code} value={code}>{code}</option>
+                                ))}
+                            </select>
+                        </div>
                     </div>
 
                     {checkStatus === 'available' && checkedUpdate && (

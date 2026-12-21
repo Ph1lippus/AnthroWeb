@@ -4,6 +4,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { DailyLog } from '../../services/dailyLogService';
 import { moodFor, meanMood, dayDelta, moodDistribution, MOOD_TONE_COLOR } from '../../utils/moodSeries';
 import { rangeStart } from './range';
+import { topicLabelsForLog } from './graph';
 import { todayString, addDays } from '../../utils/dates';
 
 interface Stat {
@@ -82,10 +83,9 @@ const MoodStatCards: React.FC<{ logs: DailyLog[]; maxDays: number | null }> = ({
 
         const topicCounts = new Map<string, number>();
         for (const log of scoped) {
-            for (const raw of log.journal_links ?? []) {
-                const label = raw.trim();
-                if (!label) continue;
+            for (const label of topicLabelsForLog(log)) {
                 const key = label.toLowerCase();
+                if (!key) continue;
                 topicCounts.set(key, (topicCounts.get(key) ?? 0) + 1);
             }
         }
@@ -100,18 +100,18 @@ const MoodStatCards: React.FC<{ logs: DailyLog[]; maxDays: number | null }> = ({
         const out: Stat[] = [
             {
                 key: 'am',
-                label: 'Avg morning',
+                label: 'Average morning',
                 value: amMean === null ? '—' : `${fmt(amMean)}/10`,
-                hint: mornings.length ? `${mornings.length} rated` : 'no morning ratings',
+                hint: mornings.length ? `${mornings.length} mornings rated` : 'no morning ratings',
                 Icon: Sunrise,
                 tone: toneFor(amMean),
                 color: amMean === null ? undefined : MOOD_TONE_COLOR[amMean <= 4 ? 'low' : amMean <= 6 ? 'mid' : 'high'],
             },
             {
                 key: 'pm',
-                label: 'Avg evening',
+                label: 'Average evening',
                 value: pmMean === null ? '—' : `${fmt(pmMean)}/10`,
-                hint: evenings.length ? `${evenings.length} rated` : 'no evening ratings',
+                hint: evenings.length ? `${evenings.length} evenings rated` : 'no evening ratings',
                 Icon: Moon,
                 tone: toneFor(pmMean),
                 color: pmMean === null ? undefined : MOOD_TONE_COLOR[pmMean <= 4 ? 'low' : pmMean <= 6 ? 'mid' : 'high'],

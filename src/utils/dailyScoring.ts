@@ -42,24 +42,7 @@ export const calculateSleepDuration = (wakeTime: string, bedtime: string): numbe
     return Math.round(duration * 10) / 10;
 };
 
-interface TimeAnalysis {
-    status: string;
-    color: string;
-}
 
-const analyzeTime = (time: string | null, goalTime: string | null): TimeAnalysis => {
-    if (!time) return { status: 'No data', color: 'rgba(255, 255, 255, 0.4)' };
-    if (!goalTime) return { status: 'Set', color: 'rgba(255, 255, 255, 0.4)' };
-    const [actualH, actualM] = time.split(':').map(Number);
-    const [goalH, goalM] = goalTime.split(':').map(Number);
-    const actualMin = actualH * 60 + actualM;
-    const goalMin = goalH * 60 + goalM;
-    let diff = Math.abs(actualMin - goalMin);
-    if (diff > 12 * 60) diff = 24 * 60 - diff;
-    if (diff <= 15) return { status: 'On Time', color: '#00ffa6' };
-    if (diff <= 60) return { status: 'Close', color: '#ffa500' };
-    return { status: 'Off', color: 'var(--color-danger)' };
-};
 
 export const getScoreColor = (score: number) => {
     if (score >= 80) return '#00ffa6';
@@ -132,6 +115,8 @@ export const calculateMetricScore = (
             if (cal < floor) {
                 return { score: Math.max(0, Math.round((cal / floor) * 100)), logged: true };
             }
+            // Small logging/rounding differences should not drop a near-hit.
+            if (Math.abs(cal - targetCal) <= Math.max(25, targetCal * 0.02)) return { score: 100, logged: true };
             if (cal <= targetCal) return { score: 100, logged: true };
 
             const tolerance = targetCal * 0.25;
@@ -144,6 +129,7 @@ export const calculateMetricScore = (
             if (isNaN(p)) return { score: 0, logged: false };
             const targetProtein = activeGoals?.nutrition?.protein;
             if (!targetProtein) return { score: 0, logged: true };
+            if (Math.abs(targetProtein - p) <= 2) return { score: 100, logged: true };
             if (p >= targetProtein) return { score: 100, logged: true };
             // Below half the target is a missed meal, not partial progress.
             if (p < targetProtein * 0.5) return { score: 0, logged: true };
@@ -157,6 +143,7 @@ export const calculateMetricScore = (
             if (isNaN(c)) return { score: 0, logged: false };
             const targetCarbs = activeGoals?.nutrition?.carbs;
             if (!targetCarbs) return { score: 0, logged: true };
+            if (Math.abs(c - targetCarbs) <= 2) return { score: 100, logged: true };
             const tolerance = targetCarbs * 0.375;
             const diff = Math.abs(c - targetCarbs);
             return { score: Math.max(0, Math.round(100 - (diff / tolerance) * 100)), logged: true };
@@ -167,6 +154,7 @@ export const calculateMetricScore = (
             if (isNaN(f)) return { score: 0, logged: false };
             const targetFat = activeGoals?.nutrition?.fat;
             if (!targetFat) return { score: 0, logged: true };
+            if (Math.abs(f - targetFat) <= 2) return { score: 100, logged: true };
             const tolerance = targetFat * 0.33;
             const diff = Math.abs(f - targetFat);
             return { score: Math.max(0, Math.round(100 - (diff / tolerance) * 100)), logged: true };
@@ -225,21 +213,24 @@ export const getInputScore = (
     }
 
     switch (type) {
-        case 'wakeTime': {
-            const goal = activeGoals?.sleep?.wake_time || null;
-            if (!goal) return { score: 0, logged: true };
-            const analysis = analyzeTime(value as string, goal);
-            if (analysis.status === 'On Time') return { score: 100, logged: true };
-            if (analysis.status === 'Close') return { score: 70, logged: true };
-            return { score: 20, logged: true };
-        }
+        case 'wakeTime':
         case 'bedtime': {
-            const goal = activeGoals?.sleep?.bedtime || null;
+            const goal = type === 'wakeTime'
+                ? (activeGoals?.sleep?.wake_time || null)
+                : (activeGoals?.sleep?.bedtime || null);
             if (!goal) return { score: 0, logged: true };
-            const analysis = analyzeTime(value as string, goal);
-            if (analysis.status === 'On Time') return { score: 100, logged: true };
-            if (analysis.status === 'Close') return { score: 70, logged: true };
-            return { score: 20, logged: true };
+            const [actualH, actualM] = (value as string).split(':').map(Number);
+            const [goalH, goalM] = goal.split(':').map(Number);
+            if (![actualH, actualM, goalH, goalM].every(Number.isFinite)) return { score: 0, logged: false };
+            const actualMin = actualH * 60 + actualM;
+            const goalMin = goalH * 60 + goalM;
+            let diff = Math.abs(actualMin - goalMin);
+            if (diff > 12 * 60) diff = 24 * 60 - diff;
+            if (diff <= 15) return { score: 100, logged: true };
+            if (diff >= 120) return { score: 20, logged: true };
+            // Smooth falloff between "close" and "off" so scores don't jump 100->70.
+            const score = Math.round(100 - ((diff - 15) / (120 - 15)) * 80);
+            return { score: Math.max(20, Math.min(100, score)), logged: true };
         }
         default: {
             return calculateMetricScore(type, value, null);

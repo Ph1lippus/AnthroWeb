@@ -57,9 +57,10 @@ console.log('\n== buildHeatGrid shape ==');
     check('no duplicate dates', new Set(all.map(c => c.date)).size === all.length,
         `${all.length} cells, ${new Set(all.map(c => c.date)).size} distinct`);
 
-    check('is Sunday-first', weeks[0].cells[0].weekday === 0 && all[0].date.endsWith(day(0, 1, 1).slice(0, 0) || weeks[0].cells[0].date),
+    check('is Monday-first',
+        weeks[0].cells[0].weekday === 0 && all[0].date === day(2024, 5, 10),
         `first cell ${weeks[0].cells[0].date} weekday ${weeks[0].cells[0].weekday}`);
-    check('every column starts on a Sunday',
+    check('every column starts on a Monday',
         weeks.every(w => w.cells[0].weekday === 0),
         weeks.filter(w => w.cells[0].weekday !== 0).map(w => w.cells[0].weekday).join(','));
 
@@ -73,8 +74,8 @@ console.log('\n== buildHeatGrid shape ==');
     );
     check('spans 53 weeks of cells', span === 370, `span=${span} days`);
 
-    check('ends on the Saturday of the endDate week',
-        all[all.length - 1].weekday === 6 && all[all.length - 1].date === day(2025, 5, 21),
+    check('ends on the Sunday of the endDate week',
+        all[all.length - 1].weekday === 6 && all[all.length - 1].date === day(2025, 5, 15),
         all[all.length - 1].date);
 
     check('nothing after endDate is counted as a missed day',
@@ -329,14 +330,28 @@ console.log('\n== muscleGroupTotals ==');
 // ---------------------------------------------------------------------------
 console.log('\n== kindTotals ==');
 {
-    // `cardioSessions` and `mobilitySessions` count rollups that were logged at
-    // least once, not raw log rows -- that is what the "x sessions" tiles label
-    // themselves as, and it is the only reading that matches the tile.
+    // `cardioSessions` counts distinct days with cardio, while
+    // `mobilitySessions` counts logged rollups -- that is what the "x sessions"
+    // tiles label themselves as, and it is the only reading that matches the tile.
     const totals = kindTotals([
-        { activityType: 'strength', timesLogged: 2, minutesLogged: 90, distanceKm: 0 },
-        { activityType: 'cardio', timesLogged: 1, minutesLogged: 30, distanceKm: 5 },
-        { activityType: 'mobility', timesLogged: 3, minutesLogged: 45, distanceKm: 0 },
-        { activityType: 'cardio', timesLogged: 0, minutesLogged: 999, distanceKm: 999 },
+        {
+            activityType: 'strength', timesLogged: 2, minutesLogged: 90,
+            cardioDates: new Set(), cardioMinutesLogged: 0, cardioDistanceKm: 0,
+        },
+        {
+            activityType: 'cardio', timesLogged: 1, minutesLogged: 30,
+            cardioDates: new Set([day(2025, 5, 10)]),
+            cardioMinutesLogged: 30, cardioDistanceKm: 5,
+        },
+        {
+            activityType: 'mobility', timesLogged: 3, minutesLogged: 45,
+            cardioDates: new Set(), cardioMinutesLogged: 0, cardioDistanceKm: 0,
+        },
+        {
+            activityType: 'cardio', timesLogged: 0, minutesLogged: 999,
+            cardioDates: new Set([day(2025, 5, 11)]),
+            cardioMinutesLogged: 999, cardioDistanceKm: 999,
+        },
     ]);
 
     check('strength minutes are their own bucket', totals.strengthMinutes === 90, `n=${totals.strengthMinutes}`);

@@ -376,7 +376,7 @@ const validateForm = () => {
                                 { value: 'moderate', label: 'Moderate (3-5 days/week)' },
                                 { value: 'active', label: 'Active (6-7 days/week)' },
                                 { value: 'veryActive', label: 'Very Active (physical job + exercise)' }
-                            ], false, (v) => setActivityLevel(v as any))}
+                            ], false, (v) => setActivityLevel(v as 'sedentary' | 'light' | 'moderate' | 'active' | 'veryActive'))}
                         </div>
 
                         <button type="submit" className="btn-primary w-100" disabled={loading}>

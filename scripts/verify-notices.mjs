@@ -114,7 +114,8 @@ console.log('\n== the stack cannot swallow clicks ==');
     check('the stack is click-through', /pointer-events:\s*none/.test(stack));
     check('the messages themselves are not', /pointer-events:\s*auto/.test(notice),
         'without this the close button cannot be pressed either');
-    check('and they sit above everything', /z-index:\s*10000/.test(stack));
+    const zIndex = Number(/z-index:\s*(\d+)/.exec(stack)?.[1] ?? 0);
+    check('and they sit above everything', zIndex >= 10000, `z-index ${zIndex}`);
 }
 
 console.log('\n== a message is never truncated ==');

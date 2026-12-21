@@ -65,4 +65,25 @@ export const queryKeys = {
     timerPresets: ['timer-presets'] as const,
     timerAlarms: ['timer-alarms'] as const,
     timerSettings: ['timer-settings'] as const,
+    // Goals
+    goals: ['goals'] as const,
+    // Finance
+    financeAccounts: ['finance-accounts'] as const,
+    financeCategories: ['finance-categories'] as const,
+    financeTransactions: ['finance-transactions'] as const,
+    financeBudgets: ['finance-budgets'] as const,
+    financeRecurring: ['finance-recurring'] as const,
+    investmentHoldings: ['investment-holdings'] as const,
+    investmentPrices: ['investment-prices'] as const,
+    // Health
+    medications: ['medications'] as const,
+    medicationSchedules: ['medication-schedules'] as const,
+    medicationLogs: ['medication-logs'] as const,
+    painEntries: ['pain-entries'] as const,
+    // Nutrition
+    foods: ['foods'] as const,
+    foodEntries: (date: string) => ['food-entries', date] as const,
+    foodEntriesRoot: ['food-entries'] as const,
+    // Ambient bar
+    ambientWeather: ['ambient-weather'] as const,
 } as const;

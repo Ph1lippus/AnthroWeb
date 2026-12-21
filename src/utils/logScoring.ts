@@ -1,5 +1,7 @@
 import { computeDailyScore } from './dailyScoring';
 import type { ActiveGoals, DailyScoringInput } from './dailyScoring';
+import { moodFor } from './moodSeries';
+import type { MoodBearing } from './moodSeries';
 
 /**
  * Re-score a stored day from its row.
@@ -19,7 +21,8 @@ export interface ScorableDailyLog {
     wake_time?: string | null;
     bedtime?: string | null;
     morning_feel?: number | null;
-    midday_mood?: number | null;
+    /** Fused mood lives in `wellbeing_readings`; moodFor reads both sources. */
+    wellbeing_readings?: MoodBearing['wellbeing_readings'];
     morning_systolic?: number | null;
     morning_diastolic?: number | null;
     morning_bpm?: number | null;
@@ -33,6 +36,7 @@ export interface ScorableDailyLog {
     fat?: number | null;
     water?: number | null;
     morning_mood?: number | null;
+    midday_mood?: number | null;
     evening_mood?: number | null;
     morning_routine?: boolean | null;
     evening_routine?: boolean | null;
@@ -95,9 +99,11 @@ export const buildScoringInputFromLog = (
         water: text(log.water),
         weight: context.weight,
         bodyFat: context.bodyFat,
-        morningMood: text(log.morning_mood),
-        middayMood: text(log.midday_mood),
-        eveningMood: text(log.evening_mood),
+        // Through `moodFor` rather than the columns directly, so a row whose
+        // mood only lives in the fused wellbeing object still scores.
+        morningMood: text(moodFor(log, 'morning')),
+        middayMood: text(moodFor(log, 'midday')),
+        eveningMood: text(moodFor(log, 'evening')),
         habits: {
             morningRoutine: flag(log.morning_routine),
             eveningRoutine: flag(log.evening_routine),

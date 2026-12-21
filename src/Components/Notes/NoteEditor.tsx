@@ -52,6 +52,13 @@ export interface NoteEditorProps {
     focusMode?: boolean;
     /** Reported whenever the headings change, so the pane can draw an outline. */
     onTocChange?: (items: TableOfContentData) => void;
+    /**
+     * Topic names for `#` completion, or undefined to leave the feature off.
+     *
+     * A getter because the editor only builds its extensions once; the journal
+     * page updates the value behind it as its query resolves.
+     */
+    getTopicSuggestions?: () => readonly string[];
 }
 
 /**
@@ -271,6 +278,7 @@ const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function NoteEd
         autoFocus = false,
         focusMode = false,
         onTocChange,
+        getTopicSuggestions,
     },
     ref,
 ) {
@@ -294,6 +302,7 @@ const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function NoteEd
         extensions: buildNoteExtensions({
             placeholder: "Type '/' for blocks...",
             onTocUpdate: setTocItems,
+            getTopicSuggestions,
         }),
         content: normalizeNoteHtml(initialHtml),
         // Preserve leading/trailing spaces (e.g. Tab indentation) when the stored

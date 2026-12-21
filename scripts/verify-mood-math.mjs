@@ -85,6 +85,22 @@ check('moodFor rejects NaN', m.moodFor({ morning_mood: NaN }, 'morning') === nul
 check('moodTone(0) is null rather than clamped to low', m.moodTone(0) === null);
 check('a bad value does not drag the mean', m.meanMood({ morning_mood: 0, evening_mood: 8 }) === 8);
 
+console.log('\n== mood is read from the fused wellbeing slot ==');
+check('midday mood comes from the afternoon factor',
+    m.moodFor({ wellbeing_readings: { afternoon: { mood: 6 } } }, 'midday') === 6);
+check('the legacy column is the fallback for an older row',
+    m.moodFor({ wellbeing_readings: {}, morning_mood: 8 }, 'morning') === 8);
+check('a fused value wins over the mirror',
+    m.moodFor({ wellbeing_readings: { morning: { mood: 4 } }, morning_mood: 9 }, 'morning') === 4);
+check('a fused mean includes all three slots', (() => {
+    const mean = m.meanMood({ wellbeing_readings: {
+        morning: { mood: 8 }, afternoon: { mood: 6 }, evening: { mood: 4 },
+    } });
+    return mean === 6;
+})());
+check('an invalid fused value falls back to the mirror',
+    m.moodFor({ wellbeing_readings: { morning: { mood: 0 } }, morning_mood: 7 }, 'morning') === 7);
+
 console.log('\n== a twice-rated day is not double-weighted ==');
 // A day rated 8/8 and a day rated 4 in the evening only. Weighting the *readings*
 // rather than the *days* would average (8+8+4)/3 = 6.67 and quietly let the

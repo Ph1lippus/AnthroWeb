@@ -53,18 +53,45 @@ for (const name of Object.keys(LucideIcons)) {
 
 const BY_ID = new Map<string, NoteIcon>(ALL_ENTRIES.map(icon => [icon.id, icon]));
 
+/**
+ * The emoji the old picker wrote, mapped onto the lucide names that replace them.
+ *
+ * Pages created before the switch store the glyph itself, not a component name.
+ * Without this table those rows resolve to `null` and silently lose their icon --
+ * the page still opens, which is exactly why the loss would go unnoticed. The
+ * mapping is deliberately literal rather than clever: each glyph picks the icon
+ * that reads the same at 14px.
+ */
+export const LEGACY_EMOJI_ICONS: Record<string, string> = {
+    '📄': 'FileText',
+    '📝': 'NotebookPen',
+    '📌': 'Pin',
+    '⭐': 'Star',
+    '💡': 'Lightbulb',
+    '🔥': 'Flame',
+    '📚': 'LibraryBig',
+    '🎯': 'Target',
+    '🧠': 'Brain',
+    '⚙️': 'Settings',
+    '🧪': 'FlaskConical',
+    '💻': 'Laptop',
+    '🌱': 'Sprout',
+    '✅': 'Check',
+    '❗': 'OctagonAlert',
+    '🎓': 'GraduationCap',
+};
+
 /** What a page with no icon gets. `null` means "draw nothing". */
 export const resolveNoteIcon = (value: string | null | undefined): NoteIcon | null => {
     if (!value) return null;
     const trimmed = value.trim();
     if (!trimmed) return null;
-    return BY_ID.get(trimmed) ?? null;
+    return BY_ID.get(LEGACY_EMOJI_ICONS[trimmed] ?? trimmed) ?? null;
 };
 
 export const isKnownNoteIcon = (value: string | null | undefined): boolean => {
     if (!value) return true;
-    const trimmed = value.trim();
-    return !trimmed || BY_ID.has(trimmed);
+    return resolveNoteIcon(value) !== null;
 };
 
 /**

@@ -15,6 +15,10 @@ export const pageLoaders: Record<string, PageLoader> = {
     '/Mind-Charts': () => import('../Pages/MindChartsPage'),
     '/Measurements': () => import('../Pages/MeasurementsPage'),
     '/Books': () => import('../Pages/BooksPage'),
+    '/Reading': () => import('../Pages/ReadingPage'),
+    '/Nutrition': () => import('../Pages/NutritionPage'),
+    '/Health': () => import('../Pages/HealthPage'),
+    '/Money': () => import('../Pages/MoneyPage'),
     '/Workouts': () => import('../Pages/WorkoutsPage'),
     '/Projects': () => import('../Pages/ProjectsPage'),
     '/Abstinence': () => import('../Pages/AbstinencePage'),
@@ -25,6 +29,8 @@ export const pageLoaders: Record<string, PageLoader> = {
     '/Settings/App': () => import('../Pages/AppPage'),
     '/Settings/Security': () => import('../Pages/SecurityPage'),
     '/Settings/Account': () => import('../Pages/AccountPage'),
+    '/Settings/Goals': () => import('../Pages/GoalsPage'),
+    '/Settings/Journal': () => import('../Pages/JournalSettingsPage'),
     '/Profile': () => import('../Pages/ProfilePage'),
     '/Profile/Edit': () => import('../Pages/EditProfilePage'),
     '/credits': () => import('../Pages/CreditsPage'),
@@ -51,6 +57,7 @@ const dataLoaders: Record<string, DataLoader[]> = {
         { key: queryKeys.habits, load: () => import('../services/habitService').then(module => module.getUserHabits()) },
         { key: queryKeys.habitLogs, load: () => import('../services/habitService').then(module => module.getAllHabitLogs()) },
         { key: queryKeys.userSettings, load: () => import('../services/profileService').then(module => module.fetchUserSettings()) },
+        { key: queryKeys.goals, load: () => import('../services/goalsService').then(module => module.getGoals()) },
     ],
     '/Daily-Log': [
         // `fetchUserSettings`, not `getUserSettings`, and it has to match what
@@ -74,12 +81,42 @@ const dataLoaders: Record<string, DataLoader[]> = {
     // the page instant rather than a spinner over an empty graph.
     '/Mind-Charts': [
         { key: queryKeys.dailyLogs, load: () => import('../services/dailyLogService').then(module => module.getUserDailyLogs()) },
+        { key: queryKeys.userSettings, load: () => import('../services/profileService').then(module => module.fetchUserSettings()) },
+    ],
+    '/Journal': [
+        // The page needs the settings row anyway (it decides whether a save may
+        // run), and now also the full log list for `#` completion.
+        { key: queryKeys.userSettings, load: () => import('../services/profileService').then(module => module.fetchUserSettings()) },
+        { key: queryKeys.dailyLogs, load: () => import('../services/dailyLogService').then(module => module.getUserDailyLogs()) },
+    ],
+    '/Settings/Journal': [
+        // The alias editor reads the vocabulary the journal already uses, so it
+        // wants the same two caches the journal page asks for.
+        { key: queryKeys.userSettings, load: () => import('../services/profileService').then(module => module.fetchUserSettings()) },
+        { key: queryKeys.dailyLogs, load: () => import('../services/dailyLogService').then(module => module.getUserDailyLogs()) },
     ],
     '/Academic': [
         { key: queryKeys.academicSemesters, load: () => import('../services/academicService').then(module => module.getUserAcademicSemesters()) },
         { key: queryKeys.academicCourses, load: () => import('../services/academicService').then(module => module.getUserAcademicCourses()) },
         { key: queryKeys.academicItems, load: () => import('../services/academicService').then(module => module.getUserAcademicItems()) },
         { key: queryKeys.gpaScales, load: () => import('../services/academicService').then(module => module.ensureDefaultGpaScales()) },
+    ],
+    '/Nutrition': [
+        { key: queryKeys.foods, load: () => import('../services/nutritionService').then(module => module.getFoods()) },
+    ],
+    '/Health': [
+        { key: queryKeys.medications, load: () => import('../services/healthService').then(module => module.getMedications()) },
+        { key: queryKeys.medicationSchedules, load: () => import('../services/healthService').then(module => module.getMedicationSchedules()) },
+        { key: queryKeys.medicationLogs, load: () => import('../services/healthService').then(module => module.getMedicationLogs()) },
+        { key: queryKeys.painEntries, load: () => import('../services/healthService').then(module => module.getPainEntries()) },
+    ],
+    '/Money': [
+        { key: queryKeys.financeAccounts, load: () => import('../services/financeService').then(module => module.getFinanceAccounts()) },
+        { key: queryKeys.financeTransactions, load: () => import('../services/financeService').then(module => module.getFinanceTransactions()) },
+        { key: queryKeys.financeCategories, load: () => import('../services/financeService').then(module => module.getFinanceCategories()) },
+    ],
+    '/Reading': [
+        { key: queryKeys.books, load: () => import('../services/bookService').then(module => module.getUserBooks()) },
     ],
     // The timer page paints from localStorage first, so it does not *need* these
     // to open. Prefetching them anyway means the preset and alarm lists are

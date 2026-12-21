@@ -493,7 +493,7 @@ const SessionEditor: React.FC<SessionEditorProps> = ({ date, sessionId, onNaviga
         } catch (error) {
             console.error('Could not log the session:', error);
         }
-    }, [handleSave, logSession, date, session?.id]);
+    }, [handleSave, logSession, date, session]);
 
     const copyWorkout = useCallback(async () => {
         const lines = [

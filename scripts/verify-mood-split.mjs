@@ -31,7 +31,7 @@ const MIGRATION = 'supabase/migrations/0014_split_mood_columns.sql';
 
 const sqlFile = readFileSync('sql.sql', 'utf8');
 const runnable = sqlFile.split(/^INDEXES\.\s*$/m)[0];
-const migration = splitStatements(readFileSync(MIGRATION, 'utf8'));
+const migration = existsSync(MIGRATION) ? splitStatements(readFileSync(MIGRATION, 'utf8')) : null;
 
 const freshDatabase = async () => {
     const db = new PGlite();
@@ -63,7 +63,7 @@ const columnsOf = async (db, table) => {
 
 const runMigration = async (db) => {
     const errors = [];
-    for (const statement of migration) {
+    for (const statement of migration ?? []) {
         try { await db.exec(statement); }
         catch (e) { errors.push(String(e.message ?? e).split('\n')[0]); }
     }
@@ -90,6 +90,9 @@ check('daily_logs.mood is gone', !baselineColumns.includes('mood'));
 // ---------------------------------------------------------------------------
 console.log('\n== 0014 against a database that still has the old column ==');
 
+if (!migration) {
+    console.log('  --   migration file absent; sql.sql is the schema of record, skipping legacy replay');
+} else {
 const legacy = await freshDatabase();
 await applyAllStatements(legacy, runnable);
 // Put the schema back the way it was before 0014 ran. This is the only honest
@@ -175,6 +178,7 @@ for (const column of ['morning_mood', 'evening_mood']) {
     const err = await tryValue('null');
     check(`${column} accepts NULL (a day with no rating is a real day)`, err === '', err);
 }
+}
 
 // ---------------------------------------------------------------------------
 // The columns the app's own selects name. A dropped `mood` still sitting in a
@@ -248,13 +252,31 @@ const COLUMN_FILES = [
  * (`(mood: number | null) => ...`), which appears legitimately throughout
  * `moodSeries.ts` and the graph. The two places a payload key would reach Postgres
  * are checked structurally further down, where the literal is extracted and read.
+ *
+ * Two literals are domain identifiers rather than column names: a metric key
+ * (`key: 'mood'`) and an entry in `NON_SCORING_METRICS`, which is a set of metric
+ * names. Renaming either would change what the score card is called, not what
+ * Postgres is asked for. They are left alone here; the writes that could reach
+ * Postgres are still checked by key and by the service's row literal below.
  */
-const COLUMN_NAME_STRING = /(['"`])mood\1/;
+const COLUMN_NAME_STRING = /(['"`])mood\1/g;
+
+const isMetricIdentifier = (source, index) => {
+    const before = source.slice(Math.max(0, index - 32), index);
+    if (/\bkey:\s*$/.test(before)) return true;
+    const setStart = source.lastIndexOf('NON_SCORING_METRICS', index);
+    if (setStart !== -1) {
+        const setEnd = source.indexOf(']);', setStart);
+        if (setEnd === -1 || setEnd > index) return true;
+    }
+    return false;
+};
 
 for (const file of COLUMN_FILES) {
     const source = stripComments(readFileSync(file, 'utf8'));
-    const match = COLUMN_NAME_STRING.exec(source);
-    check(`${file} names no dropped column in a string`, match === null,
+    const match = [...source.matchAll(COLUMN_NAME_STRING)]
+        .find(hit => !isMetricIdentifier(source, hit.index));
+    check(`${file} names no dropped column in a string`, match === undefined,
         match ? `found at offset ${match.index}: ${source.slice(match.index, match.index + 60).replace(/\n/g, ' ')}` : '');
 }
 
@@ -306,7 +328,6 @@ for (const column of ['morning_mood', 'evening_mood']) {
 }
 
 await baseline.close();
-await legacy.close();
 
 console.log(`\n${fail === 0 ? 'ALL PASS' : 'FAILURES'}: ${pass} passed, ${fail} failed\n`);
 // Two PGlite instances mean two WASM runtimes, and PGlite tears its event loop

@@ -1,6 +1,7 @@
 import React, { lazy, Suspense, useDeferredValue, useEffect } from 'react';
 import SidebarNav from './Components/SidebarNav'
 import TopBar from './Components/TopBar'
+import AmbientBar from './Components/AmbientBar'
 import { isTauriApp } from './services/updateService'
 import ProtectedRoute from './Components/ProtectedRoute'
 import TipLayer from './Components/TooltipLayer'
@@ -31,6 +32,10 @@ const MindChartsPage = lazy(pageLoaders['/Mind-Charts']);
 const DailyLogGoalSetupPage = lazy(pageLoaders['/Daily-Log/Setup']);
 const MeasurementsPage = lazy(pageLoaders['/Measurements']);
 const BooksPage = lazy(pageLoaders['/Books']);
+const ReadingPage = lazy(pageLoaders['/Reading']);
+const NutritionPage = lazy(pageLoaders['/Nutrition']);
+const HealthPage = lazy(pageLoaders['/Health']);
+const MoneyPage = lazy(pageLoaders['/Money']);
 const WorkoutsPage = lazy(pageLoaders['/Workouts']);
 const ProjectsPage = lazy(pageLoaders['/Projects']);
 const AbstinencePage = lazy(pageLoaders['/Abstinence']);
@@ -42,6 +47,8 @@ const SettingsPage = lazy(pageLoaders['/Settings']);
 const AppPage = lazy(pageLoaders['/Settings/App']);
 const AccountPage = lazy(pageLoaders['/Settings/Account']);
 const SecurityPage = lazy(pageLoaders['/Settings/Security']);
+const GoalsPage = lazy(pageLoaders['/Settings/Goals']);
+const JournalSettingsPage = lazy(pageLoaders['/Settings/Journal']);
 const ProfilePage = lazy(pageLoaders['/Profile']);
 const ResetPasswordPage = lazy(() => import('./Pages/ResetPasswordPage'));
 const EditProfilePage = lazy(pageLoaders['/Profile/Edit']);
@@ -177,7 +184,7 @@ const BootHandoff: React.FC = () => {
  * below, so it mounts with the shell -- that decides when there finally is.
  */
 const AuthenticatedApp: React.FC = () => {
-    const { resolved } = useAuthSession();
+    const { user, resolved } = useAuthSession();
     const [showTopBar, setShowTopBar] = React.useState(() => {
         try { return localStorage.getItem('anthroweb:show-top-bar') === '1'; } catch { return false; }
     });
@@ -227,6 +234,10 @@ const AuthenticatedApp: React.FC = () => {
     return (
         <>
             {showTopBar && isTauriApp() && <TopBar />}
+            {/* Only for a signed-in user: the bar is app chrome, and on the
+                home card it would float over the login form and reserve a strip
+                of the body while a guest reads it. */}
+            {user && <AmbientBar />}
             <SidebarNav />
             <MobileNavbar />
             {/* Mounted once, here, because it works by delegation: any element
@@ -266,6 +277,10 @@ const AuthenticatedApp: React.FC = () => {
                 <Route path="/Mind-Charts" element={<ProtectedRoute><MindChartsPage /></ProtectedRoute>} />
                 <Route path="/Measurements" element={<ProtectedRoute><MeasurementsPage /></ProtectedRoute>} />
                 <Route path="/Books" element={<ProtectedRoute><BooksPage /></ProtectedRoute>} />
+                <Route path="/Reading" element={<ProtectedRoute><ReadingPage /></ProtectedRoute>} />
+                <Route path="/Nutrition" element={<ProtectedRoute><NutritionPage /></ProtectedRoute>} />
+                <Route path="/Health" element={<ProtectedRoute><HealthPage /></ProtectedRoute>} />
+                <Route path="/Money" element={<ProtectedRoute><MoneyPage /></ProtectedRoute>} />
                 <Route path="/Workouts" element={<ProtectedRoute><WorkoutsPage /></ProtectedRoute>} />
                 {/* Workouts is one page. These used to be pages of their own; their
                     routes now carry a query value across so an old bookmark, a
@@ -318,6 +333,8 @@ const AuthenticatedApp: React.FC = () => {
                     <Route path="App" element={<AppPage />} />
                     <Route path="Account" element={<AccountPage />} />
                     <Route path="Security" element={<SecurityPage />} />
+                    <Route path="Goals" element={<GoalsPage />} />
+                    <Route path="Journal" element={<JournalSettingsPage />} />
                 </Route>
                 <Route path="/Profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
                 <Route path="/Profile/Edit" element={<ProtectedRoute><EditProfilePage /></ProtectedRoute>} />

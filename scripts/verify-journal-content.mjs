@@ -42,8 +42,14 @@ register('./resolve-ts-extensions.mjs', import.meta.url);
 
 // Imported after the resolver is registered: the source uses extensionless
 // relative imports throughout, which Vite resolves and bare Node does not.
-const { parseJournalDocument, serializeJournalDocument, journalDocumentText } =
-    await import('../src/utils/journalContent.ts');
+const {
+    parseJournalDocument,
+    serializeJournalDocument,
+    journalDocumentText,
+    journalTopicSuggestions,
+    normalizeTopicLabel,
+    MAX_TOPIC_LENGTH,
+} = await import('../src/utils/journalContent.ts');
 
 let pass = 0;
 let fail = 0;
@@ -159,6 +165,49 @@ console.log('\n== the text helpers agree with the halves ==');
     );
     check('a morning-only entry does not drag in an evening',
         morningOnly === 'alpha', `got ${JSON.stringify(morningOnly)}`);
+}
+
+console.log('\n== topic anchors ==');
+{
+    const topicsIn = text => journalTopicSuggestions(
+        parseJournalDocument(null, { morning: `<p>${text}</p>`, evening: '', links: [] }),
+    );
+
+    check('a plain tag is read', topicsIn('a day about #work').includes('work'));
+    check('a nested tag survives whole',
+        topicsIn('#health/sleep was poor').includes('health/sleep'),
+        topicsIn('#health/sleep was poor').join(', '));
+    check('a tag after punctuation is read', topicsIn('(that was #hard)').includes('hard'));
+    check('a quoted tag is read', topicsIn('she said "#good"').includes('good'));
+    check('tags are case-folded', topicsIn('#Gym').includes('gym'));
+    check('a pure number is not a tag', topicsIn('ticket #1234').length === 0,
+        topicsIn('ticket #1234').join(', '));
+    check('a year is not a tag either', topicsIn('in #2026').length === 0);
+    check('a number with a word is a tag', topicsIn('#2026goals').includes('2026goals'));
+
+    check('C# is not a tag', topicsIn('I write C# for a living').length === 0);
+    check('a tag glued to a word is not a tag', topicsIn('abc#def').length === 0);
+    check('a URL fragment is not a tag', topicsIn('see https://example.com/#work').length === 0,
+        topicsIn('see https://example.com/#work').join(', '));
+    check('a query-string fragment is not a tag',
+        topicsIn('see https://example.com?a=#work').length === 0,
+        topicsIn('see https://example.com?a=#work').join(', '));
+    check('an email fragment is not a tag',
+        topicsIn('mail me@example.com/#work').length === 0,
+        topicsIn('mail me@example.com/#work').join(', '));
+    check('a handle before a tag does not swallow it',
+        topicsIn('@alex #shipped it').includes('shipped'),
+        topicsIn('@alex #shipped it').join(', '));
+
+    check('a repeated tag is one topic', topicsIn('#gym and #Gym again').length === 1);
+    check('an empty segment is rejected', normalizeTopicLabel('health//sleep') === null);
+    check('a tag is lower-cased and stripped', normalizeTopicLabel('#Health/Sleep') === 'health/sleep');
+    check('a tag at the length limit is kept',
+        normalizeTopicLabel('a'.repeat(MAX_TOPIC_LENGTH)) === 'a'.repeat(MAX_TOPIC_LENGTH));
+    check('an over-long tag is rejected rather than truncated',
+        normalizeTopicLabel('a'.repeat(MAX_TOPIC_LENGTH + 1)) === null);
+    check('and the extracted tag is not clipped either',
+        !topicsIn(`#${'a'.repeat(MAX_TOPIC_LENGTH + 10)}`).some(tag => tag.length === MAX_TOPIC_LENGTH));
 }
 
 console.log(`\n${fail === 0 ? 'ALL PASS' : 'FAILURES'}: ${pass} passed, ${fail} failed`);

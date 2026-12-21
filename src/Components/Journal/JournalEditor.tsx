@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { useNoteEditorChunk } from '../Notes/useNoteEditorChunk';
 import type { JournalDocument } from '../../utils/journalContent';
 
@@ -18,6 +18,8 @@ interface JournalEditorProps {
      */
     onChange: (update: (current: JournalDocument) => JournalDocument) => void;
     focusMode: boolean;
+    /** Canonical topics already in the journal, for `#` completion. */
+    topics?: readonly string[];
 }
 
 /**
@@ -40,8 +42,19 @@ const JournalEditor: React.FC<JournalEditorProps> = ({
     value,
     onChange,
     focusMode,
+    topics = [],
 }) => {
     const { Editor } = useNoteEditorChunk();
+    /**
+     * The editor is uncontrolled and builds its extensions once, so a list that
+     * arrives with the day-log query has to be read through a ref. The getter
+     * itself is stable; the contents behind it are not.
+     */
+    const topicsRef = useRef(topics);
+    useEffect(() => {
+        topicsRef.current = topics;
+    }, [topics]);
+
     if (!Editor) return <div className="journal-rich-editor-loading">Loading editor...</div>;
 
     return (
@@ -53,6 +66,7 @@ const JournalEditor: React.FC<JournalEditorProps> = ({
                             initialHtml={value.morning}
                             onChange={morning => onChange(current => ({ ...current, morning }))}
                             focusMode={focusMode}
+                            getTopicSuggestions={() => topicsRef.current}
                         />
                     </div>
                 </section>
@@ -63,6 +77,7 @@ const JournalEditor: React.FC<JournalEditorProps> = ({
                             initialHtml={value.evening}
                             onChange={evening => onChange(current => ({ ...current, evening }))}
                             focusMode={focusMode}
+                            getTopicSuggestions={() => topicsRef.current}
                         />
                     </div>
                 </section>

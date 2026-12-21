@@ -341,7 +341,7 @@ const unmapped = LEGACY_EMOJI.filter(e => !noteIcons.includes(`'${e}':`));
     check('every emoji the old picker wrote is mapped to a lucide icon',
         unmapped.length === 0, `unmapped: ${unmapped.join(' ')}`);
     check('an unrecognised value renders as nothing rather than as itself',
-        /BY_ID\.get\(id\)\s*\?\?\s*null/.test(noteIcons));
+        /BY_ID\.get\([^)]+\)\s*\?\?\s*null/.test(noteIcons));
 
     /**
  * The stored icon used as JSX *children* -- i.e. rendered as text.
@@ -359,7 +359,7 @@ const ICON_AS_TEXT = />\s*\{(?:note|ancestor|entry\.note)\.notes_icon\}\s*</;
         /resolveNoteIcon\(value\)/.test(badge));
     check('and is tinted by the page colour', /resolveNoteColor/.test(badge));
     check('removal is an explicit control, not a toggle to guess at',
-        /Remove/.test(iconPicker) && /onChange\(null\)/.test(iconPicker));
+        /Remove/.test(iconPicker) && /(?:onChange|handleChange)\(null\)/.test(iconPicker));
     // The old trigger was a generic `Smile` whatever the page had, so you had to
     // open the picker to find out what was already set.
     check('the trigger previews the page\'s own icon',
@@ -438,9 +438,11 @@ console.log('\n== focus mode ==');
         chrome?.[1] ?? 'no list');
     check('the site nav dims to the same value, not to a different one',
         /body:has\(\.note-editor-shell--focus\) :is\(\.sidebar-nav, \.mobile-navbar\) \{\s*opacity: 0\.2;/.test(css));
-    check('and nothing brings them back on hover',
-        !/note-editor-shell--focus\)[^{]*:hover/.test(css),
-        'a focus-mode hover rule crept back in');
+    check('and only the rail and site nav come back on hover',
+        /\.notes-workspace:has\(\.note-editor-shell--focus\) \.notes-rail:hover/.test(css)
+        && /body:has\(\.note-editor-shell--focus\) \.sidebar-nav:hover/.test(css)
+        && !/note-editor-shell--focus\)[^{]*(?:note-pane-bar|note-breadcrumbs|note-title-row|note-meta-row)[^{]*:hover/.test(css),
+        'the editor chrome must stay dimmed even when the rail is hovered');
     check('and Escape does not toggle it, which was tried and rejected',
         !/setFocusMode\(false\)/.test(pane));
     // verify-focus-mode.mjs is what proves the compounding is actually gone: it
@@ -499,6 +501,32 @@ console.log('\n== a note arrives in one piece ==');
     // which `App.tsx` reaches: a module-scope import() there would pull TipTap down
     // on every app load for the routes that never open a note.
     check('and the fetch is not started by the module itself', !/^import\('\.\/NoteEditor'\)/m.test(chunk));
+}
+
+console.log('\n== the former backgrounds are back ==');
+{
+    // The all-black page was tried and rejected: on a glossy screen it became a
+    // mirror, and the gradient that used to distinguish the two themes vanished.
+    // These are deliberately checks of the restored values, not just of the
+    // files' existence, so a later "tidy up" cannot quietly darken them again.
+    const day = read('public/background.svg');
+    const night = read('public/background-night.svg');
+    check('the day SVG keeps its green ramp',
+        /<linearGradient id="bg"/.test(day) && /#076042/.test(day));
+    check('the night SVG keeps its red ramp',
+        /<linearGradient id="bg"/.test(night) && /#5a1a24/.test(night));
+
+    // `html, body { ... }` comes first, so find the standalone rule that carries
+    // the page colour rather than taking the first `body {` block in the sheet.
+    const body = [...css.matchAll(/(?:^|\n)body\s*\{[\s\S]*?\}/g)]
+        .map(match => match[0])
+        .find(block => /background-color/.test(block)) ?? '';
+    check('the page base is graphite, not pitch black',
+        /background-color:\s*#191920/.test(body) && !/background-color:\s*#000000/.test(body));
+    check('the night loader keeps its dark-red base',
+        /html\.night \.loader-screen \{[^}]*background-color:\s*#1a0f12/.test(css));
+    check('the rail keeps its neutral grey surface',
+        /\.sidebar-nav \{[\s\S]*?#111113f2/.test(css));
 }
 
 console.log(fail === 0 ? `\nALL PASS: ${pass} checks` : `\n${fail} FAILED of ${pass + fail}`);

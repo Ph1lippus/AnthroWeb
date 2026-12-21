@@ -22,19 +22,31 @@ import BreakdownPanel from '../DailyLog/BreakdownPanel';
 import type { BreakdownGroup } from '../DailyLog/BreakdownPanel';
 import { journalDocumentText, journalWordCount, journalTopicSuggestions } from '../../utils/journalContent';
 import type { JournalDocument } from '../../utils/journalContent';
-import { MoodScale } from './Mood';
-import { moodColor, moodLabel, meanMood } from '../../utils/moodSeries';
+import { buildTopicAliasMap } from '../../utils/topicAliases';
+import type { TopicAlias } from '../../utils/topicAliases';
+import WellbeingPanel from './Wellbeing';
+import {
+    WELLBEING_SLOTS,
+    meanWellbeing,
+    readingIndex,
+    readingSummary,
+    wellbeingColor,
+    wellbeingLabel,
+} from '../../utils/wellbeing';
+import type { WellbeingReadings } from '../../utils/wellbeing';
 
 interface JournalBreakdownProps {
     document: JournalDocument;
-    morningMood: number | null;
-    middayMood: number | null;
-    eveningMood: number | null;
-    onMorningMood?: (value: number | null) => void;
-    onMiddayMood?: (value: number | null) => void;
-    onEveningMood?: (value: number | null) => void;
+    /**
+     * The day's wellbeing readings, keyed by morning/afternoon/evening. Mood is
+     * one of the seven factors, so there is no second mood value to pass.
+     */
+    wellbeing: WellbeingReadings;
+    onWellbeingChange?: (next: WellbeingReadings) => void;
     dateLabel: string;
     expanded: boolean;
+    /** Aliases so the breakdown can show where a typed tag will be counted. */
+    aliases?: TopicAlias[];
 }
 
 /** Words in one half, or nothing if the half is blank. */
@@ -45,23 +57,30 @@ const wordsIn = (html: string): number => {
 
 const JournalBreakdown: React.FC<JournalBreakdownProps> = ({
     document,
-    morningMood,
-    middayMood,
-    eveningMood,
-    onMorningMood,
-    onMiddayMood,
-    onEveningMood,
+    wellbeing,
+    onWellbeingChange,
     dateLabel,
     expanded,
+    aliases,
 }) => {
     const morningWords = wordsIn(document.morning);
     const eveningWords = wordsIn(document.evening);
     const total = journalWordCount(document);
     const topics = journalTopicSuggestions(document);
+    const alias = buildTopicAliasMap(aliases);
 
-    const morningColor = moodColor(morningMood);
-    const middayColor = moodColor(middayMood);
-    const eveningColor = moodColor(eveningMood);
+    const wellbeingChips = WELLBEING_SLOTS.map(({ key, label }) => {
+        const score = readingIndex(wellbeing[key]);
+        return {
+            key: `wellbeing-${key}`,
+            label,
+            value: score == null ? '—' : `${Math.round(score * 10) / 10}/10`,
+            tone: (score == null ? 'missing' : 'value') as 'missing' | 'value',
+            color: score == null ? undefined : wellbeingColor(score),
+            tip: `${label}: ${readingSummary(wellbeing[key])}`,
+        };
+    });
+    const ratedSlots = wellbeingChips.filter(chip => chip.tone === 'value').length;
 
     const groups: BreakdownGroup[] = [
         {
@@ -86,33 +105,11 @@ const JournalBreakdown: React.FC<JournalBreakdownProps> = ({
             ],
         },
         {
-            key: 'mood',
-            title: 'Mood',
-            count: morningMood != null || middayMood != null || eveningMood != null ? 'rated' : 'partial',
+            key: 'wellbeing',
+            title: 'Wellbeing',
+            count: `${ratedSlots}/3`,
+            chips: wellbeingChips,
             chipsClassName: 'metric-chips--stacked',
-            chips: [
-                {
-                    key: 'morning-mood',
-                    label: 'Morning',
-                    value: morningMood != null ? `${morningMood}/10` : '—',
-                    tone: morningMood != null ? 'value' : 'missing',
-                    color: morningColor,
-                },
-                {
-                    key: 'midday-mood',
-                    label: 'Midday',
-                    value: middayMood != null ? `${middayMood}/10` : '—',
-                    tone: middayMood != null ? 'value' : 'missing',
-                    color: middayColor,
-                },
-                {
-                    key: 'evening-mood',
-                    label: 'Evening',
-                    value: eveningMood != null ? `${eveningMood}/10` : '—',
-                    tone: eveningMood != null ? 'value' : 'missing',
-                    color: eveningColor,
-                },
-            ],
         },
     ];
 
@@ -123,13 +120,18 @@ const JournalBreakdown: React.FC<JournalBreakdownProps> = ({
             key: 'topics',
             title: 'Topics',
             count: String(topics.length),
-            chips: topics.map(topic => ({
-                key: topic,
-                label: `#${topic}`,
-                value: '',
-                tone: 'value' as const,
-                color: 'var(--color-primary)',
-            })),
+            chips: topics.map(topic => {
+                const canonical = alias.get(topic) ?? topic;
+                const aliased = canonical !== topic;
+                return {
+                    key: topic,
+                    label: `#${topic}`,
+                    value: aliased ? `→ #${canonical}` : '',
+                    tone: 'value' as const,
+                    color: 'var(--color-primary)',
+                    tip: aliased ? `Counts as #${canonical}` : undefined,
+                };
+            }),
         });
     }
 
@@ -141,60 +143,23 @@ const JournalBreakdown: React.FC<JournalBreakdownProps> = ({
                 </h3>
             </div>
             <div className="card-body">
-                {/* `moodLabel` rather than a hand-written "7/10", so the figure here
-                    is spelled the same way it is in every tooltip and aria label
-                    elsewhere in the app. Two spellings of one value is how a number
-                    starts looking wrong in one place and right in another. */}
+                {/* `wellbeingLabel` rather than a hand-written "7/10", so the figure
+                    here is spelled the same way it is in every tooltip and aria
+                    label elsewhere in the app. Two spellings of one value is how a
+                    number starts looking wrong in one place and right in another. */}
                 <p className="journal-breakdown-mood-line">
                     {(() => {
-                        const avg = meanMood({
-                            morning_mood: morningMood,
-                            midday_mood: middayMood,
-                            evening_mood: eveningMood,
-                        });
-                        return avg != null ? <>Avg <strong>{moodLabel(avg)}</strong></> : 'Not rated yet';
+                        const avg = meanWellbeing({ wellbeing_readings: wellbeing });
+                        return avg != null
+                            ? <>Avg <strong>{wellbeingLabel(avg)}</strong></>
+                            : 'Not rated yet';
                     })()}
                 </p>
 
                 <BreakdownPanel expanded={expanded} groups={groups} />
-                <div className="journal-breakdown-moods">
-                    {onMorningMood && (
-                        <div className="journal-breakdown-mood">
-                            <span className="journal-breakdown-mood__label">Morning mood</span>
-                            <MoodScale
-                                slot="morning"
-                                value={morningMood}
-                                onChange={onMorningMood}
-                                label="Morning mood"
-                                className="journal-entry-scale"
-                            />
-                        </div>
-                    )}
-                    {onMiddayMood && (
-                        <div className="journal-breakdown-mood">
-                            <span className="journal-breakdown-mood__label">Midday mood</span>
-                            <MoodScale
-                                slot="midday"
-                                value={middayMood}
-                                onChange={onMiddayMood}
-                                label="Midday mood"
-                                className="journal-entry-scale"
-                            />
-                        </div>
-                    )}
-                    {onEveningMood && (
-                        <div className="journal-breakdown-mood">
-                            <span className="journal-breakdown-mood__label">Evening mood</span>
-                            <MoodScale
-                                slot="evening"
-                                value={eveningMood}
-                                onChange={onEveningMood}
-                                label="Evening mood"
-                                className="journal-entry-scale"
-                            />
-                        </div>
-                    )}
-                </div>
+                {onWellbeingChange && (
+                    <WellbeingPanel readings={wellbeing} onChange={onWellbeingChange} />
+                )}
             </div>
         </div>
     );

@@ -25,6 +25,16 @@ const latestWeight = (measurements: BodyMeasurement[] | null | undefined): numbe
   return null;
 };
 
+/**
+ * Whole days between a log's date and today.
+ *
+ * The clock read lives at module scope so it is not an impure call inside the
+ * component's render; the filter only needs "how long ago was this", and a
+ * module-level helper keeps that arithmetic out of the render body.
+ */
+const daysSince = (date: string): number =>
+  Math.floor((Date.now() - new Date(date + 'T00:00:00').getTime()) / 86400000);
+
 interface UseWeightLossResult {
   context: WeightLossContext;
   calorieTarget: ReturnType<typeof calculateCalorieTarget>;
@@ -62,7 +72,7 @@ export const useWeightLoss = (days: number | null): UseWeightLossResult => {
     goal: settings?.goal ?? '',
     target_weight: targetWeight,
     starting_weight: startingWeight,
-  }), [settings, weight]);
+  }), [settings, weight, startingWeight, targetWeight]);
 
   const calorieTarget = useMemo(() => calculateCalorieTarget(context), [context]);
 
@@ -72,7 +82,7 @@ export const useWeightLoss = (days: number | null): UseWeightLossResult => {
   const tracked = useMemo(() => {
     const inRange = (date: string, days: number | null): boolean => {
       if (days === null) return true;
-      const diff = Math.floor((Date.now() - new Date(date + 'T00:00:00').getTime()) / 86400000);
+      const diff = daysSince(date);
       return diff >= 0 && diff < days;
     };
     const logList = logs ?? [];

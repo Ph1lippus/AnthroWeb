@@ -77,7 +77,7 @@ const RecordsPanel: React.FC = () => {
                 (ex.activity_type === 'strength' || ex.activity_type === 'cardio') &&
                 !trackedNames.has(ex.exercise_name.trim().toLowerCase())
         );
-    }, [activeTemplate?.days, entries]);
+    }, [activeTemplate, entries]);
 
     const addMissingFromTemplate = async () => {
         for (const ex of missingFromTemplate) {

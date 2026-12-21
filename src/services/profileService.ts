@@ -1,5 +1,6 @@
 import { supabase, getCurrentUserId } from './supabaseClient';
 import { REGISTRATION_ENABLED } from '../utils/appConfig';
+import type { TopicAlias } from '../utils/topicAliases';
 
 export const signOutUser = async () => {
     const { error } = await supabase.auth.signOut();
@@ -118,6 +119,27 @@ export interface UserSettings {
     /** Calorie ceiling above which cheat-day calories score zero. User-chosen. */
     cheat_calorie_ceiling?: number | null;
     habit_settings?: Record<string, HabitSetting> | null;
+    /**
+     * Ambient-bar and dashboard preferences (migration 0050). Conditionally
+     * written, like the cheat fields: most screens build a settings object for
+     * one purpose and must not reset the rest of the row.
+     */
+    dashboard_layout?: Record<string, unknown> | null;
+    weather_lat?: number | null;
+    weather_lon?: number | null;
+    weather_place?: string | null;
+    weather_units?: 'metric' | 'imperial';
+    clock_24h?: boolean;
+    ambient_bar_enabled?: boolean;
+    display_currency?: string;
+    /**
+     * Second names for journal topics, written by Settings > Journal.
+     *
+     * Kept in settings rather than beside the logs because the vault seals the
+     * journal columns: aliases are a preference about vocabulary, not private
+     * prose, and the chart has to read them without decrypting anything.
+     */
+    journal_aliases?: TopicAlias[];
     created_at?: string;
     updated_at?: string;
 
@@ -253,6 +275,15 @@ export const createUserSettings = async (settings: UserSettings) => {
                 ? { cheat_calorie_ceiling: settings.cheat_calorie_ceiling }
                 : {}),
             ...(settings.habit_settings !== undefined ? { habit_settings: settings.habit_settings } : {}),
+            ...(settings.dashboard_layout !== undefined ? { dashboard_layout: settings.dashboard_layout } : {}),
+            ...(settings.weather_lat !== undefined ? { weather_lat: settings.weather_lat } : {}),
+            ...(settings.weather_lon !== undefined ? { weather_lon: settings.weather_lon } : {}),
+            ...(settings.weather_place !== undefined ? { weather_place: settings.weather_place } : {}),
+            ...(settings.weather_units !== undefined ? { weather_units: settings.weather_units } : {}),
+            ...(settings.clock_24h !== undefined ? { clock_24h: settings.clock_24h } : {}),
+            ...(settings.ambient_bar_enabled !== undefined ? { ambient_bar_enabled: settings.ambient_bar_enabled } : {}),
+            ...(settings.display_currency !== undefined ? { display_currency: settings.display_currency } : {}),
+            ...(settings.journal_aliases !== undefined ? { journal_aliases: settings.journal_aliases } : {}),
         })
         .select()
         .single();
@@ -309,6 +340,23 @@ export const updateUserSettings = async (settings: UserSettings) => {
             // whenever somebody saved their profile.
             ...(settings.habit_settings !== undefined
                 ? { habit_settings: settings.habit_settings }
+                : {}),
+            ...(settings.dashboard_layout !== undefined
+                ? { dashboard_layout: settings.dashboard_layout }
+                : {}),
+            ...(settings.weather_lat !== undefined ? { weather_lat: settings.weather_lat } : {}),
+            ...(settings.weather_lon !== undefined ? { weather_lon: settings.weather_lon } : {}),
+            ...(settings.weather_place !== undefined ? { weather_place: settings.weather_place } : {}),
+            ...(settings.weather_units !== undefined ? { weather_units: settings.weather_units } : {}),
+            ...(settings.clock_24h !== undefined ? { clock_24h: settings.clock_24h } : {}),
+            ...(settings.ambient_bar_enabled !== undefined
+                ? { ambient_bar_enabled: settings.ambient_bar_enabled }
+                : {}),
+            ...(settings.display_currency !== undefined
+                ? { display_currency: settings.display_currency }
+                : {}),
+            ...(settings.journal_aliases !== undefined
+                ? { journal_aliases: settings.journal_aliases }
                 : {}),
             updated_at: new Date().toISOString(),
         }, {

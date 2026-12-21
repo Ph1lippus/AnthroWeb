@@ -17,7 +17,15 @@ const TYPE_ICONS: Record<ActivityType, React.ReactNode> = {
 const TYPE_OPTIONS: ActivityType[] = ['strength', 'cardio', 'mobility'];
 
 const templateCardioSegments = (segments: CardioSegment[]): CardioSegment[] =>
-    segments.map(({ hr_1_min: _hr1, hr_2_min: _hr2, ...segment }) => segment);
+    segments.map(segment => {
+        // A template stores the prescription, not the heart-rate recovery numbers
+        // measured during a session, so those two fields are dropped when copying
+        // a session segment into a template.
+        const copy: CardioSegment = { ...segment };
+        delete (copy as Partial<CardioSegment>).hr_1_min;
+        delete (copy as Partial<CardioSegment>).hr_2_min;
+        return copy;
+    });
 
 /**
  * What the row is editing, held locally.

@@ -2,7 +2,8 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { Download, LogOut, Menu, Settings } from 'lucide-react';
-import { navItems, isNavItemActive } from '../utils/navItems';
+import { navGroups, isNavGroupActive } from '../utils/navItems';
+import type { NavItem } from '../utils/navItems';
 import TimerBadge from './Timer/TimerBadge';
 import { useAuthSession } from '../hooks/useAuthSession';
 import { useAcademicAlerts } from '../hooks/useAcademicAlerts';
@@ -11,9 +12,11 @@ import ConfirmModal from './ConfirmModal';
 import ExportRangeModal from './ExportRangeModal';
 import { preloadRoute } from '../utils/routePreloaders';
 
-// The five most-used sections get a dedicated icon; everything else lives in
-// the "More" sheet so no page becomes unreachable on a phone.
-const PRIMARY_PATHS = ['/Daily-Log', '/Dashboard', '/Workouts', '/Notes', '/Profile'];
+// The five most-used groups get a dedicated slot; everything else -- the
+// remaining groups and every group's other pages -- lives in the "More" sheet.
+// A group is one slot rather than one page, so the bar keeps the same six
+// targets it had before the pages were grouped.
+const PRIMARY_PATHS = ['/Dashboard', '/Daily-Log', '/Measurements', '/Academic', '/Projects'];
 
 const MobileNavbar: React.FC = () => {
     const location = useLocation();
@@ -60,25 +63,80 @@ const MobileNavbar: React.FC = () => {
 
     if (!user) return null;
 
-    const primaryItems = PRIMARY_PATHS
-        .map(path => navItems.find(item => item.to === path))
-        .filter((item): item is (typeof navItems)[number] => !!item);
+    const primaryGroups = PRIMARY_PATHS
+        .map(path => navGroups.find(group => group.to === path))
+        .filter((group): group is NavItem => !!group);
 
-    const moreItems = navItems.filter(item => !PRIMARY_PATHS.includes(item.to));
+    // Groups already on the bar contribute only their other pages to the sheet;
+    // a group that has no slot contributes itself. A group with no children and
+    // a slot has nothing left to show.
+    const moreSections = navGroups
+        .map(group => {
+            const onBar = PRIMARY_PATHS.includes(group.to);
+            const rows = onBar ? (group.children ?? []) : [group];
+            return { group, rows, showHeading: (group.children?.length ?? 0) > 0 };
+        })
+        .filter(section => section.rows.length > 0);
 
     const goTo = (to: string) => {
         closeMore();
         navigate(to);
     };
 
+    const renderMoreRow = ({ to, label, icon: Icon, external, href }: NavItem) =>
+        external ? (
+            <a
+                key={to}
+                className="mobile-more-link"
+                href={href}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={closeMore}
+            >
+                <Icon className="mobile-more-icon" aria-hidden="true" />
+                {label}
+            </a>
+        ) : (
+            <button
+                key={to}
+                className="mobile-more-link"
+                type="button"
+                onMouseEnter={() => preloadRoute(to, queryClient)}
+                onFocus={() => preloadRoute(to, queryClient)}
+                onClick={() => goTo(to)}
+            >
+                <Icon className="mobile-more-icon" aria-hidden="true" />
+                {label}
+                {/* The running timer's remaining time, on the Timer entry only.
+                    In the More sheet rather than the bar itself, because Timer
+                    belongs to a group and the bar shows groups. */}
+                {to === '/Timer' && <TimerBadge />}
+            </button>
+        );
+
     return (
         <>
             <nav className="mobile-navbar" aria-label="Mobile navigation">
-                {primaryItems.map(({ to, label, icon: Icon }) => (
-                    <NavLink key={to} to={to} onMouseEnter={() => preloadRoute(to, queryClient)} onFocus={() => preloadRoute(to, queryClient)} className={`mobile-navbar-link${isNavItemActive(location.pathname, to) ? ' active' : ''}`} aria-label={label}>
+                {primaryGroups.map(group => {
+                    const Icon = group.icon;
+                    const label = group.label;
+                    const children = group.children;
+                    return (
+                    <NavLink
+                        key={group.to}
+                        to={group.to}
+                        onMouseEnter={() => preloadRoute(group.to, queryClient)}
+                        onFocus={() => preloadRoute(group.to, queryClient)}
+                        className={`mobile-navbar-link${isNavGroupActive(location.pathname, group) ? ' active' : ''}`}
+                        aria-label={children?.length
+                            ? `${label} — ${children.map(child => child.label).join(', ')}`
+                            : label}
+                    >
                         <Icon className="mobile-navbar-icon" size={26} strokeWidth={2} />
+                        {!!children?.length && <span className="mobile-navbar-group-dot" aria-hidden="true" />}
                     </NavLink>
-                ))}
+                    );
+                })}
                 <button
                     type="button"
                     className={`mobile-navbar-link${moreOpen ? ' active' : ''}`}
@@ -99,40 +157,18 @@ const MobileNavbar: React.FC = () => {
                             <span className="mobile-more-title">More</span>
                             <button type="button" className="mobile-more-close" onClick={closeMore} aria-label="Close">&times;</button>
                         </div>
-                        <div className="mobile-more-grid">
-                            {moreItems.map(({ to, label, icon: Icon, external, href }) =>
-                                external ? (
-                                    <a
-                                        key={to}
-                                        className="mobile-more-link"
-                                        href={href}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        onClick={closeMore}
-                                    >
-                                        <Icon className="mobile-more-icon" aria-hidden="true" />
-                                        {label}
-                                    </a>
-                                ) : (
-                                    <button
-                                        key={to}
-                                        className="mobile-more-link"
-                                        type="button"
-                                        onMouseEnter={() => preloadRoute(to, queryClient)}
-                                        onFocus={() => preloadRoute(to, queryClient)}
-                                        onClick={() => goTo(to)}
-                                    >
-                                        <Icon className="mobile-more-icon" aria-hidden="true" />
-                                        {label}
-                                        {/* The running timer's remaining time, on the Timer entry
-                                            only. In the More sheet rather than the bar itself,
-                                            because Timer is not one of the five primary slots and
-                                            adding it would take one away from an existing page. */}
-                                        {to === '/Timer' && <TimerBadge />}
-                                    </button>
-                                )
-                            )}
+                        {moreSections.map(({ group, rows, showHeading }) => (
+                            <div className="mobile-more-group" key={group.to}>
+                                {showHeading && (
+                                    <span className="mobile-more-group-title">{group.label}</span>
+                                )}
+                                <div className="mobile-more-grid">
+                                    {rows.map(renderMoreRow)}
+                                </div>
+                            </div>
+                        ))}
 
+                        <div className="mobile-more-grid">
                             <button
                                 type="button"
                                 className="mobile-more-link"

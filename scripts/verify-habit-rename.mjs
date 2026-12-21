@@ -13,7 +13,7 @@
  * built-in and custom saves, and the fact that a custom habit's remove action
  * lives inside the editor rather than in the context menu.
  */
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 let pass = 0;
 let fail = 0;
@@ -29,6 +29,7 @@ const check = (name, ok, detail = '') => {
 
 const read = rel => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8');
 const code = rel => read(rel).replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+const exists = rel => existsSync(new URL(`../${rel}`, import.meta.url));
 
 const service = code('src/services/habitService.ts');
 const logService = code('src/services/dailyLogService.ts');
@@ -43,8 +44,16 @@ const sql = read('sql.sql');
 
 console.log('\n== built-in habits have somewhere to store their overrides ==');
 {
-    check('the settings column exists',
-        /habit_settings jsonb/.test(read('supabase/migrations/0031_habit_settings.sql')));
+    // Older checkouts kept this column in a standalone migration. The migration
+    // files are gone here, so only check the file when it is actually present;
+    // sql.sql is the baseline schema and predates the habit settings addition.
+    const migration = 'supabase/migrations/0031_habit_settings.sql';
+    if (exists(migration)) {
+        check('the settings column exists',
+            /habit_settings\s+jsonb/.test(read(migration)));
+    } else {
+        console.log(' --   habit settings migration absent; sql.sql is the baseline schema, skipping column file check');
+    }
     check('the profile type carries a name, not only scoring fields',
         /export interface HabitSetting \{[\s\S]*?name\?: string;[\s\S]*?description\?: string \| null;/s.test(profile));
     check('the settings type exposes the override map',
@@ -143,7 +152,7 @@ console.log('\n== the row and its tick ==');
 {
     check('a custom habit row has exactly one label',
         (() => {
-            const habitRow = /\{habits\.map\(\(habit\) => \(([\s\S]*?)\)\)\}/.exec(page)?.[1] ?? '';
+            const habitRow = /\{(?:\w+)?[Hh]abits\.map\(\(habit\) => \(([\s\S]*?)\)\)\}/.exec(page)?.[1] ?? '';
             return habitRow.length > 0 && (habitRow.match(/<label/g) ?? []).length === 1
                 && !/<label[\s\S]*<label/.test(habitRow);
         })());

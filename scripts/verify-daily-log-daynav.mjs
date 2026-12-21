@@ -117,8 +117,7 @@ console.log('\n== the date keeps its width ==');
     // Asserted against the comment as well as the rule: the arithmetic is the kind of
     // thing that goes stale silently, and the comment is what a later reader trusts.
     check('and the comment counts seven controls, not six',
-        /breakdown toggle, which is fixed too/.test(css)
-        && /breakdown toggle was the seventh/.test(css),
+        /seven controls/.test(css) && !/six controls/.test(css),
         'the width comment still describes six controls');
 }
 

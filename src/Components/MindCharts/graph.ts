@@ -1,5 +1,44 @@
 import type { DailyLog } from '../../services/dailyLogService';
 import { meanMood } from '../../utils/moodSeries';
+import { journalTopicSuggestions, normalizeTopicLabel, parseJournalDocument } from '../../utils/journalContent';
+import { canonicalTopicLabel } from '../../utils/topicAliases';
+
+/**
+ * Every topic anchor a day carries.
+ *
+ * `journal_links` is the canonical stored list, but an entry can also contain a
+ * hashtag that was typed and never mirrored into that column -- for example a
+ * legacy row, or a save path that only wrote the document. Reading the document
+ * as well means the graph shows the anchors the user can actually see in their
+ * own writing rather than only the subset the last writer remembered to store.
+ *
+ * Both sources pass through `normalizeTopicLabel`, so a legacy row carrying a
+ * numeric tag or an over-long fragment cannot smuggle an invalid bubble into a
+ * graph that the current tokenizer would refuse to create.
+ */
+export const topicLabelsForLog = (
+    log: DailyLog,
+    aliasMap?: ReadonlyMap<string, string> | null,
+): string[] => {
+    const labels = new Set<string>();
+    for (const raw of log.journal_links ?? []) {
+        const label = canonicalTopicLabel(raw, aliasMap);
+        if (label) labels.add(label);
+    }
+    if (log.journal_entry || log.journal_morning || log.journal_evening) {
+        const document = parseJournalDocument(log.journal_entry, {
+            morning: log.journal_morning ?? '',
+            midday: '',
+            evening: log.journal_evening ?? '',
+            links: [],
+        });
+        for (const label of journalTopicSuggestions(document)) {
+            const canonical = canonicalTopicLabel(label, aliasMap);
+            if (canonical) labels.add(canonical);
+        }
+    }
+    return [...labels];
+};
 
 /**
  * Turning daily logs into a topic graph.
@@ -53,6 +92,8 @@ export interface GraphEdge {
     kind: 'topic' | 'co';
     /** Mood of the day on a 'topic' edge; mean of the pair on a 'co' edge. */
     mood: number | null;
+    /** Number of days the two topics shared; 1 on a day-to-topic edge. */
+    sharedDays: number;
 }
 
 export interface BuiltGraph {
@@ -107,7 +148,12 @@ const CO_LINK_CAP = 24;
  */
 export const buildGraph = (
     logs: readonly DailyLog[],
-    opts: { maxDays: number; minTopicCount: number },
+    opts: {
+        maxDays: number;
+        minTopicCount: number;
+        /** Optional alias table, so `#job` and `#career` draw one bubble. */
+        aliasMap?: ReadonlyMap<string, string> | null;
+    },
 ): BuiltGraph => {
     // Newest first, then capped: the cap is on what is *drawn*, so it has to take
     // the most recent days rather than the first ones in whatever order the query
@@ -126,9 +172,7 @@ export const buildGraph = (
         // Case-folded: "Gym" and "gym" typed a week apart are one subject, and two
         // half-size bubbles would be a worse answer than one.
         const seen = new Set<string>();
-        for (const raw of log.journal_links ?? []) {
-            const label = raw.trim();
-            if (!label) continue;
+        for (const label of topicLabelsForLog(log, opts.aliasMap)) {
             const key = label.toLowerCase();
             if (seen.has(key)) continue;
             seen.add(key);
@@ -161,16 +205,29 @@ export const buildGraph = (
     // A topic's display name is the first spelling the user typed for it. Sorting
     // by frequency first means the most prominent bubble is the one whose
     // original casing survives when a name was typed inconsistently.
+    //
+    // The canonical labels are lower-case, so the spelling has to come from the
+    // stored `journal_links` entry rather than from `topicLabelsForLog`. Scanning
+    // the dated list newest-first and overwriting leaves the oldest spelling,
+    // which is the name the user reached for first.
     topics.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
     const displayLabel = new Map<string, string>();
+    for (const log of dated) {
+        for (const raw of log.journal_links ?? []) {
+            const key = canonicalTopicLabel(raw, opts.aliasMap);
+            if (!key) continue;
+            // An aliased spelling is not the display name of the canonical
+            // topic: `#job` should not rename the `#work` bubble. Only a
+            // spelling that already *is* the canonical label contributes its
+            // original casing.
+            const normalized = normalizeTopicLabel(raw);
+            if (normalized !== key) continue;
+            const display = raw.trim().replace(/^#+/, '').trim();
+            if (display) displayLabel.set(key, display);
+        }
+    }
     for (const topic of topics) {
         const key = topic.id.slice('topic:'.length);
-        for (const log of dated) {
-            for (const raw of log.journal_links ?? []) {
-                if (raw.trim().toLowerCase() !== key) continue;
-                displayLabel.set(key, raw.trim());
-            }
-        }
         topic.label = displayLabel.get(key) ?? topic.label;
     }
 
@@ -203,7 +260,7 @@ export const buildGraph = (
         for (const date of topic.dates) {
             const day = dateToDay.get(date);
             if (!day) continue;
-            edges.push({ source: topic.id, target: day.id, kind: 'topic', mood: day.mood });
+            edges.push({ source: topic.id, target: day.id, kind: 'topic', mood: day.mood, sharedDays: 1 });
         }
     }
 
@@ -244,6 +301,7 @@ export const buildGraph = (
                 target: other.id,
                 kind: 'co',
                 mood: moods.length ? moods.reduce((s, v) => s + v, 0) / moods.length : null,
+                sharedDays: shared.length,
             });
             coLinks++;
         }

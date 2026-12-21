@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Title from '../Components/Title';
 import { getDailyLogById, updateDailyLog } from '../services/dailyLogService';
@@ -12,9 +12,15 @@ import { journalHabitFor } from '../utils/journalHabit';
 import JournalEditor from '../Components/Journal/JournalEditor';
 import { journalDocumentText, journalTopicSuggestions, parseJournalDocument, serializeJournalDocument } from '../utils/journalContent';
 import type { JournalDocument } from '../utils/journalContent';
+import {
+    buildTopicAliasMap,
+    canonicalTopicLabels,
+    normalizeTopicAliases,
+} from '../utils/topicAliases';
+import { topicLabelsForLog } from '../Components/MindCharts/graph';
+import { useDailyLogs } from '../hooks/useDailyLogs';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../utils/queryKeys';
-import { moodFor } from '../utils/moodSeries';
 
 const JournalEditPage: React.FC = () => {
     const navigate = useNavigate();
@@ -24,17 +30,31 @@ const JournalEditPage: React.FC = () => {
     const [existingLog, setExistingLog] = useState<DailyLog | null>(null);
     const [dataLoaded, setDataLoaded] = useState(false);
     const [journalDocument, setJournalDocument] = useState<JournalDocument>(parseJournalDocument());
-    // The day's two ratings, editable here for the same reason as on the journal
-    // page: this is one of the two places a rating is set, and holding them in
-    // local state is what makes a slider respond before a round trip.
-    const [morningMood, setMorningMood] = useState<number | null>(null);
-    const [middayMood, setMiddayMood] = useState<number | null>(null);
-    const [eveningMood, setEveningMood] = useState<number | null>(null);
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState<string | null>(null);
     const [lastSaved, setLastSaved] = useState<Date | null>(null);
     const [focusMode, setFocusMode] = useState(false);
     const autoSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const aliasMap = useMemo(
+        () => buildTopicAliasMap(normalizeTopicAliases(settings?.journal_aliases)),
+        [settings?.journal_aliases],
+    );
+
+    // Same vocabulary the journal page offers. This editor can be reached
+    // directly from a backlink, so leaving `#` inert here would make the
+    // autocomplete depend on which page opened the entry.
+    const { logs: topicLogs } = useDailyLogs();
+    const topics = useMemo(() => {
+        const counts = new Map<string, number>();
+        for (const log of topicLogs ?? []) {
+            for (const label of topicLabelsForLog(log, aliasMap)) {
+                counts.set(label, (counts.get(label) ?? 0) + 1);
+            }
+        }
+        return [...counts.entries()]
+            .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+            .map(([label]) => label);
+    }, [topicLogs, aliasMap]);
 
     useEffect(() => {
         const load = async () => {
@@ -52,9 +72,6 @@ const JournalEditPage: React.FC = () => {
                         evening: log.journal_evening ?? '',
                         links: log.journal_links ?? [],
                     }));
-                    setMorningMood(moodFor(log, 'morning'));
-                    setMiddayMood(moodFor(log, 'midday'));
-                    setEveningMood(moodFor(log, 'evening'));
                 }
                 setSettings(userSettings);
             } finally {
@@ -86,13 +103,13 @@ const JournalEditPage: React.FC = () => {
                 journal_entry: serializeJournalDocument(journalDocument),
                 journal_morning: journalDocument.morning || null,
                 journal_evening: journalDocument.evening || null,
-                journal_links: journalTopicSuggestions(journalDocument),
+                journal_links: canonicalTopicLabels(
+                    journalTopicSuggestions(journalDocument),
+                    aliasMap,
+                ),
                 // See journalHabitFor: content ticks the habit, absence leaves
                 // the stored tick alone.
                 journal: journalHabitFor(journalDocumentText(journalDocument), existingLog.journal),
-                morning_mood: morningMood,
-                midday_mood: middayMood,
-                evening_mood: eveningMood,
                 daily_score: existingLog.daily_score != null ? existingLog.daily_score : null,
             };
 
@@ -111,7 +128,7 @@ const JournalEditPage: React.FC = () => {
         } finally {
             setSaving(false);
         }
-    }, [id, settings, existingLog, journalDocument, morningMood, middayMood, eveningMood, queryClient]);
+    }, [id, settings, existingLog, journalDocument, queryClient, aliasMap]);
 
     useEffect(() => {
         if (saveError) {
@@ -147,7 +164,7 @@ const JournalEditPage: React.FC = () => {
                 clearTimeout(autoSaveTimerRef.current);
             }
         };
-    }, [journalDocument, morningMood, middayMood, eveningMood, performSave, settings, existingLog]);
+    }, [journalDocument, performSave, settings, existingLog]);
 
     // Write the pending entry on the way out. The cleanup above cancels the timer,
     // so navigating away -- or refreshing, which is where this was noticed --
@@ -281,6 +298,7 @@ const JournalEditPage: React.FC = () => {
                                 value={journalDocument}
                                 onChange={setJournalDocument}
                                 focusMode={focusMode}
+                                topics={topics}
                             />
                         </div>
                     </div>

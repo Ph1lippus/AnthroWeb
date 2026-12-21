@@ -1,34 +1,77 @@
 /**
  * Mood ratings: reading them, averaging them, and colouring them.
  *
- * `daily_logs` carries two 1-10 ratings per day -- `morning_mood` and
- * `evening_mood` -- and five places in the app need to answer the same three
- * questions about them. This is the only place that answers them, because the
- * answers have to agree: a node in the mind graph, a badge on the daily log and
- * a line on the dashboard chart are three views of one number, and a ramp that
- * is subtly different in each of them makes a good week look flat.
+ * Mood is the seventh wellbeing factor. The journal asks for it in the same
+ * three slots as anxiety, stress, energy, focus, irritability and loneliness, and
+ * stores it in `wellbeing_readings[slot].mood` alongside them. The three legacy
+ * columns on `daily_logs` -- `morning_mood`, `midday_mood` and `evening_mood` --
+ * remain as a mirror so older rows keep reading correctly and other consumers of
+ * the table keep working.
  *
- * The split exists to show disagreement between the two readings of a day, so
- * nothing here averages them into a single verdict unless the caller asks for
- * the day's score. `meanMood` is for exactly that, and `dayDelta` is for the
- * thing the split was added to reveal.
+ * This is still the only place that answers the mood questions, because the
+ * answers have to agree: a node in the mind graph, a badge on the daily log and
+ * a line on the dashboard chart are three views of one number, and a ramp that is
+ * subtly different in each of them makes a good week look flat.
+ *
+ * The split exists to show disagreement between the readings of a day, so nothing
+ * here averages them into a single verdict unless the caller asks for the day's
+ * score. `meanMood` is for exactly that, and `dayDelta` is for the thing the
+ * split was added to reveal.
  */
 
 /** Which reading of a day is being asked about. */
 export type MoodSlot = 'morning' | 'midday' | 'evening';
+
+/**
+ * The fused mood shape carried by `wellbeing_readings`.
+ *
+ * Declared structurally rather than importing `WellbeingReadings`, because
+ * `utils/wellbeing` already imports this module for its colour ramp. Keeping the
+ * dependency one-way is what lets both files be loaded by the verification
+ * scripts without a cycle.
+ */
+export interface MoodWellbeingReadings {
+    morning?: { mood?: number | null } | null;
+    afternoon?: { mood?: number | null } | null;
+    evening?: { mood?: number | null } | null;
+}
 
 /** The shape this module needs, so callers can pass a whole DailyLog. */
 export interface MoodBearing {
     morning_mood?: number | null;
     midday_mood?: number | null;
     evening_mood?: number | null;
+    wellbeing_readings?: MoodWellbeingReadings | null;
 }
 
 export const MOOD_MIN = 1;
 export const MOOD_MAX = 10;
 
+const asMood = (raw: unknown): number | null => {
+    if (raw == null) return null;
+    const value = typeof raw === 'number' ? raw : Number(raw);
+    if (!Number.isFinite(value)) return null;
+    if (value < MOOD_MIN || value > MOOD_MAX) return null;
+    return value;
+};
+
+/**
+ * The wellbeing slot that carries a mood slot.
+ *
+ * Mood's middle reading is called "midday"; wellbeing's is called "afternoon".
+ * They are the same point in the day and the same stored factor, so the mapping
+ * lives here rather than being re-derived by every caller.
+ */
+const wellbeingSlotForMood = (slot: MoodSlot): 'morning' | 'afternoon' | 'evening' =>
+    slot === 'morning' ? 'morning' : slot === 'midday' ? 'afternoon' : 'evening';
+
 /**
  * One reading of a day, or null when it was never rated.
+ *
+ * The fused reading wins when it exists. A row written before mood moved into
+ * wellbeing has no `mood` factor, so this falls back to the matching legacy
+ * column -- which is what keeps old days readable and what lets the journal
+ * migrate a legacy row the next time it is opened.
  *
  * Out-of-range values are treated as missing rather than clamped. A 0 or an 11
  * cannot be typed through the slider and cannot be written past the column's
@@ -37,15 +80,18 @@ export const MOOD_MAX = 10;
  * nobody rated. Missing is the honest answer.
  */
 export const moodFor = (log: MoodBearing | null | undefined, slot: MoodSlot): number | null => {
-    const raw =
+    const fused = asMood(
+        log?.wellbeing_readings?.[wellbeingSlotForMood(slot)]?.mood,
+    );
+    if (fused !== null) return fused;
+
+    const legacy =
         slot === 'morning'
             ? log?.morning_mood
             : slot === 'midday'
                 ? log?.midday_mood
                 : log?.evening_mood;
-    if (raw == null || !Number.isFinite(raw)) return null;
-    if (raw < MOOD_MIN || raw > MOOD_MAX) return null;
-    return raw;
+    return asMood(legacy);
 };
 
 /** All readings of a day, with any side possibly null. */

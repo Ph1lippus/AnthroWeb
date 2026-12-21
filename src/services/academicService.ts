@@ -705,11 +705,14 @@ export const recomputeStudyHistory = async (date: string): Promise<void> => {
         return;
     }
 
-    const rows = (data ?? []) as any[];
+    const rows = (data ?? []) as Array<{
+        duration_minutes: number | null;
+        break_minutes?: number | null;
+    }>;
     const studyMinutes = rows
-        .reduce((sum: number, row: { duration_minutes: number }) => sum + (row.duration_minutes || 0), 0);
+        .reduce((sum, row) => sum + (row.duration_minutes || 0), 0);
     const breakMinutes = rows
-        .reduce((sum: number, row: { break_minutes?: number | null }) => sum + (row.break_minutes || 0), 0);
+        .reduce((sum, row) => sum + (row.break_minutes || 0), 0);
     const count = rows.length;
     const avg = count > 0 ? Math.round(((studyMinutes + breakMinutes) / count) * 10) / 10 : 0;
 

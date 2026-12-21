@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
-import { Smartphone, LogOut, ShieldCheck } from 'lucide-react';
+import { Smartphone, LogOut, ShieldCheck, Target, Tags } from 'lucide-react';
 
 /**
  * The settings shell: navigation on the left, the section on the right.
@@ -47,6 +47,18 @@ const SETTINGS_ITEMS: SettingsItem[] = [
         label: 'App',
         description: 'Version, updates, and installation',
         icon: <Smartphone size={18} />,
+    },
+    {
+        to: '/Settings/Goals',
+        label: 'Goals',
+        description: 'Weight, GPA and net-worth targets',
+        icon: <Target size={18} />,
+    },
+    {
+        to: '/Settings/Journal',
+        label: 'Journal',
+        description: 'Topic aliases and how entries are counted',
+        icon: <Tags size={18} />,
     },
     {
         to: '/Settings/Account',

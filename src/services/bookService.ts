@@ -11,6 +11,15 @@ export interface Book {
     progress: number;
     status: 'planned' | 'reading' | 'completed' | 'dropped';
     notes?: string | null;
+    /**
+     * The reading resume (migration 0049). `summary` is the user's own-words
+     * write-up and `takeaways` is the list of lessons worth re-reading. Both
+     * are edited on the Reading page and both stay out of the data export.
+     */
+    author?: string | null;
+    summary?: string | null;
+    takeaways?: string[] | null;
+    rating?: number | null;
     started_at?: string | null;
     /**
      * Nullable, and deliberately distinct from "absent". `undefined` is dropped

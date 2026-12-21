@@ -1156,6 +1156,19 @@ input[type='number']::-webkit-inner-spin-button {
   box-shadow: 0 0 0 2px #0a0a0a;
 }
 
+/* A group with more pages behind it: a small accent dot rather than a label,
+   because the bar is icons only and six text labels do not fit a phone. */
+.mobile-navbar-group-dot {
+  position: absolute;
+  bottom: 9px;
+  right: 10px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  opacity: 0.85;
+}
+
 /* Portalled to <body> so the rail's `overflow-y: auto` cannot clip it. */
 .sidebar-tooltip {
   position: fixed;
@@ -3499,6 +3512,10 @@ input[type='number']::-webkit-inner-spin-button {
   color: var(--color-primary);
   transform: translateY(-1px);
 }
+.book-action-btn--on {
+  background: var(--accent-bg);
+  color: var(--color-primary);
+}
 .book-action-btn--danger {
   background: var(--color-danger-dark);
   color: #ff6b70;
@@ -5483,18 +5500,10 @@ textarea.form-control {
   max-width: 26ch;
   line-height: 1.3;
 }
-/* The text measure, not the pane, is what gets capped. The pane itself fills the
-   width so there is no empty gutter beside the page. */
+
 .note-pane-inner {
   max-width: 70%;
   margin: 0 auto;
-  /* Symmetric on purpose. This used to carry `30vh` of bottom padding, which put
-     roughly a third of a screen of dead space under the last line of every page
-     -- the note ended long before the pane did, and on a half-written page that
-     gap was most of what was on screen. The phone rule below keeps a pad
-     instead, because down there the pane scrolls with the page behind a fixed
-     bottom nav, and the pad is the only thing that gets the last line clear of
-     it. */
   padding: 1.75rem 2rem;
 }
 /* Icon and title on one row. `flex-start` rather than `center`: the title is two
@@ -7775,6 +7784,181 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   font-size: 0.74rem;
 }
 
+/* The `#` topic autocomplete. Same visual language as the "/" menu, but far
+   smaller: it is a short vocabulary list at the caret, not a catalogue. */
+.topic-suggest {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 180px;
+  max-width: min(280px, calc(100vw - 1rem));
+  max-height: 16rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.25rem;
+  border: 1px solid #ffffff1f;
+  border-radius: 12px;
+  background: #111;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+  animation: slash-menu-in 0.12s ease-out;
+  /* Mounted on `<body>` by the suggestion plugin, like the "/" menu. The page's
+     own cards establish stacking contexts, so the popup needs to sit above
+     them explicitly. */
+  z-index: 60;
+}
+.topic-suggest[hidden] { display: none; }
+.topic-suggest__heading {
+  padding: 0.15rem 0.45rem 0.25rem;
+  color: var(--color-light);
+  opacity: 0.4;
+  font-family: var(--font-mono);
+  font-size: 0.55rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.topic-suggest__item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.12rem;
+  padding: 0.3rem 0.45rem;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--color-light);
+  font-size: 0.74rem;
+  text-align: left;
+  cursor: pointer;
+}
+.topic-suggest__item--active {
+  background: #ffffff12;
+}
+.topic-suggest__hash {
+  color: var(--color-primary);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+}
+.topic-suggest__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---------- Journal settings: topic aliases ---------- */
+.topic-alias-intro code,
+.topic-alias-intro .settings-item-description code {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--color-primary);
+}
+.topic-alias-form-item,
+.topic-alias-list-item {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.65rem;
+}
+.topic-alias-form {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.topic-alias-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+  flex: 1 1 160px;
+}
+.topic-alias-input {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0 0.55rem;
+  border: 1px solid #ffffff1a;
+  border-radius: 10px;
+  background: #ffffff06;
+  color: var(--color-light);
+}
+.topic-alias-input:focus-within {
+  border-color: var(--accent-border);
+}
+.topic-alias-input .form-control {
+  border: none;
+  background: transparent;
+  padding-left: 0;
+  padding-right: 0;
+}
+.topic-alias-input .form-control:focus {
+  outline: none;
+  box-shadow: none;
+}
+.topic-alias-arrow {
+  margin-bottom: 0.55rem;
+  color: var(--text-muted);
+  flex: none;
+}
+.topic-alias-add {
+  margin-bottom: 0.05rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.topic-alias-error {
+  color: var(--chart-red);
+  font-size: 0.67rem;
+}
+.topic-alias-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.15rem;
+  margin-left: 0.4rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  background: #ffffff12;
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  color: var(--text-muted);
+}
+.topic-alias-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.topic-alias-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.4rem 0.55rem;
+  border-radius: 10px;
+  background: #ffffff06;
+}
+.topic-alias-row > svg {
+  color: var(--text-muted);
+  flex: none;
+}
+.topic-alias-tag {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--color-light);
+}
+.topic-alias-tag--target {
+  color: var(--color-primary);
+}
+.topic-alias-input--inline {
+  width: min(11rem, 45vw);
+  padding: 0.15rem 0.4rem;
+}
+.topic-alias-inline-btn {
+  flex: none;
+}
+.topic-alias-remove {
+  margin-left: auto;
+}
+
 /* ---------- responsive ---------- */
 /* The rail is hidden outright below the split, and the workspace switches to one
    column. Which of the two is on screen is the route's decision, not the
@@ -7832,19 +8016,12 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   }
 }
 @media (max-width: 768px) {
-  /* The one place the bottom pad survives. Below this width the pane stops being
-     its own scroll container and the page scrolls instead (see the mobile block
-     near .mobile-navbar), so the note runs down behind a fixed bottom bar. The
-     pad is what lets the last line be scrolled clear of that bar and still be
-     reachable -- it is not spare space here, it is clearance. */
   .note-pane-inner {
     padding: 1.25rem 1.1rem 40vh;
   }
   .note-title-input {
     font-size: 1.6rem;
   }
-  /* The icon leads the title, so it has to keep leading it as the title shrinks.
-     Left at its desktop size it would be as large as the name it labels. */
   .note-icon-badge--page {
     width: 1.5rem;
     height: 1.5rem;
@@ -7975,7 +8152,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   background: #ffffff08;
   box-shadow: none;
   border-radius: 25px;
-  padding: 1rem;
+  padding: 0.6rem 1rem;
 }
 .daily-log-form .card-header {
   gap: 0.75rem;
@@ -8488,9 +8665,6 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 .daily-log-wide {
   min-width: 0;
 }
-.daily-log-steps-phone {
-  min-width: 0;
-}
 /* Column 3. The card's own two-up split (habit checkboxes on the left,
    Projects on the right) comes from grid-cols-1 md:grid-cols-2 in the markup;
    phone widths are forced back to one column by .daily-log-form .grid above. */
@@ -8705,6 +8879,541 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   }
 }
 
+/* The mood band's tooltip adds one line the shared chart tooltip does not have:
+   the day's swing. Kept inside `.chart-tooltip` so the surface still matches. */
+.mood-tooltip-delta {
+  margin-top: 0.4rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid #ffffff14;
+  color: var(--text-muted);
+  font-size: 0.62rem;
+  letter-spacing: 0.01em;
+}
+
+/* The topic graph and its detail panel. The panel only exists while a topic is
+   selected, so the grid is single-column until then rather than reserving an
+   empty rail. */
+.mind-topics-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+.mind-topics-layout--detail {
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 0.55fr);
+}
+.mind-topics-graph {
+  min-width: 0;
+}
+@media (max-width: 1100px) {
+  .mind-topics-layout--detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.topic-detail {
+  min-width: 0;
+  padding: 0.95rem;
+  border: 1px solid #ffffff14;
+  border-radius: 18px;
+  background: #ffffff07;
+}
+.topic-detail__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.topic-detail__title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.topic-detail__title h3 {
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topic-detail__hash {
+  color: var(--chart-amber);
+  font-family: var(--font-mono);
+  font-size: 1rem;
+}
+.topic-detail__count {
+  flex-shrink: 0;
+  color: var(--text-muted);
+  font-size: 0.66rem;
+}
+.topic-detail__close {
+  display: grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  flex-shrink: 0;
+  border: 1px solid #ffffff17;
+  border-radius: 50%;
+  color: var(--color-light);
+  opacity: 0.65;
+  background: transparent;
+  cursor: pointer;
+  transition: opacity 0.15s ease, background 0.15s ease;
+}
+.topic-detail__close:hover {
+  opacity: 1;
+  background: #ffffff10;
+}
+.topic-detail__range {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.25rem;
+  color: var(--text-muted);
+  font-size: 0.66rem;
+  font-family: var(--font-mono);
+}
+.topic-detail__stats {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+.topic-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.55rem 0.65rem;
+  border-radius: 12px;
+  background: #ffffff08;
+  min-width: 0;
+}
+.topic-stat__label {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.topic-stat__value {
+  font-family: var(--font-mono);
+  font-size: 1.05rem;
+  line-height: 1.1;
+}
+.topic-stat__hint {
+  color: var(--text-muted);
+  font-size: 0.6rem;
+  line-height: 1.35;
+}
+.topic-stat__hint--good { color: var(--chart-primary); }
+.topic-stat__hint--bad { color: var(--chart-red); }
+.topic-stat__hint--flat { color: var(--text-muted); }
+
+.topic-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.75rem;
+}
+.topic-compare__row {
+  display: grid;
+  grid-template-columns: 4.6rem minmax(0, 1fr) 2.6rem;
+  align-items: center;
+  gap: 0.45rem;
+}
+.topic-compare__label {
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.58rem;
+}
+.topic-compare__track {
+  height: 0.38rem;
+  border-radius: 999px;
+  background: #ffffff10;
+  overflow: hidden;
+}
+.topic-compare__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width 0.3s ease;
+}
+.topic-compare__value {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  text-align: right;
+  color: var(--color-light);
+}
+
+.topic-timeline {
+  display: flex;
+  gap: 2px;
+  margin-top: 0.75rem;
+  height: 0.55rem;
+}
+.topic-timeline__day {
+  flex: 1 1 auto;
+  min-width: 2px;
+  border-radius: 2px;
+  opacity: 0.85;
+}
+.topic-detail__sample {
+  margin-top: 0.65rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--chart-amber) 10%, transparent);
+  color: var(--text-muted);
+  font-size: 0.62rem;
+  line-height: 1.45;
+}
+
+.topic-detail__body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin-top: 0.9rem;
+}
+.topic-detail__section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6rem;
+  margin-bottom: 0.45rem;
+}
+.topic-detail__section-head h4 {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--color-light);
+}
+.topic-detail__section-note {
+  color: var(--text-muted);
+  font-size: 0.58rem;
+}
+.topic-detail__sorts {
+  display: flex;
+  gap: 0.15rem;
+}
+.topic-detail__sort {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.18rem 0.45rem;
+  background: transparent;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: 0.57rem;
+  cursor: pointer;
+}
+.topic-detail__sort:hover { color: var(--color-light); }
+.topic-detail__sort--active {
+  background: #ffffff10;
+  color: var(--color-light);
+}
+
+.topic-backlinks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-height: 26rem;
+  overflow-y: auto;
+}
+.topic-backlink {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: #ffffff06;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.topic-backlink:hover {
+  background: #ffffff0d;
+  border-color: #ffffff14;
+}
+.topic-backlink__date {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--color-light);
+  white-space: nowrap;
+}
+.topic-backlink__mood {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.topic-backlink__excerpt {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
+  font-size: 0.63rem;
+  line-height: 1.4;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+.topic-backlink__open {
+  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  color: var(--chart-primary);
+  font-family: var(--font-mono);
+  font-size: 0.56rem;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.topic-backlink:hover .topic-backlink__open,
+.topic-backlink:focus-visible .topic-backlink__open {
+  opacity: 0.9;
+}
+
+.topic-related {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.topic-related__item {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  border: 0;
+  border-radius: 9px;
+  background: #ffffff06;
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.topic-related__item:hover { background: #ffffff0d; }
+.topic-related__label {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  color: var(--color-light);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topic-related__meta {
+  margin-left: auto;
+  color: var(--text-muted);
+  font-size: 0.58rem;
+  white-space: nowrap;
+}
+.topic-related__delta {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+}
+.topic-related__delta--good { color: var(--chart-primary); }
+.topic-related__delta--bad { color: var(--chart-red); }
+.topic-related__delta--flat { color: var(--text-muted); }
+.topic-detail__none,
+.topic-signals__none {
+  color: var(--text-muted);
+  font-size: 0.64rem;
+  line-height: 1.5;
+}
+
+/* Unlinked mentions: prose that names the topic but is not tagged yet. The
+   highlighted word is built from three text nodes, never from journal HTML, so a
+   pasted document cannot inject markup into the panel. */
+.topic-mentions {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-height: 20rem;
+  overflow-y: auto;
+}
+.topic-mention {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: #ffffff06;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.topic-mention:hover {
+  background: #ffffff0d;
+  border-color: #ffffff14;
+}
+.topic-mention__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.topic-mention__date {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--color-light);
+  white-space: nowrap;
+}
+.topic-mention__mood {
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.topic-mention__excerpt {
+  color: var(--text-muted);
+  font-size: 0.63rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.topic-mention__excerpt mark {
+  padding: 0 0.12rem;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--chart-amber) 24%, transparent);
+  color: var(--color-light);
+}
+.topic-detail__mention-note {
+  margin-top: 0.4rem;
+  color: var(--text-muted);
+  font-size: 0.58rem;
+  line-height: 1.45;
+  opacity: 0.8;
+}
+
+/* The two association columns. A bar carries two facts at once: the fill is the
+   topic's average mood, the tick is the average of the days it was absent from. */
+.topic-signals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+@media (max-width: 760px) {
+  .topic-signals { grid-template-columns: minmax(0, 1fr); }
+}
+.topic-signals__column {
+  min-width: 0;
+  padding: 0.7rem;
+  border-radius: 14px;
+  background: #ffffff06;
+}
+.topic-signals__head {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.5rem;
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.topic-signals__column--down .topic-signals__head { color: var(--chart-red); }
+.topic-signals__column--up .topic-signals__head { color: var(--chart-primary); }
+.topic-signals__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+.topic-signal {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: #ffffff06;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.topic-signal:hover { background: #ffffff0d; }
+.topic-signal--active {
+  border-color: color-mix(in srgb, var(--chart-primary) 45%, transparent);
+  background: #ffffff0d;
+}
+.topic-signal__top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+.topic-signal__label {
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  color: var(--color-light);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.topic-signal__delta {
+  font-family: var(--font-mono);
+  font-size: 0.63rem;
+  font-weight: 700;
+}
+.topic-signals__column--down .topic-signal__delta { color: var(--chart-red); }
+.topic-signals__column--up .topic-signal__delta { color: var(--chart-primary); }
+.topic-signal__track {
+  position: relative;
+  display: block;
+  height: 0.32rem;
+  border-radius: 999px;
+  background: #ffffff10;
+  overflow: hidden;
+}
+.topic-signal__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #ffffff35;
+}
+.topic-signal__baseline {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 2px;
+  transform: translateX(-1px);
+  background: var(--color-light);
+  opacity: 0.7;
+}
+.topic-signal__meta {
+  color: var(--text-muted);
+  font-size: 0.58rem;
+}
+.topic-signals__empty {
+  padding: 1.25rem 1rem;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+  line-height: 1.6;
+  text-align: center;
+}
+.topic-signals__empty code {
+  color: var(--color-light);
+}
+
 /* ============================================
    JOURNAL PAGE - Dedicated Styles
    ============================================ */
@@ -8738,12 +9447,29 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   .journal-score-col { grid-area: score; }
   .journal-log-form { grid-area: main; }
 }
-/* The rail sticks so the breakdown and the day's controls stay in view while
-   scrolling two full-height editors beside them. Only useful in the split. */
+/* The rail scrolls on its own so a day's controls and breakdown stay reachable
+   beside two full-height editors. It used to stick instead, but the wellbeing
+   panel makes the rail taller than a viewport during a long evening entry, and
+   a sticky element taller than its viewport simply clips: the bottom factors
+   were unreachable with no scrollbar. Making the rail the scroll container is
+   what keeps the controls in view without hiding any of them. */
 @media (min-width: 1280px) {
+  .journal-logs-card {
+    flex: 1 1 auto;
+    height: 100%;
+    min-height: 0;
+  }
   .journal-score-col {
-    position: sticky;
-    top: 1rem;
+    max-height: 100%;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding-right: 0.35rem;
+  }
+  .journal-log-form,
+  .journal-log-form__inner {
+    min-height: 0;
   }
 }
 .journal-score-col {
@@ -8945,6 +9671,10 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 }
 .journal-top-bar--focus {
   opacity: 0.38;
+  transition: opacity 0.2s ease;
+}
+.journal-score-col--focus .journal-breakdown-card {
+  opacity: 0.32;
   transition: opacity 0.2s ease;
 }
 .journal-nodes--focus .journal-node {
@@ -9175,6 +9905,109 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
    like a figure that failed to arrive. */
 .journal-breakdown-card .metric-chip:has(.metric-chip-value:empty) {
   padding-right: 0.5rem;
+}
+
+/* The three-slot wellbeing editor under the breakdown.
+   A segmented slot picker rather than twenty-one scales at once: the rail is
+   narrow, and the time of day is the question, so only one slot's seven factors
+   -- mood plus the original six -- need to be on screen. It reuses the mood
+   scale's button vocabulary so the factor rows read as one control. */
+.journal-wellbeing {
+  margin-top: 0.85rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+.journal-wellbeing__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+}
+.journal-wellbeing__title {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  opacity: 0.65;
+}
+.journal-wellbeing__score {
+  font-family: var(--font-mono);
+  font-size: 0.76rem;
+  opacity: 0.9;
+}
+.journal-wellbeing__tabs {
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.2rem;
+  margin-bottom: 0.6rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.04);
+}
+.journal-wellbeing__tab {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.3rem;
+  min-width: 0;
+  padding: 0.3rem 0.2rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-light);
+  opacity: 0.55;
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  cursor: pointer;
+  transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
+}
+.journal-wellbeing__tab:hover {
+  opacity: 0.85;
+}
+.journal-wellbeing__tab--active {
+  opacity: 1;
+  color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 18%, transparent);
+}
+.journal-wellbeing__tab--rated:not(.journal-wellbeing__tab--active)::after {
+  content: '';
+  width: 0.28rem;
+  height: 0.28rem;
+  border-radius: 50%;
+  background: var(--color-primary);
+  opacity: 0.7;
+}
+.journal-wellbeing__factors {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+.journal-wellbeing__factor-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.72rem;
+}
+.journal-wellbeing__factor-label {
+  opacity: 0.72;
+}
+.journal-wellbeing__factor-value {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+}
+.journal-wellbeing__factor-value.is-empty {
+  opacity: 0.35;
+}
+.wellbeing-scale {
+  gap: 0.18rem;
+}
+.wellbeing-scale .mood-scale-btn {
+  height: 1.25rem;
+  min-width: 0;
+  border-radius: 14px;
+  font-size: 0.56rem;
 }
 
 /* Journal editor section */
@@ -10200,6 +11033,17 @@ select.form-control option {
   text-transform: uppercase;
   letter-spacing: 0.3px;
 }
+/* Reused on domain pages (Nutrition, Health) so the ring says which domain it
+   is describing, not just the date. */
+.daily-score-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  color: var(--color-primary);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  opacity: 0.85;
+  margin-bottom: -0.45rem;
+}
 /* Collapsed rather than unmounted, so the panel has something to animate.
    `0fr` to `1fr` is the only height transition that needs no measurement, and the
    inner wrapper's `overflow: hidden` is what stops the chips spilling out through
@@ -11190,8 +12034,8 @@ select.form-control option {
   margin-bottom: 0;
   background: #ffffff08;
   box-shadow: none;
-  border-radius: 20px;
-  padding: 1rem;
+  border-radius: 25px;
+  padding: 0.6rem 1rem;
 }
 .timer-mosaic__cell > .card-header {
   display: flex;
@@ -11800,6 +12644,33 @@ select.form-control option {
 }
 .timer-alarm-row:last-of-type { border-bottom: none; }
 .timer-alarm-row--off { opacity: 0.5; }
+.timer-alarm-row--editing {
+  display: block;
+  min-height: 0;
+  padding: 0.65rem 0;
+}
+
+/* The add/edit form writes through as you type, so its header carries the
+   feedback a Save button used to give: what is being written, and whether the
+   last write is still in flight. */
+.timer-alarm-form__head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.6rem;
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--color-light);
+}
+.timer-alarm-form__status {
+  flex: 1;
+  font-family: inherit;
+  font-size: 0.65rem;
+  font-weight: 400;
+  color: var(--color-primary);
+  opacity: 0.8;
+}
 
 .timer-alarm-row__main {
   display: flex;
@@ -12314,6 +13185,21 @@ select.form-control option {
   flex-shrink: 0;
 }
 
+/* The sheet is grouped the same way the rail is, so a page is found by the
+   domain it belongs to rather than by scanning a single long grid. */
+.mobile-more-group {
+  margin-bottom: 0.85rem;
+}
+.mobile-more-group-title {
+  display: block;
+  margin: 0 0 0.35rem 0.2rem;
+  font-size: 0.62rem;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
 /* ============================================
    NAVIGATION SWITCHOVER
    The desktop rail shows at >=1024px (see the min-width: 1024px block above).
@@ -12371,6 +13257,30 @@ select.form-control option {
     min-height: 0 !important;
     overflow: visible !important;
     flex: none;
+  }
+}
+
+/* The journal stacks its rail above the editors until 1280px, so in the
+   768-1279px band it is a tall document rather than a fixed workspace. The
+   wrapper is viewport-height and clipped at every width above the phone block,
+   which cut the stacked page off at the fold -- more so now that the rail also
+   carries wellbeing. Let this band scroll the page the way the phone layout
+   does, and leave the fixed-height split to the widths where it actually fits. */
+@media (min-width: 768px) and (max-width: 1279px) {
+  .journal-page-wrapper {
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+  .dashboard-section.journal-section,
+  .journal-logs-card,
+  .journal-log-form,
+  .journal-log-form__inner,
+  .journal-score-col {
+    height: auto;
+    max-height: none;
+    min-height: 0;
+    overflow: visible;
   }
 }
 
@@ -15902,3 +16812,765 @@ textarea.workout-session-notes {
   flex-shrink: 0;
   opacity: 0.55;
 }
+
+/* ============================================
+   AMBIENT TOP BAR
+   ============================================ */
+body.ambient-bar-visible {
+  --ambient-offset: 34px;
+  padding-top: var(--ambient-offset);
+}
+body.topbar-visible.ambient-bar-visible {
+  --ambient-offset: 70px;
+  padding-top: var(--ambient-offset);
+}
+/* Several workspaces fill the viewport and clip their own overflow rather than
+   growing the document (Books, Reading, Projects, Notes, Journal, Profile,
+   Abstinence). The bar reserves its strip with body padding instead of shrinking
+   the viewport, so a `100vh` wrapper would otherwise run a bar's height past the
+   bottom edge and hide the last row. Subtract exactly the reserved strip. */
+body.ambient-bar-visible .books-page-wrapper,
+body.ambient-bar-visible .profile-page-wrapper,
+body.ambient-bar-visible .projects-page-wrapper,
+body.ambient-bar-visible .abstinence-page-wrapper,
+body.ambient-bar-visible .journal-page-wrapper,
+body.ambient-bar-visible .notes-page {
+  height: calc(100vh - var(--ambient-offset));
+  height: calc(100svh - var(--ambient-offset));
+  height: calc(100dvh - var(--ambient-offset));
+}
+
+.ambient-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 34px;
+  z-index: 106;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0 0.85rem;
+  font-size: 0.7rem;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.68);
+  background: rgba(10, 10, 12, 0.8);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(12px);
+}
+body.topbar-visible .ambient-bar { top: 36px; }
+@media (min-width: 1024px) {
+  .ambient-bar { left: 3.75rem; }
+}
+.ambient-bar-left,
+.ambient-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.ambient-bar-right { justify-content: flex-end; }
+.ambient-date,
+.ambient-birthday,
+.ambient-place {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  white-space: nowrap;
+}
+.ambient-birthday { color: var(--color-primary); }
+.ambient-place {
+  color: rgba(255, 255, 255, 0.5);
+  text-decoration: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ambient-place:hover { color: var(--color-light); }
+.ambient-clock {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: rgba(255, 255, 255, 0.9);
+  white-space: nowrap;
+}
+.ambient-weather { position: relative; }
+.ambient-weather-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: default;
+  padding: 0.2rem 0.35rem;
+  border-radius: 6px;
+}
+.ambient-weather-trigger:hover,
+.ambient-weather-trigger:focus-visible { background: rgba(255, 255, 255, 0.06); color: var(--color-light); outline: none; }
+.ambient-aqi { width: 6px; height: 6px; border-radius: 50%; }
+.ambient-aqi--good { background: #17ec65; }
+.ambient-aqi--fair { background: #ffb84d; }
+.ambient-aqi--poor { background: #f43f5e; }
+.ambient-aqi--muted { background: rgba(255, 255, 255, 0.35); }
+.ambient-weather-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 15rem;
+  padding: 0.65rem 0.7rem;
+  border-radius: 10px;
+  background: #141416;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  transition: opacity 0.14s ease, transform 0.14s ease, visibility 0.14s;
+  z-index: 420;
+}
+.ambient-weather-panel.is-open { opacity: 1; visibility: visible; transform: translateY(0); }
+.ambient-weather-head { display: flex; justify-content: space-between; font-weight: 600; color: var(--color-light); }
+.ambient-weather-row { display: flex; justify-content: space-between; gap: 0.75rem; align-items: center; }
+.ambient-weather-row__label { display: inline-flex; align-items: center; gap: 0.35rem; }
+.ambient-weather-rule { height: 1px; background: rgba(255, 255, 255, 0.09); margin: 0.2rem 0; }
+.ambient-aqi-text--good { color: #17ec65; }
+.ambient-aqi-text--fair { color: #ffb84d; }
+.ambient-aqi-text--poor { color: #f43f5e; }
+.ambient-aqi-text--muted { color: rgba(255, 255, 255, 0.5); }
+.ambient-weather-missing { color: var(--color-primary); text-decoration: none; white-space: nowrap; }
+.ambient-deadline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: 22rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: rgba(255, 255, 255, 0.66);
+  text-decoration: none;
+}
+.ambient-deadline:hover { color: var(--color-light); }
+.ambient-deadline--urgent { color: var(--color-danger); }
+@media (max-width: 860px) {
+  .ambient-date, .ambient-place, .ambient-deadline { display: none; }
+  .ambient-bar { justify-content: space-between; }
+}
+
+/* ============================================
+   SIDEBAR GROUP FLYOUT
+   ============================================ */
+.sidebar-nav-group-dot {
+  position: absolute;
+  right: 0.42rem;
+  bottom: 0.42rem;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.45;
+}
+.sidebar-flyout {
+  position: fixed;
+  z-index: 409;
+  min-width: 11rem;
+  padding: 0.35rem;
+  border-radius: 12px;
+  background: #16161a;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: sidebar-tooltip-in 0.12s ease-out;
+}
+.sidebar-flyout-head {
+  padding: 0.3rem 0.55rem 0.35rem;
+  font-size: 0.64rem;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: rgba(255, 255, 255, 0.42);
+}
+.sidebar-flyout-item {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 8px;
+  color: rgba(233, 233, 233, 0.86);
+  text-decoration: none;
+  font-size: 0.82rem;
+  position: relative;
+}
+.sidebar-flyout-item:hover { background: rgba(255, 255, 255, 0.07); color: var(--color-light); }
+.sidebar-flyout-item.active { color: var(--color-primary); }
+.sidebar-flyout-item .lucide { flex-shrink: 0; }
+
+/* ============================================
+   SHARED DOMAIN PAGE PRIMITIVES
+   Nutrition, Health, Money and the other new sections all use these so the
+   pages read as one family rather than four bespoke layouts.
+   ============================================ */
+.domain-page { max-width: 74rem; }
+.domain-head { margin-bottom: 1.1rem; }
+.domain-head h2 { font-size: 1.35rem; letter-spacing: 0.02em; }
+.domain-head p { color: var(--text-muted); font-size: 0.82rem; margin-top: 0.25rem; }
+.domain-tabs { margin-bottom: 1rem; }
+.domain-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0.75rem 0;
+  flex-wrap: wrap;
+}
+.domain-hint { color: var(--text-muted); font-size: 0.76rem; line-height: 1.45; }
+.domain-hint code { background: rgba(255, 255, 255, 0.08); padding: 0.05rem 0.3rem; border-radius: 4px; }
+.domain-error { color: var(--color-danger); font-size: 0.78rem; margin-top: 0.4rem; }
+.domain-empty { color: rgba(255, 255, 255, 0.4); font-size: 0.8rem; padding: 0.5rem 0; }
+
+.domain-card {
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  padding: 0.9rem 1rem;
+  margin-bottom: 0.9rem;
+}
+.domain-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.6rem;
+}
+.domain-card-head h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-right: auto;
+}
+.domain-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 0.9rem;
+  margin-bottom: 0.9rem;
+}
+.domain-grid .domain-card { margin-bottom: 0; }
+.domain-field-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.65rem 0.8rem;
+}
+.domain-field { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
+.domain-field--wide { grid-column: span 2; }
+@media (max-width: 560px) { .domain-field--wide { grid-column: span 1; } }
+.domain-inline-form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+.domain-inline-form .form-control { flex: 1 1 9rem; width: auto; }
+.domain-actions { display: flex; align-items: center; justify-content: flex-end; gap: 0.55rem; flex-wrap: wrap; margin-top: 0.8rem; }
+.domain-actions .btn-primary,
+.domain-actions .btn-secondary { display: inline-flex; align-items: center; gap: 0.35rem; }
+.domain-check { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; color: var(--text-muted); margin-right: auto; }
+.domain-stat-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); }
+.domain-stat-inline { font-size: 0.72rem; color: var(--text-muted); }
+
+.domain-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.65);
+  cursor: pointer;
+}
+.domain-icon-btn:hover { background: rgba(255, 255, 255, 0.07); color: var(--color-light); }
+.domain-icon-btn--danger:hover { color: var(--color-danger); border-color: rgba(230, 61, 89, 0.5); }
+
+.domain-chips { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.domain-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 0.72rem;
+  cursor: pointer;
+}
+.domain-chip:hover { border-color: rgba(255, 255, 255, 0.28); color: var(--color-light); }
+.domain-chip--on { border-color: var(--accent-border); background: var(--accent-bg); color: var(--color-primary); }
+.domain-chip--sm { padding: 0.18rem 0.4rem; font-size: 0.66rem; }
+.domain-chip-x {
+  display: inline-flex;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.6;
+  padding: 0;
+  margin-left: 0.15rem;
+}
+.domain-chip-x:hover { opacity: 1; }
+.domain-picker { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.7rem; }
+
+.domain-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 500;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(4px);
+}
+.domain-modal {
+  width: min(42rem, 100%);
+  max-height: min(85vh, 52rem);
+  overflow-y: auto;
+  background: #111114;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 1rem 1.1rem;
+}
+
+/* ---------- Nutrition ---------- */
+.nutrition-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.9rem;
+}
+.nutrition-toolbar-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.nutrition-toolbar-actions .btn-primary,
+.nutrition-toolbar-actions .btn-secondary { display: inline-flex; align-items: center; gap: 0.35rem; }
+.nutrition-summary {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  margin-bottom: 0.9rem;
+}
+.nutrition-kcal { display: flex; align-items: baseline; gap: 0.35rem; }
+.nutrition-kcal-value { font-size: 1.9rem; font-weight: 700; line-height: 1; color: var(--color-primary); font-variant-numeric: tabular-nums; }
+.nutrition-kcal-unit { font-size: 0.72rem; color: var(--text-muted); }
+.nutrition-kcal-target { font-size: 0.7rem; color: var(--text-muted); margin-left: 0.3rem; }
+.nutrition-macros { display: flex; flex-wrap: wrap; gap: 1.1rem; flex: 1; }
+.nutrition-macro { display: flex; flex-direction: column; gap: 0.1rem; }
+.nutrition-macro-label { font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-muted); }
+.nutrition-macro-value { font-size: 0.88rem; font-variant-numeric: tabular-nums; }
+.nutrition-macrobar { display: flex; height: 6px; width: 100%; border-radius: 999px; overflow: hidden; background: rgba(255, 255, 255, 0.07); }
+.nutrition-macrobar-p { background: #4da6ff; }
+.nutrition-macrobar-c { background: #ffb84d; }
+.nutrition-macrobar-f { background: #ff7ba9; }
+.nutrition-meals { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.9rem; margin-bottom: 0.9rem; }
+.nutrition-meal { margin-bottom: 0; }
+.nutrition-meal-kcal { font-size: 0.72rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.nutrition-entries { list-style: none; display: flex; flex-direction: column; gap: 0.2rem; }
+.nutrition-entry { display: flex; align-items: center; gap: 0.4rem; }
+.nutrition-entry-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  text-align: left;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0.3rem 0.2rem;
+  border-radius: 6px;
+}
+.nutrition-entry-main:hover { background: rgba(255, 255, 255, 0.05); }
+.nutrition-entry-name { font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nutrition-entry-meta { font-size: 0.68rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.nutrition-lib { list-style: none; display: flex; flex-direction: column; gap: 0.35rem; }
+.nutrition-lib-item { display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.nutrition-lib-item:last-child { border-bottom: 0; }
+.nutrition-lib-item > div:first-child { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.nutrition-lib-name { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.82rem; }
+.nutrition-lib-meta { font-size: 0.68rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.nutrition-lib-actions { display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; justify-content: flex-end; }
+.nutrition-food-form { margin-top: 0.8rem; padding-top: 0.8rem; border-top: 1px solid rgba(255, 255, 255, 0.07); }
+.nutrition-paste { min-height: 9rem; resize: vertical; margin-top: 0.6rem; font-size: 0.78rem; }
+.nutrition-paste-preview { margin-top: 0.7rem; }
+.nutrition-paste-head { display: flex; justify-content: space-between; align-items: center; font-size: 0.74rem; color: var(--text-muted); margin-bottom: 0.4rem; }
+.nutrition-paste-preview ul { list-style: none; display: flex; flex-direction: column; gap: 0.2rem; max-height: 14rem; overflow-y: auto; }
+.nutrition-paste-preview li { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.74rem; padding: 0.25rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.nutrition-paste-preview li span:last-child { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+/* ---------- Health ---------- */
+/* Health reuses the Daily Log's three-track card. It gives the middle track the
+   width the two side-by-side entry forms need and leaves the narrower right
+   track for the lists that read from them. */
+@media (min-width: 1280px) {
+  .daily-logs-card.health-card {
+    grid-template-columns: minmax(0, 18rem) minmax(0, 1fr) minmax(0, 22rem);
+  }
+}
+/* Each entry form is already half of the middle track; two fields abreast
+   inside that half would make the date and time inputs unusable. */
+.health-card .daily-log-puzzle .grid.grid-cols-2 {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.health-history-card { min-width: 0; }
+.health-week-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+}
+.health-week-label {
+  min-width: 7.5rem;
+  text-align: center;
+  font-size: 0.66rem;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.health-week-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.3rem;
+  margin-bottom: 0.75rem;
+}
+.health-week-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  min-width: 0;
+  padding: 0.3rem 0.1rem;
+  border-radius: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.025);
+}
+.health-week-day--today {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+}
+.health-week-day__weekday {
+  font-size: 0.6rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+}
+.health-week-day__date {
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+}
+.health-week-day__mark {
+  min-width: 1.5rem;
+  padding: 0.05rem 0.25rem;
+  border-radius: 999px;
+  text-align: center;
+  font-size: 0.62rem;
+  font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, 0.07);
+}
+.health-pain-list--history { max-height: 20rem; overflow-y: auto; }
+
+.health-doses { list-style: none; display: flex; flex-direction: column; gap: 0.4rem; }
+.health-dose {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.45rem 0.55rem;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  background: rgba(255, 255, 255, 0.02);
+}
+.health-dose--taken { border-color: rgba(23, 236, 101, 0.24); }
+.health-dose--skipped { opacity: 0.62; }
+.health-dose-time { font-variant-numeric: tabular-nums; font-size: 0.82rem; color: var(--color-primary); min-width: 3.4rem; }
+.health-dose-main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.health-dose-main span:first-child { font-size: 0.84rem; }
+.health-dose-main span:last-child { font-size: 0.7rem; color: var(--text-muted); }
+.health-dose-actions { display: flex; gap: 0.35rem; flex-wrap: wrap; justify-content: flex-end; }
+.health-schedules { list-style: none; display: flex; flex-direction: column; gap: 0.25rem; margin: 0.4rem 0; }
+.health-schedule { display: flex; align-items: center; gap: 0.6rem; font-size: 0.78rem; }
+.health-schedule-time { font-variant-numeric: tabular-nums; color: var(--color-primary); }
+.health-schedule-days { color: var(--text-muted); font-size: 0.7rem; letter-spacing: 0.08em; }
+.health-schedule-form { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
+.health-schedule-form .form-control { width: auto; }
+.health-days { display: flex; gap: 0.2rem; }
+.health-pain-list { list-style: none; display: flex; flex-direction: column; gap: 0.55rem; }
+.health-pain { padding: 0.55rem 0.6rem; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.06); }
+.health-pain-head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.3rem; }
+.health-pain-date { font-size: 0.76rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.health-pain-intensity { font-size: 0.8rem; font-weight: 600; color: var(--color-danger); margin-right: auto; }
+.health-pain-note { font-size: 0.78rem; color: rgba(255, 255, 255, 0.72); margin-top: 0.35rem; line-height: 1.45; }
+.health-med-list { list-style: none; display: flex; flex-direction: column; gap: 0.7rem; }
+.health-med {
+  padding: 0.55rem 0.6rem;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.health-med-head { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
+.health-med-name { font-size: 0.84rem; font-weight: 600; color: var(--color-light); }
+.health-med-dose { font-size: 0.7rem; color: var(--text-muted); margin-right: auto; }
+.health-med .health-schedule-form .form-control { width: 6.5rem; }
+
+/* ---------- Money ---------- */
+.money-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  padding: 1rem 1.1rem;
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(23, 236, 101, 0.08), rgba(255, 255, 255, 0.02));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 0.9rem;
+}
+.money-hero-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1.1rem;
+  border-radius: 25px;
+  background: linear-gradient(150deg, rgba(23, 236, 101, 0.09), rgba(255, 255, 255, 0.025));
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+@media (min-width: 1280px) {
+  .money-hero-card {
+    position: sticky;
+    top: 1rem;
+  }
+}
+.money-hero-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.money-hero-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.35rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.money-hero-lines > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.74rem;
+  color: var(--text-muted);
+}
+.money-hero-lines strong {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-light);
+  font-variant-numeric: tabular-nums;
+}
+.money-tabs-row { margin-bottom: 1rem; }
+.money-account-list { list-style: none; display: flex; flex-direction: column; gap: 0.3rem; }
+.money-account-row {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.45rem 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+.money-account-row:last-child { border-bottom: 0; }
+.money-account-main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.money-account-name { font-size: 0.82rem; }
+.money-account-row .money-account-balance { font-size: 0.86rem; }
+.money-category-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 0.65rem;
+  padding-top: 0.65rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
+.money-category-form .btn-secondary { align-self: flex-end; }
+.money-hero-value { display: block; font-size: 2rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.money-hero-side { display: flex; flex-direction: column; gap: 0.3rem; align-items: flex-end; }
+.money-hero-total { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
+.money-hero-split { display: flex; gap: 0.8rem; font-size: 0.74rem; color: var(--text-muted); }
+.money-hero-split span { display: inline-flex; align-items: center; gap: 0.25rem; }
+.money-account { display: flex; flex-direction: column; gap: 0.2rem; }
+.money-account-kind { font-size: 0.68rem; text-transform: capitalize; color: var(--text-muted); }
+.money-account-balance { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
+.money-invest-summary { display: flex; align-items: baseline; gap: 0.75rem; }
+.money-invest-value { font-size: 1.3rem; font-variant-numeric: tabular-nums; color: var(--color-primary); }
+.money-txns { list-style: none; display: flex; flex-direction: column; gap: 0.1rem; }
+.money-txn { display: flex; align-items: center; gap: 0.6rem; padding: 0.4rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.money-txn:last-child { border-bottom: 0; }
+.money-txn-kind { display: inline-flex; align-items: center; justify-content: center; width: 1.6rem; height: 1.6rem; border-radius: 8px; background: rgba(255, 255, 255, 0.05); }
+.money-txn-kind--income { color: var(--color-good); }
+.money-txn-kind--expense { color: var(--color-danger); }
+.money-txn-kind--transfer { color: var(--chart-blue); }
+.money-txn-main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.money-txn-payee { font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.money-txn-meta { font-size: 0.68rem; color: var(--text-muted); }
+.money-txn-amount { font-variant-numeric: tabular-nums; font-size: 0.82rem; }
+.money-txn-amount--income { color: var(--color-good); }
+.money-txn-amount--expense { color: rgba(255, 255, 255, 0.85); }
+.money-budgets { list-style: none; display: flex; flex-direction: column; gap: 0.6rem; }
+.money-budget-head { display: flex; align-items: center; gap: 0.6rem; font-size: 0.78rem; }
+.money-budget-head span:first-child { margin-right: auto; }
+.money-budget-head span:nth-child(2) { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.money-budget-track { height: 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.07); overflow: hidden; margin-top: 0.3rem; }
+.money-budget-track span { display: block; height: 100%; background: var(--color-primary); }
+.money-budget-track span.over { background: var(--color-danger); }
+.money-recurring { list-style: none; display: flex; flex-direction: column; gap: 0.4rem; }
+.money-recurring-item { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.money-recurring-item > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.money-recurring-name { font-size: 0.82rem; }
+.money-recurring-meta { font-size: 0.68rem; color: var(--text-muted); }
+.money-holdings { list-style: none; display: flex; flex-direction: column; gap: 0.4rem; }
+.money-holding { display: flex; align-items: center; gap: 0.7rem; padding: 0.5rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
+.money-holding-main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.money-holding-symbol { font-weight: 600; font-size: 0.84rem; }
+.money-holding-name { font-size: 0.68rem; color: var(--text-muted); }
+.money-holding-numbers { display: flex; flex-direction: column; align-items: flex-end; gap: 0.1rem; font-size: 0.7rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.money-holding-value { font-size: 0.86rem; color: var(--color-light); }
+.money-gain { color: var(--color-good); }
+.money-loss { color: var(--color-danger); }
+.money-prices { list-style: none; display: flex; flex-direction: column; gap: 0.25rem; }
+.money-prices li { display: flex; gap: 1rem; font-size: 0.76rem; font-variant-numeric: tabular-nums; }
+.money-prices li span:first-child { min-width: 5rem; font-weight: 600; }
+.money-prices li span:last-child { margin-left: auto; color: var(--text-muted); }
+.money-stale { color: var(--color-danger) !important; }
+
+/* ---------- Reading ---------- */
+.reading-page { max-width: 78rem; }
+.reading-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; flex-wrap: wrap; }
+.reading-back { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.78rem; color: var(--text-muted); text-decoration: none; }
+.reading-back:hover { color: var(--color-light); }
+.reading-title { font-size: 1.35rem; }
+.reading-split { display: grid; grid-template-columns: minmax(14rem, 20rem) 1fr; gap: 1rem; align-items: start; }
+@media (max-width: 800px) { .reading-split { grid-template-columns: 1fr; } }
+.reading-list { display: flex; flex-direction: column; gap: 0.6rem; position: sticky; top: 1rem; }
+@media (max-width: 800px) { .reading-list { position: static; } }
+.reading-search { display: flex; align-items: center; gap: 0.45rem; padding: 0.35rem 0.55rem; border-radius: 9px; border: 1px solid rgba(255, 255, 255, 0.1); background: rgba(255, 255, 255, 0.03); }
+.reading-search input { flex: 1; min-width: 0; border: 0; background: transparent; color: inherit; font: inherit; font-size: 0.78rem; outline: none; }
+.reading-items { list-style: none; display: flex; flex-direction: column; gap: 0.3rem; max-height: 70vh; overflow-y: auto; }
+.reading-item { width: 100%; display: flex; flex-direction: column; gap: 0.12rem; padding: 0.5rem 0.6rem; border-radius: 9px; border: 1px solid transparent; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.reading-item:hover { background: rgba(255, 255, 255, 0.05); }
+.reading-item--active { border-color: var(--accent-border); background: var(--accent-bg); }
+.reading-item-title { font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reading-item-meta { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.68rem; color: var(--text-muted); }
+.reading-hint { font-size: 0.76rem; color: var(--text-muted); line-height: 1.5; }
+.reading-editor { display: flex; flex-direction: column; gap: 0.75rem; min-height: 20rem; padding: 1rem 1.1rem; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.07); background: rgba(255, 255, 255, 0.025); }
+.reading-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem; color: var(--text-muted); font-size: 0.82rem; min-height: 16rem; }
+.reading-editor-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.reading-editor-head h3 { font-size: 1.05rem; }
+.reading-editor-head p { font-size: 0.7rem; color: var(--text-muted); margin-top: 0.15rem; }
+.reading-rating { display: flex; gap: 0.1rem; }
+.reading-star { border: 0; background: transparent; color: rgba(255, 255, 255, 0.22); cursor: pointer; padding: 0.1rem; }
+.reading-star--on { color: #ffb84d; }
+.reading-field { display: flex; flex-direction: column; gap: 0.3rem; }
+.reading-field--grow { flex: 1; }
+.reading-summary { min-height: 12rem; resize: vertical; }
+.reading-takeaways { min-height: 6rem; resize: vertical; }
+.reading-editor-foot { display: flex; align-items: center; justify-content: flex-end; gap: 0.8rem; }
+.reading-saved { font-size: 0.72rem; color: var(--text-muted); }
+.reading-editor-scroll { display: flex; flex-direction: column; padding-right: 0.25rem; }
+.reading-editor-title { min-width: 0; }
+.reading-count { font-size: 0.72rem; color: var(--text-muted); }
+.reading-book-card {
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-align: left;
+}
+.reading-book-card--active {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+}
+.reading-check { color: var(--color-primary); flex-shrink: 0; }
+.reading-book-rating { display: inline-flex; align-items: center; gap: 0.15rem; font-size: 0.66rem; color: #ffb84d; }
+.reading-editor-scroll textarea.scored-input { line-height: 1.45; }
+.reading-editor-scroll .scored-input-wrap:last-of-type { margin-bottom: 0.8rem; }
+.reading-editor-scroll .reading-editor-head { margin-bottom: 0.8rem; }
+
+/* App settings: ambient bar and money preferences */
+.app-settings-row { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; margin-top: 0.75rem; }
+.app-settings-check { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; color: var(--text-muted); }
+.app-settings-check select { width: auto; }
+.app-settings-select { width: auto; min-width: 5.5rem; }
+.app-settings-location { display: flex; flex-direction: column; gap: 0.45rem; margin-top: 0.9rem; }
+.app-settings-place { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; }
+.app-settings-place span { display: inline-flex; align-items: center; gap: 0.3rem; }
+.app-settings-place .domain-icon-btn { margin-left: auto; }
+.app-settings-results { display: flex; flex-direction: column; gap: 0.2rem; margin-top: 0.35rem; }
+.app-settings-results button {
+  text-align: left;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: inherit;
+  border-radius: 7px;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+.app-settings-results button:hover { background: rgba(255, 255, 255, 0.07); }
+.ambient-aqi--warn, .ambient-aqi-text--warn { background: #ffb84d; }
+.ambient-aqi-text--warn { background: transparent; color: #ffb84d; }
+.ambient-aqi--bad, .ambient-aqi-text--bad { background: #f43f5e; }
+.ambient-aqi-text--bad { background: transparent; color: #f43f5e; }
+
+/* Mind Charts: the two chart panels under the tiles. */
+.mind-charts-panel { margin-top: 1rem; padding: 1rem; }
+.mind-charts-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.75rem;
+}
+.mind-charts-panel-head h3 { font-size: 0.95rem; }
+.mind-charts-panel-head span { font-size: 0.72rem; color: var(--text-muted); }
+
+/* Goals page (Settings > Goals) */
+.goals-head { margin-bottom: 1rem; }
+.goals-head h2 { font-size: 1.35rem; letter-spacing: 0.02em; }
+.goals-head p { color: var(--text-muted); font-size: 0.82rem; margin-top: 0.25rem; }
+.goals-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+.goals-card .card-body { display: flex; flex-direction: column; gap: 0.6rem; }
+.goals-card .domain-hint { margin: 0 0 0.2rem; }
+.goals-current {
+  margin-left: auto;
+  font-size: 0.68rem;
+  color: var(--color-primary);
+  white-space: nowrap;
+}
+.goals-field { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.72rem; color: var(--text-muted); }
+.goals-field .form-control { min-width: 8rem; }
+.goals-footnote { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 1rem; }
+.domain-error {
+  border: 1px solid rgba(244, 63, 94, 0.4);
+  background: rgba(244, 63, 94, 0.08);
+  color: #ff9aa9;
+  border-radius: 8px;
+  padding: 0.55rem 0.75rem;
+  font-size: 0.78rem;
+  margin-bottom: 1rem;
+}
+
+/* Dashboard cross-domain cards are links. */
+.domain-overview-card { display: block; text-decoration: none; color: inherit; cursor: pointer; }
+.domain-overview-card:hover { border-color: var(--accent-border, rgba(255,255,255,0.2)); transform: translateY(-1px); }

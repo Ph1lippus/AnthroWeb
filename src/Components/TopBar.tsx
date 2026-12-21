@@ -4,13 +4,19 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { isTauriApp } from '../services/updateService';
 
 const TopBar: React.FC = () => {
-    if (!isTauriApp()) return null;
-    const appWindow = getCurrentWindow();
+    const isTauri = isTauriApp();
 
+    // The effect has to run unconditionally, before any early return: the bar is
+    // only rendered in the desktop shell, but a hook that is skipped when it is
+    // not is still a conditional hook.
     useEffect(() => {
+        if (!isTauri) return;
         document.body.classList.add('topbar-visible');
         return () => document.body.classList.remove('topbar-visible');
-    }, []);
+    }, [isTauri]);
+
+    if (!isTauri) return null;
+    const appWindow = getCurrentWindow();
 
     return (
         <header className="app-top-bar" data-tauri-drag-region>

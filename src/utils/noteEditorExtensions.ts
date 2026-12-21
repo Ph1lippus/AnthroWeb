@@ -23,6 +23,7 @@ import type { TableOfContentData } from '@tiptap/extension-table-of-contents';
 import { TableKit } from '@tiptap/extension-table';
 import CodeBlockLowlight from '@tiptap/extension-code-block-lowlight';
 import Suggestion from '@tiptap/suggestion';
+import { TopicAutocompleteExtension } from './topicAutocomplete';
 import type {
     SuggestionKeyDownProps,
     SuggestionOptions,
@@ -1124,6 +1125,17 @@ export interface NoteEditorExtensionsOptions {
      * the outline in React state, and therefore re-renderable.
      */
     onTocUpdate?: (items: TableOfContentData) => void;
+    /**
+     * Topic names offered by `#` autocomplete.
+     *
+     * A getter rather than an array because the editor is constructed once and
+     * uncontrolled, while the journal's topic list arrives with its query a
+     * moment later. The caller keeps the value current behind the getter.
+     *
+     * Absent means the extension is not installed at all, so an ordinary note
+     * that uses `#` for a heading or a colour is unaffected.
+     */
+    getTopicSuggestions?: () => readonly string[];
 }
 
 /**
@@ -1136,6 +1148,7 @@ export interface NoteEditorExtensionsOptions {
 export const buildNoteExtensions = ({
     placeholder,
     onTocUpdate,
+    getTopicSuggestions,
 }: NoteEditorExtensionsOptions) => [
     StarterKit.configure({
         heading: { levels: [1, 2, 3] },
@@ -1256,4 +1269,10 @@ export const buildNoteExtensions = ({
         onUpdate: items => onTocUpdate?.(items),
     }),
     SlashCommandExtension,
+    // Last, and installed only for the journal. The "/" menu is a note feature;
+    // "#" topic completion is a journal one, and the two must not appear in each
+    // other's editor.
+    ...(getTopicSuggestions
+        ? [TopicAutocompleteExtension.configure({ getTopics: getTopicSuggestions })]
+        : []),
 ];

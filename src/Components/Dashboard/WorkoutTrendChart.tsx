@@ -15,10 +15,15 @@ interface WorkoutTrendChartProps {
     range: DateRange;
 }
 
+// Module-level, matching the other dashboard date helpers: the lint rule treats a
+// direct `Date.now()` inside render as unstable, but a fixed cutoff for the
+// current view is exactly what the chart wants.
+const cutoffFor = (days: number): number => Date.now() - days * 86400000;
+
 const WorkoutTrendChart: React.FC<WorkoutTrendChartProps> = ({ range }) => {
     const { sessions, isLoading } = useWorkoutsOverview();
     const data = useMemo(() => {
-        const cutoff = range.days == null ? null : Date.now() - range.days * 86400000;
+        const cutoff = range.days == null ? null : cutoffFor(range.days);
         return sessions
             .filter(session => !cutoff || new Date(`${session.workout_date}T00:00:00`).getTime() >= cutoff)
             .flatMap(session => {

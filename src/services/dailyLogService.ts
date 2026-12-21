@@ -1,6 +1,7 @@
 import { supabase, getCurrentUserId } from './supabaseClient';
 import { openRows, sealExistingRow } from './vault/rows';
 import { isVaultOpen } from './vault/keyring';
+import type { WellbeingReadings } from '../utils/wellbeing';
 
 export interface DailyLog {
     id?: string;
@@ -24,13 +25,14 @@ export interface DailyLog {
     project_work_done?: boolean;
     daily_score?: number | null;
     /**
-     * Subjective 1-10 mood, once per end of the day. Set from the journal page,
-     * which is where the writing for each half of the day already lives.
+     * Legacy mood mirrors, kept in step by the journal page.
      *
-     * Replaced the single `mood` column in 0014. Both are nullable and always
-     * were meant to be: a day with only an evening rating is a real day, and
-     * coercing a missing reading to a midpoint would drag every average toward
-     * calm. Read them through `utils/moodSeries` rather than averaging by hand.
+     * Mood now lives inside `wellbeing_readings` as the seventh factor. These
+     * three columns remain so older rows keep reading correctly and so every
+     * consumer can keep going through `utils/moodSeries` rather than knowing
+     * about the fusion. Both sides are nullable and always were meant to be: a
+     * day with only an evening rating is a real day, and coercing a missing
+     * reading to a midpoint would drag every average toward calm.
      */
     morning_mood?: number | null;
     midday_mood?: number | null;
@@ -65,6 +67,32 @@ export interface DailyLog {
     mobility?: boolean;
     steps?: number | null;
     phone_usage?: number | null;
+    /**
+     * The day's wellbeing, keyed by morning/afternoon/evening (migration 0051).
+     * Written from the journal and read back by the daily log. Each slot holds
+     * seven 1-10 factors: mood plus the original six.
+     */
+    wellbeing_readings?: WellbeingReadings | null;
+    /**
+     * Legacy day-level wellbeing factors from migration 0043.
+     *
+     * Kept in the type because old rows still carry them, and old rows are
+     * exactly what the client needs in order to show a reading. New writes go to
+     * `wellbeing_readings`; read either through `utils/wellbeing`.
+     */
+    anxiety?: number | null;
+    stress?: number | null;
+    energy?: number | null;
+    focus?: number | null;
+    irritability?: number | null;
+    loneliness?: number | null;
+    /**
+     * Which writer last set the macro columns. `food_log` means the totals come
+     * from `food_entries` and the daily-log fields are read-only for that day;
+     * `manual` means the user typed them. Defaulted for rows that predate the
+     * food log, so the type is non-optional.
+     */
+    nutrition_source?: 'manual' | 'food_log';
 }
 
 // Fetch all daily logs for current user
@@ -215,6 +243,14 @@ export const createDailyLog = async (log: DailyLog) => {
         mobility: log.mobility,
         steps: log.steps,
         phone_usage: log.phone_usage,
+        wellbeing_readings: log.wellbeing_readings,
+        anxiety: log.anxiety,
+        stress: log.stress,
+        energy: log.energy,
+        focus: log.focus,
+        irritability: log.irritability,
+        loneliness: log.loneliness,
+        nutrition_source: log.nutrition_source,
     };
 
     /**

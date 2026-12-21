@@ -4,6 +4,8 @@ import type { DailyLog } from '../../services/dailyLogService';
 import { moodFor } from '../../utils/moodSeries';
 import { rangeStart } from './range';
 import type { DateRange } from '../Dashboard/dateRange';
+import { moodBandDelta, moodBandRating, moodBandTooltip } from './moodBand';
+import type { MoodBandTooltipEntry } from './moodBand';
 
 const C = {
     blue: 'var(--chart-blue)',
@@ -23,6 +25,38 @@ interface ChartRow {
     morningMood: number | null;
     eveningMood: number | null;
 }
+
+interface MoodTooltipProps {
+    active?: boolean;
+    label?: string | number;
+    payload?: readonly MoodBandTooltipEntry[];
+}
+
+/**
+ * The tooltip the chart actually wants.
+ *
+ * Two real series, two rows, always in the same order. The band helpers and
+ * their values are dropped by `moodBandTooltip` before anything is drawn, so the
+ * tooltip cannot describe the shading as if it were a rating.
+ */
+const MoodTooltip: React.FC<MoodTooltipProps> = ({ active, label, payload }) => {
+    if (!active) return null;
+    const { rows, delta } = moodBandTooltip(payload);
+    const dateLabel = label == null ? '' : fmtFullDate(String(label));
+    return (
+        <div className="chart-tooltip">
+            {dateLabel && <span className="chart-tooltip-date">{dateLabel}</span>}
+            {rows.map(row => (
+                <div key={row.key} className="chart-tooltip-row">
+                    <span className="chart-tooltip-dot" style={{ background: row.color }} />
+                    <span>{row.label}</span>
+                    <span className="chart-tooltip-value">{moodBandRating(row.value)}</span>
+                </div>
+            ))}
+            <div className="mood-tooltip-delta">{moodBandDelta(delta)}</div>
+        </div>
+    );
+};
 
 /**
  * The two ratings across the chosen range.
@@ -100,21 +134,8 @@ const MoodBandChart: React.FC<{ logs: DailyLog[]; range: DateRange; height?: num
                         width={28}
                     />
                     <Tooltip
-                        labelFormatter={(l) => fmtFullDate(String(l))}
-                        formatter={(value, name) => [
-                            value == null ? 'not rated' : `${value}/10`,
-                            name === 'morningMood' ? 'Morning' : 'Evening',
-                        ]}
+                        content={<MoodTooltip />}
                         cursor={{ stroke: 'rgba(255,255,255,0.15)' }}
-                        contentStyle={{
-                            background: 'var(--chart-tooltip-bg)',
-                            border: '1px solid var(--chart-tooltip-border)',
-                            borderRadius: 12,
-                            fontSize: 12,
-                            fontFamily: 'var(--font-mono)',
-                            color: 'var(--color-light)',
-                        }}
-                        itemStyle={{ color: 'var(--color-light)' }}
                     />
                     <Legend
                         iconType="plainline"
@@ -133,6 +154,7 @@ const MoodBandChart: React.FC<{ logs: DailyLog[]; range: DateRange; height?: num
                         connectNulls={false}
                         isAnimationActive={false}
                         legendType="none"
+                        tooltipType="none"
                         activeDot={false}
                     />
                     <Area
@@ -143,15 +165,16 @@ const MoodBandChart: React.FC<{ logs: DailyLog[]; range: DateRange; height?: num
                         connectNulls={false}
                         isAnimationActive={false}
                         legendType="none"
+                        tooltipType="none"
                         activeDot={false}
                     />
                     <Line
-                        type="monotone" dataKey="morningMood" name="Morning"
+                        type="monotone" dataKey="morningMood" name="Morning rating"
                         stroke={C.blue} strokeWidth={2} dot={{ r: 2 }} activeDot={{ r: 4 }}
                         connectNulls isAnimationActive={false}
                     />
                     <Line
-                        type="monotone" dataKey="eveningMood" name="Evening"
+                        type="monotone" dataKey="eveningMood" name="Evening rating"
                         stroke={C.pink} strokeWidth={2} dot={{ r: 2 }} activeDot={{ r: 4 }}
                         connectNulls isAnimationActive={false}
                     />

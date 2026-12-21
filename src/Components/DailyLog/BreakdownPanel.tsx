@@ -16,6 +16,8 @@ export interface BreakdownChip {
     tone: 'value' | 'missing';
     /** Dot and value colour. The daily log's score colour, or the accent. */
     color?: string;
+    /** Optional tooltip, for chips whose value is an aggregate of more detail. */
+    tip?: string;
 }
 
 export interface BreakdownGroup {
@@ -58,6 +60,7 @@ const BreakdownPanel: React.FC<BreakdownPanelProps> = ({ expanded, groups }) => 
                                 <span
                                     key={chip.key}
                                     className={'metric-chip' + (chip.tone === 'missing' ? ' metric-chip--unlogged' : '')}
+                                    data-tip={chip.tip}
                                 >
                                     <span
                                         className="metric-chip-dot"

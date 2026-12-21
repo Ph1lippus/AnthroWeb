@@ -25,9 +25,14 @@ const transpile = (path) => ts.transpileModule(readFileSync(path, 'utf8'), {
 }).outputText;
 
 /**
- * graph.ts requires nothing at runtime, so it evaluates as-is. If a dependency is
- * ever added this stub has to answer it -- and it points at the real moodSeries, so
- * the graph is tested against the same helpers the pages use rather than a copy.
+ * `graph.ts` requires `moodSeries` and `journalContent` at runtime. Both are
+ * loaded from their real source here rather than stubbed with an empty object:
+ * the topic tokenizer and normaliser are part of what the graph now depends on,
+ * and a stub that answers `undefined` would make the graph silently treat every
+ * stored link as invalid.
+ *
+ * `journalContent` itself imports `noteContent` for `stripHtml`; that one is the
+ * only true stub, and only because none of the fixtures below parse journal HTML.
  */
 const moodSeriesSource = transpile('src/utils/moodSeries.ts');
 const moodSeries = { exports: {} };
@@ -35,9 +40,32 @@ new Function('module', 'exports', 'require', moodSeriesSource)(
     moodSeries, moodSeries.exports, () => moodSeries.exports,
 );
 
+const journalContentSource = transpile('src/utils/journalContent.ts');
+const journalContent = { exports: {} };
+const noteContent = {
+    exports: {
+        stripHtml: (html) => String(html).replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim(),
+    },
+};
+new Function('module', 'exports', 'require', journalContentSource)(
+    journalContent, journalContent.exports, () => noteContent.exports,
+);
+
+const topicAliasesSource = transpile('src/utils/topicAliases.ts');
+const topicAliases = { exports: {} };
+new Function('module', 'exports', 'require', topicAliasesSource)(
+    topicAliases, topicAliases.exports, () => journalContent.exports,
+);
+
 const graphMod = { exports: {} };
 new Function('module', 'exports', 'require', transpile('src/Components/MindCharts/graph.ts'))(
-    graphMod, graphMod.exports, () => moodSeries.exports,
+    graphMod,
+    graphMod.exports,
+    (specifier) => {
+        if (specifier.endsWith('journalContent')) return journalContent.exports;
+        if (specifier.endsWith('topicAliases')) return topicAliases.exports;
+        return moodSeries.exports;
+    },
 );
 const g = graphMod.exports;
 
@@ -98,6 +126,9 @@ check('one co-occurrence edge, not two', coEdges.length === coEdges.length && co
     `${coEdges.length} co-occurrence edges`);
 check('the co-occurrence edge is drawn once', new Set(coEdges.map(e => [e.source, e.target].sort().join('|'))).size === coEdges.length);
 check('a co-occurrence edge inherits the mood of its shared days', coEdges[0]?.mood === 8, `got ${coEdges[0]?.mood}`);
+check('and remembers how many days it shared', coEdges[0]?.sharedDays === 2, `got ${coEdges[0]?.sharedDays}`);
+check('a day-to-topic edge counts one day',
+    pair.edges.filter(e => e.kind === 'topic').every(e => e.sharedDays === 1));
 
 console.log('\n== mood on the nodes ==');
 const mooded = buildGraph([

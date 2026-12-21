@@ -84,8 +84,8 @@ console.log('\n== the journal rail holds a breakdown, like the daily log ==');
     check('figures come from the document, not a second source',
         /journalWordCount\(document\)/.test(breakdown)
         && /journalTopicSuggestions\(document\)/.test(breakdown));
-    check('and the mood line uses the shared label',
-        /moodLabel\(morningMood\)/.test(breakdown),
+    check('and the wellbeing line uses the shared label',
+        /wellbeingLabel\(avg\)/.test(breakdown) && /meanWellbeing\(/.test(breakdown),
         'two spellings of one number is how a correct figure starts looking wrong');
 }
 
@@ -96,8 +96,10 @@ console.log('\n== the journal grid matches the daily log ==');
     check('with the daily log\'s left column width',
         /minmax\(0, 20rem\) minmax\(0, 1fr\)/.test(journalCss),
         'the same 20rem the daily log scores in');
-    check('the rail sticks, like the score column',
-        /\.journal-score-col \{[\s\S]{0,200}position: sticky/.test(journalCss));
+    check('the rail scrolls rather than clipping a tall day',
+        /\.journal-score-col \{[\s\S]{0,200}overflow-y: auto/.test(journalCss)
+        && !/\.journal-score-col \{[\s\S]{0,200}position: sticky/.test(journalCss),
+        'a sticky rail taller than the viewport clips its last factors');
     check('and the entries stay a two-up grid to its right',
         /\.journal-log-puzzle \{[\s\S]*?@media \(min-width: 900px\)[\s\S]*?repeat\(2, minmax\(0, 1fr\)\)/.test(journalCss));
 }
@@ -385,11 +387,18 @@ console.log('\n== the alarm form asks the questions it should ==');
         && /aria-pressed=\{days\.length === 0\}/.test(alarmsPanel),
         'two buttons with no pressed state are labels');
     check('the one-shot sets an empty day list, which is what the scheduler reads',
-        /onClick=\{\(\) => setDays\(\[\]\)\}/.test(alarmsPanel));
+        /patch\(\{ days: \[\] \}\)/.test(alarmsPanel));
     // Coming back from one-shot has to land on something, or "Every week" is a
     // button that turns a repeating alarm into a silent one.
     check('and switching back gives it days rather than none',
-        /setDays\(days\.length > 0 \? days : \[\.\.\.DEFAULT_DAYS\]\)/.test(alarmsPanel));
+        /days: days\.length > 0 \? days : \[\.\.\.DEFAULT_DAYS\]/.test(alarmsPanel));
+    // Auto-save: every control writes through, so a Save/Cancel pair would be a
+    // second, contradictory way to commit the same draft.
+    check('the alarm form saves as you type, with no Save or Cancel buttons',
+        !/btn-form-submit/.test(alarmsPanel) && !/btn-form-cancel/.test(alarmsPanel)
+        && /Saves as you type/.test(alarmsPanel));
+    check('a new alarm is created once, then updated in place',
+        /newAlarmId\.current/.test(alarmsPanel) && /onCreate\(payload\)/.test(alarmsPanel));
     check('the day picker only shows when it is being asked about',
         /\{days\.length > 0 \? \(/.test(alarmsPanel),
         'seven buttons nobody was asked to use are clutter');

@@ -16,8 +16,8 @@ import { computeDailyScore, calculateSleepDuration, BUILTIN_HABIT_COUNT } from '
 import { cheatDayStatus } from '../utils/cheatDays';
 import { recalcCheatDayScores } from '../services/cheatDayRecalc';
 import { useDailyLogs } from '../hooks/useDailyLogs';
-import { moodFor, meanMood } from '../utils/moodSeries';
-import { MoodReadout } from '../Components/Journal/Mood';
+import { moodFor } from '../utils/moodSeries';
+import { meanWellbeing, slotIndex, slotSummary } from '../utils/wellbeing';
 import type { ActiveGoals } from '../utils/dailyScoring';
 import { parseGoalHistory, resolveGoalsForDay, withVersion, latestGoals } from '../utils/goalHistory';
 import { useLatestMeasurement } from '../hooks/useMeasurements';
@@ -213,11 +213,10 @@ const [breakdownOpen, setBreakdownOpen] = useState(
     const [carbs, setCarbs] = useState('');
     const [fat, setFat] = useState('');
     const [water, setWater] = useState('');
-    // Mood has no state here. It is rated on the journal page -- one slider above
-    // each half of the day's writing -- and this page only reads it back, so
-    // there is nothing to hold. Keeping a local copy would be a second source of
-    // truth for a number this page cannot change, and the daily autosave below
-    // would write it back out on every edit to every other field.
+    // Wellbeing has no state here. It is rated on the journal page -- three
+    // time-of-day readings of seven factors, mood included -- and this page only
+    // reads it back. A local copy would be a second source of truth for values
+    // this page cannot change.
     const [journalEntry, setJournalEntry] = useState('');
     const [projects, setProjects] = useState<Project[]>([]);
     const [selectedProjectIds, setSelectedProjectIds] = useState<Set<string>>(new Set());
@@ -352,7 +351,8 @@ const [breakdownOpen, setBreakdownOpen] = useState(
         setCarbs(log.carbs?.toString() || '');
         setFat(log.fat?.toString() || '');
         setWater(log.water?.toString() || '');
-        // Mood is not copied into form state -- see the note on where it moved to.
+        // Mood and wellbeing are not copied into form state -- see the notes on
+        // where they moved to.
         setJournalEntry(log.journal_entry || '');
         setProjectWorkDone(log.project_work_done || false);
         setMorningRoutine(log.morning_routine || false);
@@ -661,8 +661,10 @@ const [breakdownOpen, setBreakdownOpen] = useState(
         bodyFat: null,
         // Read straight off the stored log rather than through form state, so the
         // score ring picks up a rating made on the journal page the next time this
-        // day is opened -- even though this page cannot itself change it.
+        // day is opened -- even though this page cannot itself change it. All
+        // three readings count; mood is the seventh wellbeing factor now.
         morningMood: moodFor(existingLog, 'morning')?.toString() ?? '',
+        middayMood: moodFor(existingLog, 'midday')?.toString() ?? '',
         eveningMood: moodFor(existingLog, 'evening')?.toString() ?? '',
         habits: { morningRoutine, eveningRoutine, fruitServing, studied, reading, journal, projectWorkDone, gym },
         customCompleted: completedHabits.size,
@@ -677,9 +679,9 @@ const [breakdownOpen, setBreakdownOpen] = useState(
     }), [wakeTime, bedtime, morningFeel, morningSystolic, morningDiastolic, morningBpm, eveningSystolic, eveningDiastolic, eveningBpm, bodyTemperature, calories, protein, carbs, fat, water, existingLog, morningRoutine, eveningRoutine, fruitServing, studied, reading, journal, projectWorkDone, gym, completedHabits, habits, activeGoals, effectiveSettings, noSleep, cheatDay, cheatStatus, lastMeasurementDate, habitScore]);
 
     const calculatedScore = scoreResult.score;
-    // The day's average rating, for the mood card's header. Null rather than zero
-    // when nothing was rated, so an empty card does not advertise a flat mood.
-    const dayMeanMood = meanMood(existingLog);
+    // The mean of each slot's oriented wellbeing index, for the score card's
+    // wellbeing group. Null when no slot was rated.
+    const dayMeanWellbeing = meanWellbeing(existingLog);
     const scoreOf = (key: string): number | null => {
         const m = scoreResult.metrics[key];
         return m && m.logged ? m.score : null;
@@ -848,14 +850,14 @@ const [breakdownOpen, setBreakdownOpen] = useState(
                 carbs: carbs ? parseInt(carbs) : null,
                 fat: fat ? parseInt(fat) : null,
                 water: water ? parseInt(water) : null,
-                // morning_mood / evening_mood are absent on purpose, not null.
+                // Mood and wellbeing are absent on purpose, not null.
                 //
                 // They are written by the journal page, and this page's save is a
                 // whole-row upsert. PostgREST only sets the columns a payload
                 // actually carries, so leaving these out preserves whatever the
                 // journal wrote -- whereas `null` here would silently wipe a day's
-                // mood on the next edit to any unrelated field, which is the sort
-                // of bug that only shows up a week later.
+                // readings on the next edit to any unrelated field, which is the
+                // sort of bug that only shows up a week later.
                 daily_score: calculatedScore,
                 journal_entry: journalEntry || null,
                 project_work_done: projectWorkDone,
@@ -1499,9 +1501,12 @@ const [breakdownOpen, setBreakdownOpen] = useState(
         builtinKey: EditableBuiltinHabitKey
     ) => {
         const label = builtinHabitLabel(builtinKey);
+        const cfg = builtinHabitSetting(builtinKey);
+        const dayOfWeek = new Date(logDate + 'T00:00:00').getDay();
+        const scheduled = !cfg.schedule_days || cfg.schedule_days.length === 0 || cfg.schedule_days.includes(dayOfWeek);
         return (
             <div
-                className="habit-row"
+                className={`habit-row ${scheduled ? '' : 'daily-log-habit--optional'}`}
                 onContextMenu={event =>
                     habitMenu.openFromEvent(
                         event,
@@ -1517,7 +1522,10 @@ const [breakdownOpen, setBreakdownOpen] = useState(
                         onChange={(e) => saveBuiltinHabit(column, e.target.checked, setValue)}
                         className="checkbox-input"
                     />
-                    <span className="text-sm opacity-90 truncate">{label}</span>
+                    <span className="text-sm opacity-90 truncate">
+                        {label}
+                        {!scheduled && <span className="daily-log-habit__optional">optional</span>}
+                    </span>
                 </label>
                 <button
                     type="button"
@@ -1647,6 +1655,17 @@ const [breakdownOpen, setBreakdownOpen] = useState(
                             dateLabel={dateLabel}
                             metrics={scoreResult.metrics}
                             expanded={breakdownOpen}
+                            wellbeing={{
+                                morning: slotIndex(existingLog, 'morning'),
+                                afternoon: slotIndex(existingLog, 'afternoon'),
+                                evening: slotIndex(existingLog, 'evening'),
+                                avg: dayMeanWellbeing,
+                                detail: {
+                                    morning: slotSummary(existingLog, 'morning'),
+                                    afternoon: slotSummary(existingLog, 'afternoon'),
+                                    evening: slotSummary(existingLog, 'evening'),
+                                },
+                            }}
                         />
                     </div>
 
@@ -1654,7 +1673,8 @@ const [breakdownOpen, setBreakdownOpen] = useState(
                         {/* Column 2. Holds the two-up card grid plus the full-width
                             blood pressure card beneath it. */}
                         <div className="daily-log-main">
-                        {/* Two-column grid: sleep | nutrition, then body metrics | mood */}
+                        {/* Two-column grid: sleep | nutrition, then body metrics below.
+                            Mood is rated on the Journal and summarised in the score card. */}
                         <div className="daily-log-puzzle">
                             <div className="daily-log-col">
                             {/* Sleep */}
@@ -1728,17 +1748,52 @@ const [breakdownOpen, setBreakdownOpen] = useState(
                                 </div>
                             </div>
 
-                            {/* Mood is rated on the journal page; show it here now that
-                                body metrics have moved to the Measurements page. */}
+                            {/* Steps and phone usage sit directly below sleep, one
+                                full-width input per row instead of a two-up grid.
+                                Mood lives on the Journal page; its values are surfaced
+                                in the score breakdown instead of taking up a card here. */}
                             <div className="card puzzle-card">
                                 <div className="card-header">
-                                    <h3 className="card-title">Mood</h3>
-                                    {dayMeanMood !== null && (
-                                        <span className="text-sm opacity-70 ml-2">avg {Math.round(dayMeanMood * 10) / 10}/10</span>
-                                    )}
+                                    <h3 className="card-title">Steps & Phone Usage</h3>
                                 </div>
                                 <div className="card-body">
-                                    <MoodReadout log={existingLog} linkTo={`/Journal?date=${logDate}`} />
+                                    <div className="scored-input-wrap">
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="1"
+                                            value={steps}
+                                            onChange={(e) => setSteps(e.target.value)}
+                                            className={"scored-input" + (steps ? '' : ' scored-input--empty')}
+                                            placeholder=" "
+                                        />
+                                        <label className="scored-input-label">Steps <span className="scored-input-goal-inline">{activeGoals?.activity?.steps ?? 10000}</span></label>
+                                    </div>
+                                    <div className="scored-input-wrap">
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            step="1"
+                                            value={phoneUsageHours}
+                                            onChange={(e) => setPhoneUsageHours(e.target.value)}
+                                            className={"scored-input" + (phoneUsageHours ? '' : ' scored-input--empty')}
+                                            placeholder=" "
+                                        />
+                                        <label className="scored-input-label">Phone Usage (h) <span className="scored-input-goal-inline">{Math.floor((activeGoals?.activity?.phone_usage ?? 180) / 60)}h</span></label>
+                                    </div>
+                                    <div className="scored-input-wrap">
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            max="59"
+                                            step="1"
+                                            value={phoneUsageMinutes}
+                                            onChange={(e) => setPhoneUsageMinutes(e.target.value)}
+                                            className={"scored-input" + (phoneUsageMinutes ? '' : ' scored-input--empty')}
+                                            placeholder=" "
+                                        />
+                                        <label className="scored-input-label">Minutes <span className="scored-input-goal-inline">{(activeGoals?.activity?.phone_usage ?? 180) % 60}m</span></label>
+                                    </div>
                                 </div>
                             </div>
                             </div>
@@ -1746,8 +1801,16 @@ const [breakdownOpen, setBreakdownOpen] = useState(
                             <div className="daily-log-col">
                             {/* Nutrition */}
                             <div className="card puzzle-card">
-                                <div className="card-header">
+                                <div className="card-header" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
                                     <h3 className="card-title">Nutrition</h3>
+                                    <Link
+                                        to={`/Nutrition?date=${logDate}`}
+                                        className="book-action-btn"
+                                        data-tip="Open the food log"
+                                        aria-label="Open the food log"
+                                    >
+                                        <ChevronRight size={14} />
+                                    </Link>
                                 </div>
                                 <div className="card-body">
                                     <label className="checkbox-label mb-3">
@@ -1823,6 +1886,11 @@ const [breakdownOpen, setBreakdownOpen] = useState(
                                     </div>
                                 </div>
                             </div>
+
+                            {/* Wellbeing is rated on the Journal page, three
+                                readings per day. The daily log shows the slot
+                                indices in the score breakdown above, the same
+                                way it shows mood. */}
 
 
 
@@ -1900,63 +1968,6 @@ const [breakdownOpen, setBreakdownOpen] = useState(
                             </div>
                         </div>
 
-                    {/* Steps & Phone Usage stays in the middle column, directly
-                        below blood pressure rather than being auto-placed beside
-                        the habits column on wide screens. */}
-                    <div className="daily-log-steps-phone">
-                        <div className="card puzzle-card">
-                            <div className="card-header">
-                                <h3 className="card-title">Steps & Phone Usage</h3>
-                            </div>
-                            <div className="card-body">
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div className="flex flex-col">
-                                        <div className="scored-input-wrap">
-                                            <input
-                                                type="number"
-                                                min="0"
-                                                step="1"
-                                                value={steps}
-                                                onChange={(e) => setSteps(e.target.value)}
-                                                className={"scored-input" + (steps ? '' : ' scored-input--empty')}
-                                                placeholder=" "
-                                            />
-                                            <label className="scored-input-label">Steps <span className="scored-input-goal-inline">{activeGoals?.activity?.steps ?? 10000}</span></label>
-                                        </div>
-                                    </div>
-                                    <div className="flex flex-col">
-                                        <div className="scored-input-wrap" style={{ display: 'flex', gap: '0.4rem' }}>
-                                            <div style={{ flex: 1, position: 'relative' }}>
-                                                <input
-                                                    type="number"
-                                                    min="0"
-                                                    step="1"
-                                                    value={phoneUsageHours}
-                                                    onChange={(e) => setPhoneUsageHours(e.target.value)}
-                                                    className={"scored-input" + (phoneUsageHours ? '' : ' scored-input--empty')}
-                                                    placeholder=" "
-                                                />
-                                                <label className="scored-input-label">Phone Usage (h) <span className="scored-input-goal-inline">{Math.floor((activeGoals?.activity?.phone_usage ?? 180) / 60)}h</span></label>
-                                            </div>
-                                            <div style={{ flex: 1, position: 'relative' }}>
-                                                <input
-                                                    type="number"
-                                                    min="0"
-                                                    max="59"
-                                                    step="1"
-                                                    value={phoneUsageMinutes}
-                                                    onChange={(e) => setPhoneUsageMinutes(e.target.value)}
-                                                    className={"scored-input" + (phoneUsageMinutes ? '' : ' scored-input--empty')}
-                                                    placeholder=" "
-                                                />
-                                                <label className="scored-input-label">Minutes <span className="scored-input-goal-inline">{(activeGoals?.activity?.phone_usage ?? 180) % 60}m</span></label>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
                     </div>
 
                         {/* Habits occupies its own right-hand column, outside column 2. */}
@@ -2032,11 +2043,17 @@ const [breakdownOpen, setBreakdownOpen] = useState(
 
                                     {loadingHabits ? (
                                         <p className="Custom-habit-text text-xs opacity-60 mt-3">Loading custom habits...</p>
-                                    ) : habits.length > 0 && (
+                                    ) : habits.length > 0 && (() => {
+                                        const dayOfWeek = new Date(logDate + 'T00:00:00').getDay();
+                                        const visibleHabits = habits.filter(habit =>
+                                            !habit.schedule_days || habit.schedule_days.length === 0 || habit.schedule_days.includes(dayOfWeek)
+                                        );
+                                        if (visibleHabits.length === 0) return null;
+                                        return (
                                         <div>
                                             <p className="Custom-habit-text text-xs opacity-50 mb-1">Custom Habits:</p>
                                             <div className="grid gap-1">
-                                                {habits.map((habit) => (
+                                                {visibleHabits.map((habit) => (
                                                     <div
                                                         key={habit.id}
                                                         className="habit-row"
@@ -2096,7 +2113,8 @@ const [breakdownOpen, setBreakdownOpen] = useState(
                                                 ))}
                                             </div>
                                         </div>
-                                    )}
+                                        );
+                                    })()}
 
                                     <div className="mt-3 pt-3" style={{ borderTop: '1px solid rgba(255,255,255,0.1)' }}>
                                         <p className="text-xs opacity-50">Right-click any habit to edit it.</p>

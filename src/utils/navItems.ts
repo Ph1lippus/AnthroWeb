@@ -3,7 +3,7 @@ import {
     ClipboardList,
     NotebookPen,
     Ruler,
-    BookOpen,
+    BookMarked,
     Dumbbell,
     FolderKanban,
     Ban,
@@ -12,6 +12,10 @@ import {
     Timer,
     CircleUserRound,
     Network,
+    Salad,
+    HeartPulse,
+    Wallet,
+    Clapperboard,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 
@@ -22,43 +26,95 @@ export interface NavItem {
     /** Off-site destinations open in a new tab instead of navigating. */
     external?: boolean;
     href?: string;
+    /**
+     * Other pages in the same group. The rail shows only the group's primary
+     * icon; hovering it lists these with their text labels. Keeping the list
+     * here rather than in the rail is what lets the mobile sheet and the page
+     * titles read the same model.
+     */
+    children?: NavItem[];
 }
 
 // Single source of truth for every navigation surface: the desktop sidebar,
 // the tablet bottom bar, and the mobile "More" sheet all read from here so the
 // three can't drift apart.
-export const navItems: NavItem[] = [
+//
+// The rail used to be one icon per page -- eighteen of them, all the same size,
+// which made the important ones impossible to find. Grouping cuts it to eight
+// and gives each group a primary page: clicking the group opens that page, and
+// hovering lists the rest.
+export const navGroups: NavItem[] = [
     { to: '/Dashboard', label: 'Dashboard', icon: LayoutDashboard },
-    { to: '/Daily-Log', label: 'Daily Log', icon: ClipboardList },
-    { to: '/Journal', label: 'Journal', icon: NotebookPen },
-    // Sits directly under Journal because it is where the journal's ratings and
-    // topic anchors are read back. Grouping them in the rail makes the
-    // relationship obvious without needing a label to explain it.
-    { to: '/Mind-Charts', label: 'Mind Charts', icon: Network },
-    { to: '/Measurements', label: 'Measurements', icon: Ruler },
-    { to: '/Books', label: 'Books', icon: BookOpen },
-    { to: '/Workouts', label: 'Workouts', icon: Dumbbell },
-    { to: '/Projects', label: 'Projects', icon: FolderKanban },
-    { to: '/Abstinence', label: 'Abstinence', icon: Ban },
-    { to: '/Academic', label: 'Academic', icon: GraduationCap },
-    { to: '/Notes', label: 'Notes', icon: StickyNote },
-    // Was `/Study-Timer` and "Study Timer", which described one narrow use of
-    // what the page turned out to be. It is a clock now -- countdown, stopwatch,
-    // intervals, alarms and a world clock -- so it is named for the page rather
-    // than for the first thing anybody would have used it for. `/Study-Timer`
-    // still redirects here, so old bookmarks land on it.
-    { to: '/Timer', label: 'Timer', icon: Timer },
+    {
+        to: '/Daily-Log',
+        label: 'Daily',
+        icon: ClipboardList,
+        children: [
+            { to: '/Journal', label: 'Journal', icon: NotebookPen },
+            { to: '/Nutrition', label: 'Nutrition', icon: Salad },
+            { to: '/Mind-Charts', label: 'Mind Charts', icon: Network },
+        ],
+    },
+    {
+        to: '/Measurements',
+        label: 'Body',
+        icon: Ruler,
+        children: [
+            { to: '/Health', label: 'Health', icon: HeartPulse },
+            { to: '/Workouts', label: 'Workouts', icon: Dumbbell },
+        ],
+    },
+    {
+        to: '/Academic',
+        label: 'Learning',
+        icon: GraduationCap,
+        children: [
+            { to: '/Reading', label: 'Book Notes', icon: BookMarked },
+            { to: '/Notes', label: 'Notes', icon: StickyNote },
+        ],
+    },
+    {
+        to: '/Projects',
+        label: 'Life',
+        icon: FolderKanban,
+        children: [
+            { to: '/Money', label: 'Money', icon: Wallet },
+            { to: '/Abstinence', label: 'Abstinence', icon: Ban },
+            // The clock -- countdown, stopwatch, intervals, alarms, world clock.
+            // `/Study-Timer` still redirects here, so old bookmarks land on it.
+            { to: '/Timer', label: 'Timer', icon: Timer },
+        ],
+    },
+    { to: '/Books', label: 'Books', icon: BookMarked },
+    {
+        to: 'https://track1st.vercel.app',
+        label: 'Track1st',
+        icon: Clapperboard,
+        external: true,
+        href: 'https://track1st.vercel.app',
+    },
     { to: '/Profile', label: 'Profile', icon: CircleUserRound },
 ];
+
+/** Every destination, group primaries first and then their children. */
+export const navItems: NavItem[] = navGroups.flatMap(group =>
+    group.children ? [group, ...group.children] : [group],
+);
 
 // Sub-routes keep their section highlighted: a workout template's week at
 // /Workouts?template=X counts as Workouts, /Daily-Log/History as Daily Log, and
 // so on.
 export const isNavItemActive = (pathname: string, to: string): boolean => {
+    if (to.startsWith('http')) return false;
     const path = pathname.toLowerCase().replace(/\/+$/, '');
     const target = to.toLowerCase();
     return path === target || path.startsWith(target + '/');
 };
+
+/** A group is active when its primary or any of its children is the open page. */
+export const isNavGroupActive = (pathname: string, group: NavItem): boolean =>
+    isNavItemActive(pathname, group.to)
+    || (group.children ?? []).some(child => isNavItemActive(pathname, child.to));
 
 // Every route gets its own navbar title because the pages no longer render a
 // visible heading. Exact paths are matched first, then a parent segment
@@ -74,10 +130,14 @@ const PAGE_TITLES: Record<string, string> = {
     '/Journal': 'Journal',
     '/Journal/Edit': 'Edit Entry',
     '/Mind-Charts': 'Mind Charts',
+    '/Nutrition': 'Nutrition',
     '/Measurements': 'Measurements',
+    '/Health': 'Health',
     '/Books': 'Books',
+    '/Reading': 'Book Notes',
     '/Workouts': 'Workouts',
     '/Projects': 'Projects',
+    '/Money': 'Money',
     '/Abstinence': 'Abstinence',
     '/Academic': 'Academic',
     // No `/Study-Timer` entry. That route redirects to `/Timer`, so a title for
@@ -91,6 +151,7 @@ const PAGE_TITLES: Record<string, string> = {
     '/Settings/Security': 'Security',
     '/Settings/App': 'App Settings',
     '/Settings/Account': 'Account',
+    '/Settings/Goals': 'Goals',
     '/Profile': 'Profile',
     '/Profile/Edit': 'Edit Profile',
 };

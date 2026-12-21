@@ -4,10 +4,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { Download, LogOut, Menu, Settings } from 'lucide-react';
 import { isTauriApp } from '../services/updateService';
-import { navItems, isNavItemActive } from '../utils/navItems';
+import { navGroups, isNavItemActive, isNavGroupActive } from '../utils/navItems';
+import type { NavItem } from '../utils/navItems';
 import { useAuthSession } from '../hooks/useAuthSession';
 import { supabase } from '../services/supabaseClient';
-import AcademicAlertBanner from './AcademicAlertBanner';
+
 import ConfirmModal from './ConfirmModal';
 import ExportRangeModal from './ExportRangeModal';
 import TimerBadge from './Timer/TimerBadge';
@@ -96,6 +97,62 @@ const SidebarNav: React.FC = () => {
     const [tooltip, setTooltip] = useState<TooltipState | null>(null);
     const showTimer = useRef<number | null>(null);
 
+    // A group's flyout. Portalled and placed against the icon for the same
+    // reason the settings menu is: the rail scrolls, so anything positioned
+    // inside it is clipped when it reaches past the 3.75rem column.
+    const [flyout, setFlyout] = useState<{ group: NavItem; top: number; left: number } | null>(null);
+    const flyoutTimer = useRef<number | null>(null);
+
+    const cancelFlyoutClose = useCallback(() => {
+        if (flyoutTimer.current !== null) {
+            window.clearTimeout(flyoutTimer.current);
+            flyoutTimer.current = null;
+        }
+    }, []);
+
+    const closeFlyout = useCallback(() => {
+        cancelFlyoutClose();
+        setFlyout(null);
+    }, [cancelFlyoutClose]);
+
+    // A short grace period rather than closing immediately: the gap between the
+    // icon and the panel is real pixels, and closing on leave would make the
+    // list impossible to reach with a mouse.
+    const scheduleFlyoutClose = useCallback(() => {
+        cancelFlyoutClose();
+        flyoutTimer.current = window.setTimeout(() => setFlyout(null), 140);
+    }, [cancelFlyoutClose]);
+
+    const openFlyout = useCallback((group: NavItem, el: HTMLElement) => {
+        if (!group.children?.length) return;
+        cancelFlyoutClose();
+        const rect = el.getBoundingClientRect();
+        // Height is estimated from the row count before the panel has been
+        // measured; the estimate only needs to be good enough to keep it on
+        // screen, and the real height is close to it.
+        const height = group.children.length * 34 + 46;
+        setFlyout({
+            group,
+            top: Math.max(MARGIN, Math.min(rect.top, window.innerHeight - height - MARGIN)),
+            left: rect.right + GAP,
+        });
+    }, [cancelFlyoutClose]);
+
+    useEffect(() => () => {
+        if (flyoutTimer.current !== null) window.clearTimeout(flyoutTimer.current);
+    }, []);
+
+    // A route change means the choice has been made; leaving the panel floating
+    // over the destination would be a second navigation prompt. Resetting during
+    // render -- the sanctioned "adjust state when a prop changes" pattern -- is
+    // used instead of an effect, because an effect would write state a frame
+    // after the new page had already painted underneath the stale panel.
+    const [navPath, setNavPath] = useState(location.pathname);
+    if (navPath !== location.pathname) {
+        setNavPath(location.pathname);
+        if (flyout) setFlyout(null);
+    }
+
     const [menuOpen, setMenuOpen] = useState(false);
     const [topBarVisible, setTopBarVisible] = useState(() => {
         try { return localStorage.getItem('anthroweb:show-top-bar') === '1'; } catch { return false; }
@@ -158,6 +215,7 @@ const SidebarNav: React.FC = () => {
         const onKey = (event: KeyboardEvent) => {
             if (event.key === 'Escape') {
                 setMenuOpen(false);
+                closeFlyout();
                 menuButtonRef.current?.focus();
             }
         };
@@ -173,7 +231,7 @@ const SidebarNav: React.FC = () => {
             document.removeEventListener('keydown', onKey);
             document.removeEventListener('mousedown', onDown, true);
         };
-    }, [menuOpen]);
+    }, [menuOpen, closeFlyout]);
 
     if (!user) return null;
 
@@ -186,56 +244,72 @@ const SidebarNav: React.FC = () => {
     return (
         <>
             <nav className="sidebar-nav" aria-label="Main sections">
-                <div className="sidebar-nav-top">
-                    <AcademicAlertBanner />
-                </div>
 
                 <div className="sidebar-nav-list">
-                    {navItems.map(item => {
-                        const Icon = item.icon;
+                    {navGroups.map(group => {
+                        const Icon = group.icon;
+                        const active = isNavGroupActive(location.pathname, group);
+                        const grouped = !!group.children?.length;
+
+                        // Groups open their primary page on click and reveal the
+                        // rest on hover; the rail shows one icon per group rather
+                        // than eighteen identical ones.
                         const handlers = {
                             onMouseEnter: (e: React.MouseEvent<HTMLElement>) => {
-                                preloadRoute(item.to, queryClient);
-                                open(item.label, e.currentTarget);
+                                preloadRoute(group.to, queryClient);
+                                if (grouped) {
+                                    openFlyout(group, e.currentTarget);
+                                    close();
+                                } else {
+                                    open(group.label, e.currentTarget);
+                                }
                             },
-                            onMouseLeave: close,
+                            onMouseLeave: () => {
+                                close();
+                                if (grouped) scheduleFlyoutClose();
+                            },
                             onFocus: (e: React.FocusEvent<HTMLElement>) => {
-                                preloadRoute(item.to, queryClient);
-                                open(item.label, e.currentTarget);
+                                preloadRoute(group.to, queryClient);
+                                if (grouped) {
+                                    openFlyout(group, e.currentTarget);
+                                    close();
+                                } else {
+                                    open(group.label, e.currentTarget);
+                                }
                             },
-                            onBlur: close,
+                            onBlur: () => {
+                                close();
+                                if (grouped) scheduleFlyoutClose();
+                            },
                         };
 
-                        if (item.external) {
+                        if (group.external) {
                             return (
                                 <a
-                                    key={item.to}
-                                    href={item.href}
+                                    key={group.to}
+                                    href={group.href}
                                     className="sidebar-nav-link"
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    aria-label={`Open ${item.label} in new tab`}
+                                    aria-label={`Open ${group.label} in new tab`}
                                     {...handlers}
                                 >
                                     <Icon className="sidebar-nav-icon" aria-hidden="true" />
                                 </a>
                             );
                         }
-                        const active = isNavItemActive(location.pathname, item.to);
+
                         return (
                             <NavLink
-                                key={item.to}
-                                to={item.to}
+                                key={group.to}
+                                to={group.to}
                                 className={`sidebar-nav-link${active ? ' active' : ''}`}
                                 aria-current={active ? 'page' : undefined}
-                                aria-label={item.label}
+                                aria-label={grouped ? `${group.label} — ${group.children!.map(child => child.label).join(', ')}` : group.label}
                                 {...handlers}
                             >
                                 <Icon className="sidebar-nav-icon" aria-hidden="true" />
-                                {/* The running timer's remaining time, on the Timer entry only.
-                                    Absolute inside the link's own box, so a timer starting or
-                                    stopping shifts nothing else in the rail. */}
-                                {item.to === '/Timer' && <TimerBadge />}
+                                {grouped && <span className="sidebar-nav-group-dot" aria-hidden="true" />}
                             </NavLink>
                         );
                     })}
@@ -323,6 +397,39 @@ const SidebarNav: React.FC = () => {
                     </div>,
                     document.body,
                 )}
+
+            {flyout && createPortal(
+                <div
+                    className="sidebar-flyout"
+                    role="menu"
+                    aria-label={`${flyout.group.label} pages`}
+                    style={{ top: flyout.top, left: flyout.left }}
+                    onMouseEnter={cancelFlyoutClose}
+                    onMouseLeave={scheduleFlyoutClose}
+                >
+                    <span className="sidebar-flyout-head">{flyout.group.label}</span>
+                    {(flyout.group.children ?? []).map(child => {
+                        const ChildIcon = child.icon;
+                        const childActive = isNavItemActive(location.pathname, child.to);
+                        return (
+                            <NavLink
+                                key={child.to}
+                                to={child.to}
+                                role="menuitem"
+                                className={`sidebar-flyout-item${childActive ? ' active' : ''}`}
+                                aria-current={childActive ? 'page' : undefined}
+                                onMouseEnter={() => preloadRoute(child.to, queryClient)}
+                                onClick={closeFlyout}
+                            >
+                                <ChildIcon size={15} aria-hidden="true" />
+                                <span>{child.label}</span>
+                                {child.to === '/Timer' && <TimerBadge />}
+                            </NavLink>
+                        );
+                    })}
+                </div>,
+                document.body,
+            )}
 
             {tooltip && createPortal(
                 <div

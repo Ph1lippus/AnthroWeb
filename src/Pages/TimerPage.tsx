@@ -454,7 +454,13 @@ const TimerPage: React.FC = () => {
     const { raiseAlarm } = engine;
     useAlarmScheduler({
         alarms,
-        onFire: alarm => raiseAlarm(alarm.label),
+        onFire: alarm => {
+            raiseAlarm(alarm.label);
+            // One-shot alarms should not stay armed after they fire.
+            if (!alarm.days_of_week || alarm.days_of_week.length === 0) {
+                toggleAlarm(alarm.id, false);
+            }
+        },
         enabled: true,
     });
 
@@ -1005,10 +1011,11 @@ const TimerPage: React.FC = () => {
                                 <section className={`card puzzle-card timer-mosaic__cell dim-until-hover${worldClockInUse ? ' dimmed-by-world-clock' : ''}`}>
                                     <AlarmsPanel
                                         alarms={alarms}
-                                        onCreate={alarm => {
-                                            addAlarm.mutate(alarm);
+                                        onCreate={async alarm => {
+                                            const created = await addAlarm.mutateAsync(alarm);
                                             showToast('success',
                                                 `Alarm set for ${String(alarm.hour).padStart(2, '0')}:${String(alarm.minute).padStart(2, '0')}`);
+                                            return created;
                                         }}
                                         onUpdate={(id, alarm) => editAlarm.mutate({ id, alarm })}
                                         onDelete={id => setDeleteAlarm(alarms.find(a => a.id === id) ?? null)}

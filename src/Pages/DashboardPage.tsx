@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import Title from '../Components/Title';
 import AnalysisCards from '../Components/Dashboard/AnalysisCards';
 import DomainStats from '../Components/Dashboard/DomainStats';
+import DomainOverview from '../Components/Dashboard/DomainOverview';
 import { DEFAULT_RANGE, RANGES } from '../Components/Dashboard/dateRange';
 import type { DateRange } from '../Components/Dashboard/dateRange';
 import { useDailyLogs } from '../hooks/useDailyLogs';
@@ -115,6 +116,11 @@ const DashboardPage: React.FC = () => {
                         </button>
                     </div>
                     <div className="analysis-grid">
+                        {/* The cross-domain strip leads: money, food, health and
+                            long-range goals are the things the page could not answer
+                            before, and they read best before the daily-log analysis
+                            rather than buried under it. */}
+                        <DomainOverview />
                         <AnalysisCards
                             logs={logs}
                             habits={habits}

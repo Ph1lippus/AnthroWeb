@@ -8,6 +8,7 @@ import LoadingSpinner from '../Components/LoadingSpinner';
 import { useBootHold } from '../services/bootScreen';
 import { queryKeys } from '../utils/queryKeys';
 import { useInlineError, useNotice } from '../Components/Feedback/useNotice';
+import { useNavigate } from 'react-router-dom';
 
 interface DuplicateGroup {
     title: string;
@@ -55,6 +56,7 @@ const groupBooksByPrefix = (books: Book[]): { grouped: GroupedBooks[]; ungrouped
 };
 
 const BooksPage: React.FC = () => {
+    const navigate = useNavigate();
     const queryClient = useQueryClient();
     const booksQuery = useQuery({
         queryKey: queryKeys.books,
@@ -573,6 +575,13 @@ const BooksPage: React.FC = () => {
                         {/* Top Bar */}
                         <div className="books-top-bar">
                             <div className="flex gap-2 flex-wrap">
+                                {/* Finished books get a resume in Book Notes. The link
+                                    lives here because that is where someone looking for
+                                    their notes starts, and /Reading is still the route
+                                    the sidebar uses. */}
+                                <button onClick={() => navigate('/Reading')} className="btn-action">
+                                    Book Notes
+                                </button>
                                 <button onClick={() => setShowAddForm(true)} className="btn-action">
                                     <i className="i-lucide-plus mr-1"></i>Add Book
                                 </button>
