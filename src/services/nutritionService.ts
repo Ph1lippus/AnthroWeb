@@ -9,7 +9,7 @@ import { supabase, getCurrentUserId } from './supabaseClient';
  * whole point of a log is that yesterday's numbers stay yesterday's numbers.
  */
 
-export type FoodMeal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+export type FoodMeal = 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'water';
 export type FoodEntrySource = 'manual' | 'saved' | 'paste';
 
 export interface Food {
@@ -188,6 +188,7 @@ export const totalsByMeal = (
     lunch: totalsFor(entries.filter(entry => entry.meal === 'lunch')),
     dinner: totalsFor(entries.filter(entry => entry.meal === 'dinner')),
     snack: totalsFor(entries.filter(entry => entry.meal === 'snack')),
+    water: totalsFor(entries.filter(entry => entry.meal === 'water')),
 });
 
 /**
@@ -202,12 +203,15 @@ export const syncDailyLogFromFood = async (date: string): Promise<void> => {
     if (!userId) return;
     const entries = await getFoodEntries(date);
     const totals = totalsFor(entries);
+    const waterMl = Math.round(entries
+        .filter(entry => entry.meal === 'water')
+        .reduce((sum, entry) => sum + (Number(entry.quantity) || 0) * (entry.unit === 'l' ? 1000 : 1), 0));
 
     if (entries.length === 0) {
         const { error } = await supabase
             .from('daily_logs')
             .update({
-                calories: null, protein: null, carbs: null, fat: null,
+                calories: null, protein: null, carbs: null, fat: null, water: null,
                 nutrition_source: 'manual',
                 updated_at: new Date().toISOString(),
             })
@@ -218,7 +222,7 @@ export const syncDailyLogFromFood = async (date: string): Promise<void> => {
         return;
     }
 
-    const { error } = await supabase.from('daily_logs').upsert({
+    const payload: Record<string, unknown> = {
         user_id: userId,
         log_date: date,
         calories: Math.round(totals.calories),
@@ -227,7 +231,12 @@ export const syncDailyLogFromFood = async (date: string): Promise<void> => {
         fat: Math.round(totals.fat),
         nutrition_source: 'food_log',
         updated_at: new Date().toISOString(),
-    }, { onConflict: 'user_id,log_date' });
+    };
+    // Only write water when hydration entries exist, so manual Daily Log water
+    // is not wiped by food-only logging.
+    if (waterMl > 0) payload.water = waterMl;
+
+    const { error } = await supabase.from('daily_logs').upsert(payload, { onConflict: 'user_id,log_date' });
 
     if (error) console.error('Could not sync the daily log nutrition:', error.message);
 };

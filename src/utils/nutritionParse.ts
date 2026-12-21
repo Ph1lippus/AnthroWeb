@@ -42,6 +42,7 @@ const MEAL_WORDS: Array<[RegExp, FoodMeal]> = [
     [/^lunch\b/i, 'lunch'],
     [/^dinner\b/i, 'dinner'],
     [/^snacks?\b/i, 'snack'],
+    [/^(water|hydration|drinks?)\b/i, 'water'],
 ];
 
 const HEADER_ALIASES: Record<keyof Omit<ParsedFoodRow, 'meal'>, string[]> = {
@@ -206,7 +207,7 @@ const fromJsonRow = (row: Record<string, unknown>, fallbackMeal: FoodMeal): Pars
     const name = String(pick('name', 'food', 'item', 'description') ?? '').trim();
     if (!name) return null;
     const mealValue = String(pick('meal', 'section') ?? '').toLowerCase();
-    const meal = (['breakfast', 'lunch', 'dinner', 'snack'] as FoodMeal[]).find(value => mealValue.startsWith(value)) ?? fallbackMeal;
+    const meal = (['breakfast', 'lunch', 'dinner', 'snack', 'water'] as FoodMeal[]).find(value => mealValue.startsWith(value)) ?? fallbackMeal;
     const num = (value: unknown): number | null => {
         if (value == null) return null;
         const parsed = Number(String(value).replace(',', '.'));
@@ -266,6 +267,18 @@ export const parseFoodPaste = (text: string): ParsedFoodRow[] => {
             meal = mealHit;
             map = null;
             continue;
+        }
+
+        // Simple hydration lines: "Water 250 ml", "250ml water", "water: 500"
+        const waterLine = clean(line).match(/^(?:(water|hydration)\s*[:]?\s*-?\s*(\d+(?:[.,]\d+)?)\s*(ml|l)?|(\d+(?:[.,]\d+)?)\s*(ml|l)?\s*(water|hydration))$/i);
+        if (waterLine) {
+            const amount = numberFrom(waterLine[2] ?? waterLine[4] ?? '');
+            const unit = (waterLine[3] ?? waterLine[5] ?? 'ml').toLowerCase();
+            const ml = amount == null ? null : (unit === 'l' ? amount * 1000 : amount);
+            if (ml != null) {
+                result.push({ name: 'Water', meal: 'water', quantity: ml, unit: 'ml', calories: null, protein: null, carbs: null, fat: null, fiber: null, sugar: null, sodium: null });
+                continue;
+            }
         }
 
         const cells = splitCells(line);

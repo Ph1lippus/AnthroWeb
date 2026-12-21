@@ -34,6 +34,7 @@ const TABS: Array<[MoneyTab, string]> = [
     ['recurring', 'Recurring'],
     ['investments', 'Investments'],
 ];
+const kindLabel = (kind: AccountKind): string => kind.charAt(0).toUpperCase() + kind.slice(1);
 
 const money = (value: number, currency = 'EUR'): string =>
     new Intl.NumberFormat(undefined, { style: 'currency', currency, maximumFractionDigits: 2 }).format(value);
@@ -67,6 +68,7 @@ const MoneyPage: React.FC = () => {
 
     const [accountOpen, setAccountOpen] = useState(false);
     const [accountDraft, setAccountDraft] = useState<FinanceAccount>(blankAccount());
+    const [accountBalanceText, setAccountBalanceText] = useState('0');
 
     const [txnDraft, setTxnDraft] = useState<FinanceTransaction | null>(null);
     const [categoryName, setCategoryName] = useState('');
@@ -82,6 +84,7 @@ const MoneyPage: React.FC = () => {
 
     const [holdingOpen, setHoldingOpen] = useState(false);
     const [holdingDraft, setHoldingDraft] = useState<InvestmentHolding>(blankHolding());
+    const [holdingQtyText, setHoldingQtyText] = useState('0');
 
     const activeAccounts = useMemo(() => accounts.filter(account => !account.is_archived), [accounts]);
     const net = useMemo(() => netWorth(accounts, transactions), [accounts, transactions]);
@@ -116,8 +119,13 @@ const MoneyPage: React.FC = () => {
 
     const submitAccount = async () => {
         if (!accountDraft.name.trim() || busy) return;
-        await run(() => saveFinanceAccount(accountDraft));
+        const opening_balance = Number(accountBalanceText.replace(',', '.'));
+        await run(() => saveFinanceAccount({
+            ...accountDraft,
+            opening_balance: Number.isFinite(opening_balance) ? opening_balance : 0,
+        }));
         setAccountDraft(blankAccount());
+        setAccountBalanceText('0');
         setAccountOpen(false);
     };
 
@@ -179,11 +187,14 @@ const MoneyPage: React.FC = () => {
 
     const submitHolding = async () => {
         if (!holdingDraft.symbol.trim() || busy) return;
+        const quantity = Number(holdingQtyText.replace(',', '.'));
         await run(() => saveInvestmentHolding({
             ...holdingDraft,
             symbol: holdingDraft.symbol.trim().toUpperCase(),
+            quantity: Number.isFinite(quantity) ? quantity : 0,
         }));
         setHoldingDraft(blankHolding());
+        setHoldingQtyText('0');
         setHoldingOpen(false);
     };
 
@@ -641,7 +652,17 @@ const MoneyPage: React.FC = () => {
                                                 type="button"
                                                 className={`book-action-btn${accountOpen ? ' book-action-btn--on' : ''}`}
                                                 style={{ marginLeft: 'auto' }}
-                                                onClick={() => setAccountOpen(open => !open)}
+                                                onClick={() => setAccountOpen(open => {
+                                                    const next = !open;
+                                                    if (next) {
+                                                        setAccountDraft(prev => {
+                                                            const name = prev.name.trim() ? prev.name : kindLabel(prev.kind);
+                                                            return { ...prev, name };
+                                                        });
+                                                        setAccountBalanceText(prev => prev || '0');
+                                                    }
+                                                    return next;
+                                                })}
                                                 data-tip={accountOpen ? 'Hide form' : 'Show form'}
                                                 aria-label={accountOpen ? 'Hide form' : 'Show form'}
                                             >
@@ -664,9 +685,20 @@ const MoneyPage: React.FC = () => {
                                                         <select
                                                             className="form-control"
                                                             value={accountDraft.kind}
-                                                            onChange={event => setAccountDraft({ ...accountDraft, kind: event.target.value as AccountKind })}
+                                                            onChange={event => {
+                                                                const nextKind = event.target.value as AccountKind;
+                                                                setAccountDraft(prev => {
+                                                                    const prevAuto = kindLabel(prev.kind);
+                                                                    const shouldAutofill = !prev.name.trim() || prev.name === prevAuto;
+                                                                    return {
+                                                                        ...prev,
+                                                                        kind: nextKind,
+                                                                        name: shouldAutofill ? kindLabel(nextKind) : prev.name,
+                                                                    };
+                                                                });
+                                                            }}
                                                         >
-                                                            {ACCOUNT_KINDS.map(kind => <option key={kind} value={kind}>{kind}</option>)}
+                                                            {ACCOUNT_KINDS.map(kind => <option key={kind} value={kind}>{kindLabel(kind)}</option>)}
                                                         </select>
                                                     ))}
                                                     {field('Currency', (
@@ -683,8 +715,8 @@ const MoneyPage: React.FC = () => {
                                                     <input
                                                         className="scored-input"
                                                         inputMode="decimal"
-                                                        value={accountDraft.opening_balance}
-                                                        onChange={event => setAccountDraft({ ...accountDraft, opening_balance: Number(event.target.value) || 0 })}
+                                                        value={accountBalanceText}
+                                                        onChange={event => setAccountBalanceText(event.target.value)}
                                                         placeholder=" "
                                                     />
                                                     <label className="scored-input-label">Opening balance</label>
@@ -699,7 +731,7 @@ const MoneyPage: React.FC = () => {
                                                     <label className="scored-input-label">Institution</label>
                                                 </div>
                                                 <div className="domain-actions">
-                                                    <button type="button" className="btn-secondary" onClick={() => setAccountDraft(blankAccount())}>
+                                                    <button type="button" className="btn-secondary" onClick={() => { setAccountDraft(blankAccount()); setAccountBalanceText('0'); }}>
                                                         Clear
                                                     </button>
                                                     <button
@@ -715,9 +747,18 @@ const MoneyPage: React.FC = () => {
                                         ) : (
                                             <div className="card-body">
                                                 <p className="domain-hint">
-                                                    Manual accounts only — nothing connects to a bank.
+                                                    Manual accounts only - nothing connects to a bank.
                                                 </p>
-                                                <button type="button" className="btn-primary" onClick={() => setAccountOpen(true)}>
+                                                <button
+                                                    type="button"
+                                                    className="btn-primary"
+                                                    onClick={() => {
+                                                        const draft = blankAccount();
+                                                        setAccountDraft({ ...draft, name: kindLabel(draft.kind) });
+                                                        setAccountBalanceText('0');
+                                                        setAccountOpen(true);
+                                                    }}
+                                                >
                                                     New account
                                                 </button>
                                             </div>
@@ -1110,7 +1151,7 @@ const MoneyPage: React.FC = () => {
                                                         onChange={event => setHoldingDraft({ ...holdingDraft, symbol: event.target.value })}
                                                         placeholder=" "
                                                     />
-                                                    <label className="scored-input-label">Symbol</label>
+                                                    <label className="scored-input-label">Symbol <span className="scored-input-goal-inline">e.g. VUAA.MI</span></label>
                                                 </div>
                                                 <div className="scored-input-wrap">
                                                     <input
@@ -1146,11 +1187,11 @@ const MoneyPage: React.FC = () => {
                                                         <input
                                                             className="scored-input"
                                                             inputMode="decimal"
-                                                            value={holdingDraft.quantity || ''}
-                                                            onChange={event => setHoldingDraft({ ...holdingDraft, quantity: Number(event.target.value) || 0 })}
+                                                            value={holdingQtyText}
+                                                            onChange={event => setHoldingQtyText(event.target.value)}
                                                             placeholder=" "
                                                         />
-                                                        <label className="scored-input-label">Quantity</label>
+                                                        <label className="scored-input-label">Quantity <span className="scored-input-goal-inline">shares/units (up to 8 decimals)</span></label>
                                                     </div>
                                                     <div className="scored-input-wrap">
                                                         <input
@@ -1163,7 +1204,7 @@ const MoneyPage: React.FC = () => {
                                                             })}
                                                             placeholder=" "
                                                         />
-                                                        <label className="scored-input-label">Average cost</label>
+                                                        <label className="scored-input-label">Average cost <span className="scored-input-goal-inline">per unit</span></label>
                                                     </div>
                                                 </div>
                                                 {field('Price source', (
@@ -1208,7 +1249,7 @@ const MoneyPage: React.FC = () => {
                                                     </div>
                                                 )}
                                                 <div className="domain-actions">
-                                                    <button type="button" className="btn-secondary" onClick={() => setHoldingDraft(blankHolding())}>
+                                                    <button type="button" className="btn-secondary" onClick={() => { setHoldingDraft(blankHolding()); setHoldingQtyText('0'); }}>
                                                         Clear
                                                     </button>
                                                     <button
@@ -1224,7 +1265,7 @@ const MoneyPage: React.FC = () => {
                                         ) : (
                                             <div className="card-body">
                                                 <p className="domain-hint">
-                                                    Prices refresh daily when the Edge Function is deployed; a manual price always wins.
+                                                    Add what you own. <strong>Symbol</strong> = ticker (e.g. <code>VUAA.MI</code>, <code>AAPL</code>). <strong>Quantity</strong> = how many shares/units you have. <strong>Average cost</strong> = what you paid per unit (optional, for gain/loss). Use <strong>Automatic</strong> price + Refresh to fetch prices (needs the Edge Function deployed/scheduled). Use <strong>Manual</strong> if you want to enter the price yourself.
                                                 </p>
                                                 <button type="button" className="btn-primary" onClick={() => setHoldingOpen(true)}>
                                                     <Plus size={14} /> New holding

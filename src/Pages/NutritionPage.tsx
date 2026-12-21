@@ -33,6 +33,7 @@ const MEALS: Array<{ id: FoodMeal; label: string }> = [
     { id: 'lunch', label: 'Lunch' },
     { id: 'dinner', label: 'Dinner' },
     { id: 'snack', label: 'Snacks' },
+    { id: 'water', label: 'Hydration' },
 ];
 
 const NUTRIENT_FIELDS: Array<{ key: keyof EntryDraft; label: string; hint: string }> = [
@@ -209,7 +210,12 @@ const NutritionPage: React.FC = () => {
 
     const openNew = (meal: FoodMeal) => {
         setEditingId(null);
-        setDraft(emptyDraft(meal));
+        setDraft({
+            ...emptyDraft(meal),
+            name: meal === 'water' ? 'Water' : '',
+            unit: meal === 'water' ? 'ml' : '',
+            quantity: meal === 'water' ? '250' : '1',
+        });
     };
 
     const openEdit = (entry: FoodEntry) => {
@@ -230,7 +236,7 @@ const NutritionPage: React.FC = () => {
                 meal: draft.meal,
                 name: draft.name.trim(),
                 quantity: num(draft.quantity) ?? 1,
-                unit: draft.unit.trim() || null,
+                unit: draft.unit.trim() || (draft.meal === 'water' ? 'ml' : null),
                 calories: num(draft.calories),
                 protein: num(draft.protein),
                 carbs: num(draft.carbs),
@@ -451,7 +457,13 @@ const NutritionPage: React.FC = () => {
                                     <h3 className="card-title">Paste a day</h3>
                                 </div>
                                 <div className="card-body">
-                                    <p className="domain-hint">Paste foods or day totals, then press Enter. Shift+Enter makes a new line.</p>
+                                    <p className="domain-hint">
+                                        Paste then press Enter (Shift+Enter = new line).<br />
+                                        <code>Name | quantity unit | kcal | protein | carbs | fat | fiber | sugar | sodium</code><br />
+                                        <code>Breakfast</code> / <code>Lunch</code> / <code>Dinner</code> / <code>Snacks</code> / <code>Water</code> as a heading starts that section.<br />
+                                        Water: <code>Water 250 ml</code> or <code>Water | 250 | ml</code> (tracked as hydration entries).<br />
+                                        Day totals: <code>2000 kcal 150p 200c 70f</code>.
+                                    </p>
                                     <textarea
                                         className="form-control nutrition-paste"
                                         value={pasteText}
@@ -502,6 +514,11 @@ const NutritionPage: React.FC = () => {
                                                     <span className="nutrition-macro-hint">from logged foods</span>
                                                 </div>
                                                 <div className="nutrition-macro">
+                                                    <span className="nutrition-macro-label">Water</span>
+                                                    <span className="nutrition-macro-value">{Math.round(entries.filter(e => e.meal === 'water').reduce((sum, e) => sum + ((Number(e.quantity) || 0) * (e.unit === 'l' ? 1000 : 1)), 0))} ml</span>
+                                                    <span className="nutrition-macro-hint">hydration entries</span>
+                                                </div>
+                                                <div className="nutrition-macro">
                                                     <span className="nutrition-macro-label">Sugar</span>
                                                     <span className="nutrition-macro-value">{Math.round(totals.sugar)} g</span>
                                                 </div>
@@ -524,7 +541,9 @@ const NutritionPage: React.FC = () => {
                                                 <div key={meal.id} className="card puzzle-card">
                                                     <div className="card-header">
                                                         <h3 className="card-title">{meal.label}</h3>
-                                                        <span className="text-sm opacity-70 ml-2">{Math.round(mealTotals.calories)} kcal</span>
+                                                        <span className="text-sm opacity-70 ml-2">{meal.id === 'water'
+                                                            ? `${Math.round(mealEntries.reduce((sum, e) => sum + ((Number(e.quantity) || 0) * (e.unit === 'l' ? 1000 : 1)), 0))} ml`
+                                                            : `${Math.round(mealTotals.calories)} kcal`}</span>
                                                         <button
                                                             type="button"
                                                             className="book-action-btn"
@@ -550,8 +569,9 @@ const NutritionPage: React.FC = () => {
                                                                         >
                                                                             <span className="nutrition-entry-name">{entry.name}</span>
                                                                             <span className="nutrition-entry-meta">
-                                                                                {entry.quantity !== 1 ? `${entry.quantity}${entry.unit ? ` ${entry.unit}` : ''} · ` : ''}
-                                                                                {Math.round(entry.calories ?? 0)} kcal · P {Math.round(entry.protein ?? 0)} · C {Math.round(entry.carbs ?? 0)} · F {Math.round(entry.fat ?? 0)}
+                                                                                {entry.meal === 'water'
+                                                                                    ? `${entry.quantity ?? 0}${entry.unit ? ` ${entry.unit}` : ' ml'}`
+                                                                                    : `${entry.quantity !== 1 ? `${entry.quantity}${entry.unit ? ` ${entry.unit}` : ''} · ` : ''}${Math.round(entry.calories ?? 0)} kcal · P ${Math.round(entry.protein ?? 0)} · C ${Math.round(entry.carbs ?? 0)} · F ${Math.round(entry.fat ?? 0)}`}
                                                                             </span>
                                                                         </button>
                                                                         <button
@@ -579,7 +599,9 @@ const NutritionPage: React.FC = () => {
                                                 <div key={meal.id} className="card puzzle-card">
                                                     <div className="card-header">
                                                         <h3 className="card-title">{meal.label}</h3>
-                                                        <span className="text-sm opacity-70 ml-2">{Math.round(mealTotals.calories)} kcal</span>
+                                                        <span className="text-sm opacity-70 ml-2">{meal.id === 'water'
+                                                            ? `${Math.round(mealEntries.reduce((sum, e) => sum + ((Number(e.quantity) || 0) * (e.unit === 'l' ? 1000 : 1)), 0))} ml`
+                                                            : `${Math.round(mealTotals.calories)} kcal`}</span>
                                                         <button
                                                             type="button"
                                                             className="book-action-btn"
@@ -605,8 +627,9 @@ const NutritionPage: React.FC = () => {
                                                                         >
                                                                             <span className="nutrition-entry-name">{entry.name}</span>
                                                                             <span className="nutrition-entry-meta">
-                                                                                {entry.quantity !== 1 ? `${entry.quantity}${entry.unit ? ` ${entry.unit}` : ''} · ` : ''}
-                                                                                {Math.round(entry.calories ?? 0)} kcal · P {Math.round(entry.protein ?? 0)} · C {Math.round(entry.carbs ?? 0)} · F {Math.round(entry.fat ?? 0)}
+                                                                                {entry.meal === 'water'
+                                                                                    ? `${entry.quantity ?? 0}${entry.unit ? ` ${entry.unit}` : ' ml'}`
+                                                                                    : `${entry.quantity !== 1 ? `${entry.quantity}${entry.unit ? ` ${entry.unit}` : ''} · ` : ''}${Math.round(entry.calories ?? 0)} kcal · P ${Math.round(entry.protein ?? 0)} · C ${Math.round(entry.carbs ?? 0)} · F ${Math.round(entry.fat ?? 0)}`}
                                                                             </span>
                                                                         </button>
                                                                         <button
