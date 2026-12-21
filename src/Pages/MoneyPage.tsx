@@ -73,8 +73,6 @@ const MoneyPage: React.FC = () => {
     const [txnDraft, setTxnDraft] = useState<FinanceTransaction>(blankTransaction(''));
     const [categoryName, setCategoryName] = useState('');
     const [categoryKind, setCategoryKind] = useState<CategoryKind>('expense');
-    const [categoriesOpen, setCategoriesOpen] = useState(false);
-
     const [budgetDraft, setBudgetDraft] = useState({ category_id: '', amount: '', period: 'month' as BudgetPeriod });
 
     const [recurringDraft, setRecurringDraft] = useState({
@@ -855,14 +853,7 @@ const MoneyPage: React.FC = () => {
                                         <div className="card puzzle-card">
                                             <div className="card-header">
                                                 <h3 className="card-title">Categories</h3>
-                                                <button
-                                                    type="button"
-                                                    className="btn-secondary"
-                                                    style={{ marginLeft: 'auto' }}
-                                                    onClick={() => setCategoriesOpen(open => !open)}
-                                                >
-                                                    {categoriesOpen ? 'Hide' : 'Manage'}
-                                                </button>
+
                                             </div>
                                             <div className="card-body">
                                                 {categories.length === 0 && (
@@ -883,8 +874,7 @@ const MoneyPage: React.FC = () => {
                                                         </span>
                                                     ))}
                                                 </div>
-                                                {categoriesOpen && (
-                                                    <div className="money-category-form">
+                                                <div className="money-category-form">
                                                         <div className="scored-input-wrap">
                                                             <input
                                                                 className="scored-input"
@@ -913,7 +903,6 @@ const MoneyPage: React.FC = () => {
                                                             Add
                                                         </button>
                                                     </div>
-                                                )}
                                             </div>
                                         </div>
                                     </>
