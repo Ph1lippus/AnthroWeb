@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, BookMarked, Check, Search, Star, X } from 'lucide-react';
 import Title from '../Components/Title';
@@ -6,8 +6,8 @@ import { getUserBooks, updateBook } from '../services/bookService';
 import type { Book } from '../services/bookService';
 import { queryKeys } from '../utils/queryKeys';
 import { useBootHold } from '../services/bootScreen';
-import { Link, useNavigate } from 'react-router-dom';
-import { useConfirmModal } from '../hooks/useConfirmModal';
+import { Link } from 'react-router-dom';
+import { useNotice } from '../Components/Feedback/useNotice';
 
 /**
  * The resume editor for one book.
@@ -19,47 +19,104 @@ import { useConfirmModal } from '../hooks/useConfirmModal';
  */
 interface ResumeEditorProps {
     book: Book;
-    onDirtyChange: (dirty: boolean) => void;
 }
 
-const ResumeEditor: React.FC<ResumeEditorProps> = ({ book, onDirtyChange }) => {
+const ResumeEditor: React.FC<ResumeEditorProps> = ({ book }) => {
     const queryClient = useQueryClient();
+    const { notify } = useNotice();
     const [author, setAuthor] = useState(book.author ?? '');
     const [summary, setSummary] = useState(book.summary ?? '');
     const [takeaways, setTakeaways] = useState((book.takeaways ?? []).join('\n'));
     const [rating, setRating] = useState<number | null>(book.rating ?? null);
     const [saving, setSaving] = useState(false);
     const [savedAt, setSavedAt] = useState<string | null>(null);
+    const [saveError, setSaveError] = useState<string | null>(null);
     const [dirty, setDirty] = useState(false);
+    const dirtyRef = useRef(false);
+    const revisionRef = useRef(0);
+    const mountedRef = useRef(true);
+    const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const saveRef = useRef<() => Promise<void>>(async () => {});
+    const saveQueueRef = useRef<Promise<void>>(Promise.resolve());
 
     const mark = <T,>(setter: (value: T) => void) => (value: T) => {
+        revisionRef.current += 1;
+        dirtyRef.current = true;
         setter(value);
         setDirty(true);
-        onDirtyChange(true);
         setSavedAt(null);
+        setSaveError(null);
     };
 
     const save = async () => {
-        if (!book.id || saving) return;
-        setSaving(true);
+        if (!book.id || !dirtyRef.current) return;
+        const revision = revisionRef.current;
+        const updates = {
+            author: author.trim() || null,
+            summary,
+            takeaways: takeaways
+                .split('\n')
+                .map(line => line.trim())
+                .filter(Boolean),
+            rating,
+        };
+        if (mountedRef.current) {
+            setSaving(true);
+            setSaveError(null);
+        }
         try {
-            await updateBook(book.id, {
-                author: author.trim() || null,
-                summary,
-                takeaways: takeaways
-                    .split('\n')
-                    .map(line => line.trim())
-                    .filter(Boolean),
-                rating,
-            });
-            await queryClient.invalidateQueries({ queryKey: queryKeys.books });
-            setDirty(false);
-            onDirtyChange(false);
-            setSavedAt(new Date().toLocaleTimeString());
+            const write = saveQueueRef.current
+                .catch(() => undefined)
+                .then(async () => {
+                    const updated = await updateBook(book.id!, updates);
+                    queryClient.setQueryData<Book[]>(queryKeys.books, current =>
+                        current?.map(entry => entry.id === book.id ? { ...entry, ...updated } : entry),
+                    );
+                    if (revision === revisionRef.current) {
+                        dirtyRef.current = false;
+                        if (mountedRef.current) {
+                            setDirty(false);
+                            setSavedAt(new Date().toLocaleTimeString());
+                        }
+                    }
+                });
+            saveQueueRef.current = write;
+            await write;
+        } catch (error) {
+            if (mountedRef.current) {
+                setSaveError(error instanceof Error ? error.message : 'Unknown error');
+            }
+            notify('error', `Could not save book notes: ${error instanceof Error ? error.message : 'unknown error'}`);
         } finally {
-            setSaving(false);
+            if (mountedRef.current) setSaving(false);
         }
     };
+
+    useEffect(() => {
+        saveRef.current = save;
+    });
+
+    useEffect(() => {
+        if (!dirty) return;
+        if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+        saveTimerRef.current = setTimeout(() => {
+            saveTimerRef.current = null;
+            void saveRef.current();
+        }, 800);
+        return () => {
+            if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+            saveTimerRef.current = null;
+        };
+    }, [author, summary, takeaways, rating, dirty]);
+
+    useEffect(() => {
+        mountedRef.current = true;
+        return () => {
+            mountedRef.current = false;
+            if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
+            if (dirtyRef.current) void saveRef.current();
+        };
+    }, []);
 
     return (
         <div className="books-scroll-area reading-editor-scroll">
@@ -127,16 +184,13 @@ const ResumeEditor: React.FC<ResumeEditorProps> = ({ book, onDirtyChange }) => {
 
             <footer className="reading-editor-foot">
                 <span className="reading-saved">
-                    {saving ? 'Saving…' : savedAt ? `Saved at ${savedAt}` : dirty ? 'Unsaved changes' : ''}
+                    {saving ? 'Saving…' : saveError ? 'Save failed' : dirty ? 'Saving changes…' : savedAt ? `Saved at ${savedAt}` : 'Changes save automatically'}
                 </span>
-                <button
-                    type="button"
-                    className="btn-primary"
-                    onClick={() => void save()}
-                    disabled={!dirty || saving}
-                >
-                    Save resume
-                </button>
+                {saveError && (
+                    <button type="button" className="btn-action" onClick={() => void save()}>
+                        Retry
+                    </button>
+                )}
             </footer>
         </div>
     );
@@ -155,8 +209,6 @@ const ResumeEditor: React.FC<ResumeEditorProps> = ({ book, onDirtyChange }) => {
  * scroll-area classes, so a resume feels like the book it belongs to.
  */
 const ReadingPage: React.FC = () => {
-    const navigate = useNavigate();
-    const { showConfirm } = useConfirmModal();
     const booksQuery = useQuery({
         queryKey: queryKeys.books,
         queryFn: getUserBooks,
@@ -164,9 +216,6 @@ const ReadingPage: React.FC = () => {
     });
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [search, setSearch] = useState('');
-    // Owned by the page because it gates navigation; the editor reports changes.
-    const [dirty, setDirty] = useState(false);
-
     useBootHold(booksQuery.isLoading);
 
     const completed = useMemo(
@@ -191,38 +240,11 @@ const ReadingPage: React.FC = () => {
     const selected = completed.find(book => book.id === selectedId) ?? completed[0] ?? null;
 
     const select = (id: string | null) => {
-        setDirty(false);
         setSelectedId(id);
     };
 
-    const leave = (to: string) => {
-        if (!dirty) {
-            navigate(to);
-            return;
-        }
-        showConfirm({
-            title: 'Leave without saving?',
-            description: 'This resume has unsaved changes. They will be lost.',
-            confirmLabel: 'Leave',
-            danger: true,
-            onConfirm: () => navigate(to),
-            onCancel: () => undefined,
-        });
-    };
-
     const switchTo = (id: string | null) => {
-        if (!dirty) {
-            select(id);
-            return;
-        }
-        showConfirm({
-            title: 'Discard changes?',
-            description: 'The current resume has unsaved changes.',
-            confirmLabel: 'Discard',
-            danger: true,
-            onConfirm: () => select(id),
-            onCancel: () => undefined,
-        });
+        select(id);
     };
 
     return (
@@ -236,11 +258,6 @@ const ReadingPage: React.FC = () => {
                                 <Link
                                     to="/Books"
                                     className="btn-action"
-                                    onClick={event => {
-                                        if (!dirty) return;
-                                        event.preventDefault();
-                                        leave('/Books');
-                                    }}
                                 >
                                     <ArrowLeft size={15} aria-hidden="true" /> Books
                                 </Link>
@@ -341,7 +358,6 @@ const ReadingPage: React.FC = () => {
                                     <ResumeEditor
                                         key={selected.id ?? selected.title}
                                         book={selected}
-                                        onDirtyChange={setDirty}
                                     />
                                 )}
                             </div>

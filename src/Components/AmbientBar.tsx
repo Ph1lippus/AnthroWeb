@@ -1,19 +1,22 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Cake, CalendarClock, Cloud, MapPin, Wind } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { Cake, CalendarClock, Check, Cloud, ListChecks, MapPin, Wind } from 'lucide-react';
 import { useUserSettings } from '../hooks/useUserSettings';
 import { useAmbient } from '../hooks/useAmbient';
 import { useAcademicAlerts } from '../hooks/useAcademicAlerts';
 import { useAuthSession } from '../hooks/useAuthSession';
 import { aqiBand, weatherCodeInfo } from '../services/ambientService';
+import { getDailyLogByDate } from '../services/dailyLogService';
+import { dailyCheckinsFor } from '../utils/dailyCheckins';
+import { queryKeys } from '../utils/queryKeys';
+import { todayString } from '../utils/dates';
 
 /**
  * The thin bar that sits across the top of the app.
  *
- * It is ambient rather than interactive: the clock, the weather, the next
- * deadline and a birthday wish, none of which asks to be clicked. The two things
- * that do link -- the weather to Settings and a deadline to Academic -- are the
- * ones where the bar's number raises a question only the page can answer.
+ * The clock, weather and birthday are ambient; the check-in list and next
+ * deadline are interactive because they point to the page that answers them.
  *
  * Weather is behind a hover/focus panel because three numbers and a label do not
  * fit a 34px strip, and showing temperature alone was the version that made it
@@ -27,6 +30,18 @@ const AmbientBar: React.FC = () => {
     const { location, weather } = useAmbient(settings);
     const [now, setNow] = useState(() => new Date());
     const [weatherOpen, setWeatherOpen] = useState(false);
+    const [checkinsHovered, setCheckinsHovered] = useState(false);
+    const [checkinsFocused, setCheckinsFocused] = useState(false);
+    const [checkinsTouchOpen, setCheckinsTouchOpen] = useState(false);
+    const checkinsRef = useRef<HTMLDivElement>(null);
+    const checkinsOpen = checkinsHovered || checkinsFocused || checkinsTouchOpen;
+    const today = todayString();
+    const { data: dailyLog, isError: dailyLogError } = useQuery({
+        queryKey: queryKeys.dailyLogByDate(today),
+        queryFn: () => getDailyLogByDate(today),
+        enabled: !!user,
+        staleTime: 30_000,
+    });
 
     useEffect(() => {
         const timer = window.setInterval(() => setNow(new Date()), 1000);
@@ -73,6 +88,22 @@ const AmbientBar: React.FC = () => {
         const [, month, day] = dob.split('-');
         return Number(month) === now.getMonth() + 1 && Number(day) === now.getDate();
     }, [settings?.date_of_birth, now]);
+    const currentHour = now.getHours();
+    const checkins = useMemo(
+        () => dailyLog === undefined ? [] : dailyCheckinsFor(dailyLog, currentHour),
+        [dailyLog, currentHour],
+    );
+
+    useEffect(() => {
+        if (!checkinsTouchOpen) return;
+        const closeOnOutsidePointer = (event: PointerEvent) => {
+            if (event.target instanceof Node && !checkinsRef.current?.contains(event.target)) {
+                setCheckinsTouchOpen(false);
+            }
+        };
+        document.addEventListener('pointerdown', closeOnOutsidePointer);
+        return () => document.removeEventListener('pointerdown', closeOnOutsidePointer);
+    }, [checkinsTouchOpen]);
 
     if (!ambientEnabled) return null;
 
@@ -104,6 +135,70 @@ const AmbientBar: React.FC = () => {
             </time>
 
             <div className="ambient-bar-right">
+                <div
+                    ref={checkinsRef}
+                    className="ambient-checkins"
+                    onMouseEnter={() => setCheckinsHovered(true)}
+                    onMouseLeave={() => setCheckinsHovered(false)}
+                    onFocusCapture={() => setCheckinsFocused(true)}
+                    onBlurCapture={event => {
+                        const next = event.relatedTarget;
+                        if (!(next instanceof Node) || !event.currentTarget.contains(next)) {
+                            setCheckinsFocused(false);
+                        }
+                    }}
+                >
+                    <button
+                        type="button"
+                        className={`ambient-checkins-trigger${dailyLog !== undefined && checkins.length ? ' ambient-checkins-trigger--pending' : ''}`}
+                        aria-expanded={checkinsOpen}
+                        aria-label={dailyLogError ? "Today's check-ins unavailable" : dailyLog === undefined ? "Checking today's entries" : checkins.length ? `${checkins.length} check-ins left today` : 'All due check-ins complete'}
+                        onClick={() => {
+                            if (typeof window !== 'undefined' && window.matchMedia('(hover: none), (pointer: coarse)').matches) {
+                                setCheckinsTouchOpen(open => !open);
+                            }
+                        }}
+                    >
+                        {dailyLog !== undefined && !dailyLogError && !checkins.length
+                            ? <Check size={13} aria-hidden="true" />
+                            : <ListChecks size={13} aria-hidden="true" />}
+                        {dailyLogError ? 'Unavailable' : dailyLog === undefined ? 'Checking…' : checkins.length ? `${checkins.length} left` : 'All set'}
+                    </button>
+                    {checkinsOpen && (
+                        <div className="ambient-checkins-panel" role="status">
+                            {dailyLogError ? (
+                                <p>Could not load today’s check-ins. Try again in a moment.</p>
+                            ) : dailyLog === undefined ? (
+                                <p>Loading today’s entries…</p>
+                            ) : checkins.length ? (
+                                <>
+                                    <strong>Still to check in</strong>
+                                    <ul>
+                                        {checkins.map(item => (
+                                            <li key={item.label}>
+                                                <Link
+                                                    to={item.to}
+                                                    onClick={() => {
+                                                        setCheckinsHovered(false);
+                                                        setCheckinsFocused(false);
+                                                        setCheckinsTouchOpen(false);
+                                                    }}
+                                                >
+                                                    {item.label}
+                                                </Link>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                </>
+                            ) : (
+                                <>
+                                    <strong>You’re all caught up</strong>
+                                    <p>Nothing due at this time.</p>
+                                </>
+                            )}
+                        </div>
+                    )}
+                </div>
                 {weather && (
                     <div
                         className="ambient-weather"

@@ -16,6 +16,7 @@ import { DragHandle } from '@tiptap/extension-drag-handle-react';
 // fractions and radicals.
 import 'katex/dist/katex.min.css';
 import type { TableOfContentData } from '@tiptap/extension-table-of-contents';
+import { Plus } from 'lucide-react';
 import type { Editor } from '@tiptap/core';
 import type { Transaction } from '@tiptap/pm/state';
 import { GripVertical } from 'lucide-react';
@@ -285,6 +286,7 @@ const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function NoteEd
     // The outline is reported upward rather than rendered here, because the
     // control that shows and hides it lives in the page header.
     const [tocItems, setTocItems] = useState<TableOfContentData>([]);
+    const [tableActive, setTableActive] = useState(false);
     const [menu, setMenu] = useState<MenuState | null>(null);
     // The popup's own position in the DOM, so the dismiss handlers can tell a
     // click on the menu from a click outside it. The block-type panel is a child
@@ -335,6 +337,18 @@ const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function NoteEd
         // than saving inside this component, so autosave stays in one place.
         onUpdate: ({ editor: instance }) => onChange(instance.getHTML()),
     });
+
+    useEffect(() => {
+        if (!editor || editor.isDestroyed) return;
+        const updateTableState = () => setTableActive(editor.isActive('table'));
+        updateTableState();
+        editor.on('selectionUpdate', updateTableState);
+        editor.on('transaction', updateTableState);
+        return () => {
+            editor.off('selectionUpdate', updateTableState);
+            editor.off('transaction', updateTableState);
+        };
+    }, [editor]);
 
     // Only a blank page pulls the caret into the body, so opening an existing
     // note leaves the scroll where you left it instead of jumping to the bottom.
@@ -869,6 +883,25 @@ const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function NoteEd
                     document.body,
                 )}
 
+            {tableActive && (
+                <div className="note-table-tools" role="toolbar" aria-label="Add to table">
+                    <span>Table</span>
+                    <button
+                        type="button"
+                        onMouseDown={event => event.preventDefault()}
+                        onClick={() => editor.chain().focus().addRowAfter().run()}
+                    >
+                        <Plus size={13} aria-hidden="true" /> Row below
+                    </button>
+                    <button
+                        type="button"
+                        onMouseDown={event => event.preventDefault()}
+                        onClick={() => editor.chain().focus().addColumnAfter().run()}
+                    >
+                        <Plus size={13} aria-hidden="true" /> Column right
+                    </button>
+                </div>
+            )}
             <EditorContent editor={editor} />
         </div>
     );

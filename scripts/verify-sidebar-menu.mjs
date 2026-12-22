@@ -99,13 +99,32 @@ console.log('\n== the settings menu is portalled to <body> ==');
         !/sidebar-menu-wrap/.test(sidebar));
 }
 
-console.log('\n== the other panels on the same rail ==');
+console.log('\n== labeled desktop destinations ==');
 {
-    // The reason the rail is the way it is, and the reason this pattern was
-    // already established here. Worth checking that fixing the menu did not change
-    // either of them.
-    check('the tooltip is still portalled',
-        /sidebar-tooltip[\s\S]*document\.body/.test(sidebar));
+    const navigation = readFileSync(new URL('../src/utils/navItems.ts', import.meta.url), 'utf8');
+    const groups = navigation.split('export const navGroups: NavItem[] =')[1]
+        ?.split('export const navItems: NavItem[] =')[0] ?? '';
+    const desktopItems = navigation.split('export const navItems: NavItem[] =')[1]
+        ?.split('/** Sub-routes keep')[0] ?? '';
+    const routes = [...desktopItems.matchAll(/to: '([^']+)'/g)].map(match => match[1]);
+    const expected = [
+        '/Dashboard', '/Daily-Log', '/Journal', '/Nutrition', '/Books', '/Notes',
+        '/Health', '/Workouts', '/Measurements', '/Academic', '/Mind-Charts',
+        '/Timer', '/Projects', '/Money', '/Abstinence', '/Profile',
+        'https://track1st.vercel.app',
+    ];
+    check('every desktop page has its own link in common-use order',
+        JSON.stringify(routes) === JSON.stringify(expected), JSON.stringify(routes));
+    check('Book Notes is not a sidebar destination',
+        !groups.includes("to: '/Reading'") && !desktopItems.includes("to: '/Reading'"));
+    check('the sidebar renders an icon before each visible label',
+        /navItems\.map\(item =>/.test(sidebar)
+        && /<Icon className="sidebar-nav-icon" aria-hidden="true" \/>[\s\S]*?<span>\{item\.label\}<\/span>/.test(sidebar));
+    const mobile = readFileSync(new URL('../src/Components/MobileNavbar.tsx', import.meta.url), 'utf8');
+    check('mobile keeps its compact grouped navigation', /navGroups/.test(mobile));
+    const books = readFileSync(new URL('../src/Pages/BooksPage.tsx', import.meta.url), 'utf8');
+    check('Books exposes Book Notes beside its top actions',
+        /navigate\('\/Reading'\)[\s\S]{0,120}Book Notes|Book Notes[\s\S]{0,120}navigate\('\/Reading'\)/.test(books));
     const alert = readFileSync(
         new URL('../src/Components/AcademicAlertBanner.tsx', import.meta.url), 'utf8');
     check('the deadline panel is still portalled',

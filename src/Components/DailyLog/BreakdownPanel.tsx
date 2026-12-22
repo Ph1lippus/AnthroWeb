@@ -23,6 +23,8 @@ export interface BreakdownChip {
 export interface BreakdownGroup {
     key: string;
     title: string;
+    /** A compact summary shown beside the title rather than as another chip. */
+    titleNote?: string;
     count: string;
     chips: BreakdownChip[];
     /** Optional class for the chips container (e.g. to stack chips). */
@@ -52,7 +54,12 @@ const BreakdownPanel: React.FC<BreakdownPanelProps> = ({ expanded, groups }) => 
                 {groups.map(group => (
                     <div key={group.key} className="daily-score-category">
                         <div className="daily-score-category-head">
-                            <span className="daily-score-category-title">{group.title}</span>
+                            <span className="daily-score-category-title">
+                                {group.title}
+                                {group.titleNote && (
+                                    <span className="daily-score-category-note">{group.titleNote}</span>
+                                )}
+                            </span>
                             <span className="daily-score-category-count">{group.count}</span>
                         </div>
                         <div className={`metric-chips${group.chipsClassName ? ' ' + group.chipsClassName : ''}`}>

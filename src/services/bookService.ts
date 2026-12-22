@@ -66,7 +66,7 @@ export const getReadingBooksFull = async (): Promise<Book[]> => {
 
     const { data, error } = await supabase
         .from('books')
-        .select('id,user_id,title,total_pages,current_page,progress,status,notes,started_at,completed_at,created_at,updated_at')
+        .select('id,user_id,title,total_pages,current_page,progress,status,notes,author,summary,takeaways,rating,started_at,completed_at,created_at,updated_at')
         .eq('user_id', user.id)
         .eq('status', 'reading')
         .order('updated_at', { ascending: false });
@@ -131,7 +131,7 @@ export const getUserBooks = async (): Promise<Book[]> => {
 
     const pageSize = 500; // Stay below PostgREST's 1000-row limit.
     const pageCount = Math.ceil(totalInDb / pageSize);
-    const bookFields = 'id,user_id,title,total_pages,current_page,progress,status,notes,started_at,completed_at,created_at,updated_at';
+    const bookFields = 'id,user_id,title,total_pages,current_page,progress,status,notes,author,summary,takeaways,rating,started_at,completed_at,created_at,updated_at';
     const pages = await Promise.all(
         Array.from({ length: pageCount }, (_, page) =>
             supabase

@@ -6,7 +6,7 @@ import { createDailyLog, updateDailyLog, getDailyLogByDate } from '../services/d
 import { getUserSettings } from '../services/profileService';
 import type { DailyLog } from '../services/dailyLogService';
 import type { UserSettings } from '../services/profileService';
-import { Sparkles, Calendar, ChevronLeft, ChevronRight, CalendarCheck2, Eye } from 'lucide-react';
+import { Sparkles, Calendar, ChevronLeft, ChevronRight, CalendarCheck2, Eye, Lightbulb, RotateCw } from 'lucide-react';
 import { todayString, addDays, isDateString, formatDayLabel } from '../utils/dates';
 import { journalHabitFor } from '../utils/journalHabit';
 import { useBootHold } from '../services/bootScreen';
@@ -24,6 +24,17 @@ import {
     normalizeTopicAliases,
 } from '../utils/topicAliases';
 import { topicLabelsForLog } from '../Components/MindCharts/graph';
+
+const JOURNAL_PROMPTS = [
+    'What is one thing you want to remember about today?',
+    'What gave you energy, and what drained it?',
+    'What is one small win you had today?',
+    'What has been on your mind that you have not said out loud?',
+    'What would make tomorrow feel a little easier?',
+    'What are you grateful for, even if today was difficult?',
+    'What did you learn about yourself today?',
+    'What can you let go of before the day ends?',
+];
 
 /**
  * The journal, laid out like the daily log.
@@ -66,6 +77,9 @@ const JournalPage: React.FC = () => {
      */
     const [wellbeing, setWellbeing] = useState<WellbeingReadings>({});
     const [focusMode, setFocusMode] = useState(false);
+    const [promptIndex, setPromptIndex] = useState(
+        () => Math.floor(Math.random() * JOURNAL_PROMPTS.length),
+    );
 
     const aliases = useMemo(
         () => normalizeTopicAliases(settings?.journal_aliases),
@@ -604,6 +618,26 @@ const JournalPage: React.FC = () => {
                                     </button>
                                 </div>
                             </div>
+
+                            <aside className="journal-prompt" aria-label="Journal writing prompt">
+                                <Lightbulb size={15} aria-hidden="true" />
+                                <div>
+                                    <span className="journal-prompt__label">Need a starting point?</span>
+                                    <p>{JOURNAL_PROMPTS[promptIndex]}</p>
+                                </div>
+                                <button
+                                    type="button"
+                                    className="journal-prompt__refresh"
+                                    onClick={() => setPromptIndex(index => {
+                                        const offset = 1 + Math.floor(Math.random() * (JOURNAL_PROMPTS.length - 1));
+                                        return (index + offset) % JOURNAL_PROMPTS.length;
+                                    })}
+                                    aria-label="Show another writing prompt"
+                                    data-tip="Another prompt"
+                                >
+                                    <RotateCw size={14} aria-hidden="true" />
+                                </button>
+                            </aside>
 
                             {/* The day's breakdown, under the controls that pick the
                                 day. Reads the same in the same place as the Daily

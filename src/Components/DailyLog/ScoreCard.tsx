@@ -137,17 +137,14 @@ const ScoreCard: React.FC<ScoreCardProps> = ({
         groups.push({
             key: 'wellbeing',
             title: 'Wellbeing',
+            titleNote: wellbeing.avg == null
+                ? undefined
+                : `· Avg ${Math.round(wellbeing.avg * 10) / 10}/10`,
             count: `${ratedCount}/3`,
             chips: [
                 wellbeingChip('wellbeing-morning', 'Morning', wellbeing.morning, wellbeing.detail?.morning),
                 wellbeingChip('wellbeing-afternoon', 'Afternoon', wellbeing.afternoon, wellbeing.detail?.afternoon),
                 wellbeingChip('wellbeing-evening', 'Evening', wellbeing.evening, wellbeing.detail?.evening),
-                wellbeingChip(
-                    'wellbeing-avg',
-                    'Average',
-                    wellbeing.avg == null ? null : Math.round(wellbeing.avg * 10) / 10,
-                    'Mean of the slots that were rated. Each slot index treats mood, energy and focus as good and anxiety, stress, irritability and loneliness as bad.',
-                ),
             ],
             chipsClassName: 'metric-chips--stacked',
         });

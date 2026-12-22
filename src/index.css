@@ -842,16 +842,14 @@ input[type='number']::-webkit-inner-spin-button {
   vertical-align: middle;
 }
 /* ============================================
-   SIDEBAR NAV - full-height left icon rail (>=1024px)
-   Replaces the bottom pill bar on large screens. Runs the full height of the
-   viewport, above the top bar, so the top bar has to start after it.
+   SIDEBAR NAV - full-height labeled navigation (>=1024px)
    ============================================ */
 .sidebar-nav {
   position: fixed;
   top: 0;
   bottom: 0;
   left: 0;
-  width: 3.75rem;
+  width: 14.5rem;
   z-index: 110;
   display: none;
   /* Neutral greys, deliberately not the accent: the rail is furniture, not a
@@ -873,34 +871,30 @@ input[type='number']::-webkit-inner-spin-button {
 }
 
 
-/* The rail itself is the navigation progress indicator. It remains visible
-   without covering the page, while the blocking loader is reserved for routes
-   that have not produced a complete view yet. */
 .sidebar-nav-list {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  /* Centre the icons vertically in the space between the warning and the menu
-     and keep the spacing between them even, with a gap that breathes on taller
-     screens. */
-  justify-content: center;
-  /* Where supported, keep the first icon reachable if the list overflows a
-     short window instead of centring it off the top of the rail. */
-  justify-content: safe center;
+  align-items: stretch;
+  justify-content: flex-start;
   flex: 1;
   min-height: 0;
-  gap: clamp(0.25rem, 1.1vh, 0.7rem);
+  gap: 0.25rem;
+  padding: 0 0.55rem;
 }
 .sidebar-nav-link {
   position: relative;
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 14px;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 2.3rem;
+  padding: 0.45rem 0.7rem;
+  border-radius: 10px;
   color: rgba(233, 233, 233, 0.85);
   text-decoration: none;
+  font-size: 0.82rem;
+  font-weight: 500;
+  white-space: nowrap;
   transition: background 0.15s ease, color 0.15s ease;
 }
 .sidebar-nav-link:hover {
@@ -914,7 +908,7 @@ input[type='number']::-webkit-inner-spin-button {
 .sidebar-nav-link.active::before {
   content: '';
   position: absolute;
-  left: -0.28rem;
+  left: -0.55rem;
   top: 50%;
   transform: translateY(-50%);
   width: 2px;
@@ -923,7 +917,9 @@ input[type='number']::-webkit-inner-spin-button {
   background: var(--color-primary);
 }
 .sidebar-nav-icon {
-  font-size: 1.4rem;
+  width: 1.1rem;
+  height: 1.1rem;
+  flex: 0 0 auto;
 }
 
 /* ---------- the rail's top and bottom zones ---------- */
@@ -931,7 +927,7 @@ input[type='number']::-webkit-inner-spin-button {
 .sidebar-nav-bottom {
   display: flex;
   flex-direction: column;
-  align-items: center;
+  align-items: stretch;
   flex-shrink: 0;
   width: 100%;
 }
@@ -1047,10 +1043,10 @@ input[type='number']::-webkit-inner-spin-button {
 }
 
 /* ---------- the settings menu ----------
-   Portalled to <body>, like the tooltip and the deadline panel, and placed with
-   fixed coordinates for the reason they are: the rail is a scroll container
+   Portalled to <body>, like the deadline panel, and placed with fixed coordinates
+   because the sidebar is a scroll container
    (`overflow-y: auto`), which forces `overflow-x` to `auto` too, so an absolutely
-   positioned panel opening out to the right of a 3.75rem rail is clipped by it
+   positioned panel opening outside the sidebar is clipped by it
    rather than drawn over the page. A `z-index` here would not have saved it
    either -- `position: fixed` with a z-index on the rail makes it a stacking
    context, so this number is only ever compared inside the rail's own, and the
@@ -1169,55 +1165,8 @@ input[type='number']::-webkit-inner-spin-button {
   opacity: 0.85;
 }
 
-/* Portalled to <body> so the rail's `overflow-y: auto` cannot clip it. */
-.sidebar-tooltip {
-  position: fixed;
-  left: 4.5rem;
-  z-index: 200;
-  transform: translateY(-50%);
-  padding: 0.4rem 0.7rem;
-  border-radius: 10px;
-  background: #1e1e1ef7;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(10px);
-  color: var(--color-light);
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
-  font-weight: 500;
-  letter-spacing: 0.01em;
-  white-space: nowrap;
-  pointer-events: none;
-  animation: sidebar-tooltip-in 0.14s ease-out;
-}
-.sidebar-tooltip-arrow {
-  position: absolute;
-  left: -4px;
-  top: 50%;
-  width: 8px;
-  height: 8px;
-  transform: translateY(-50%) rotate(45deg);
-  background: #1e1e1ef7;
-  border-left: 1px solid rgba(255, 255, 255, 0.12);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-}
-@keyframes sidebar-tooltip-in {
-  from {
-    opacity: 0;
-    transform: translateY(-50%) translateX(-4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(-50%) translateX(0);
-  }
-}
-/* Its own keyframes rather than `sidebar-tooltip-in`.
-   That one carries `translateY(-50%)`, because `.sidebar-tooltip` centres itself
-   on its icon with exactly that transform. These two place themselves with
-   top/left and have no transform of their own, so inheriting it drew them half
-   their own height above where they belong and then -- the animation having no
-   `forwards` fill -- dropped them back down onto the real position. A panel with
-   three deadlines in it jumped about sixty pixels. X only, no Y. */
+/* These panels place themselves with top/left and have no transform of their
+   own, so their entrance only moves them horizontally. */
 @keyframes sidebar-panel-in {
   from {
     opacity: 0;
@@ -1229,9 +1178,6 @@ input[type='number']::-webkit-inner-spin-button {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .sidebar-tooltip {
-    animation: none;
-  }
   .sidebar-alert-panel,
   .sidebar-menu-dropdown {
     animation: none;
@@ -1244,11 +1190,8 @@ input[type='number']::-webkit-inner-spin-button {
    the native `title`, which showed after a long delay, ignored keyboard focus and
    rendered in the OS style instead of the app's.
 
-   Deliberately the same surface values as `.sidebar-tooltip` above -- same fill,
-   border, blur, radius, mono at 0.72rem -- so a tip on the rail and a tip on a
-   notes toolbar button are recognisably the same object. The one difference is
-   the arrow: that one is pinned to a rail 3.75rem wide, this one points at
-   whatever the pointer is on, so it moves between all four edges.
+   The same dark surface works for tips across the app; the arrow follows the
+   trigger and can move between all four edges.
 
    Its own keyframes, and its own transform, for the reason spelled out above
    `sidebar-panel-in`: this is placed with top/left and does not centre itself, so
@@ -1373,9 +1316,9 @@ input[type='number']::-webkit-inner-spin-button {
     display: flex;
     flex-direction: column;
   }
-  /* Offset every page at once instead of touching 33 wrappers. */
+  /* Offset every page at once rather than changing each page wrapper. */
   #root {
-    padding-left: 3.75rem;
+    padding-left: 14.5rem;
   }
   /* The guest home page has no sidebar, so its footer should use the full
      viewport rather than reserving the authenticated rail's width. */
@@ -1800,6 +1743,16 @@ input[type='number']::-webkit-inner-spin-button {
   display: block;
   margin-bottom: 0.3rem;
   letter-spacing: 0.3px;
+}
+.daily-score-category-note {
+  margin-left: 0.35rem;
+  color: var(--color-primary);
+  font-family: var(--font-sans);
+  font-size: 0.64rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
 }
 /* Matches the daily log's .scored-input: same fill, same 1.5px hairline and the
    same 20px radius, so a form field looks identical wherever it appears. */
@@ -6897,20 +6850,20 @@ textarea.form-control {
   border-collapse: collapse;
   table-layout: fixed;
   overflow: hidden;
-  border: 1px solid #ffffff22;
-  border-radius: 12px;
-  background: #ffffff05;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.025);
 }
 .note-prose .note-table td,
 .note-prose .note-table th {
   position: relative;
   min-width: 3rem;
   padding: 0.5rem 0.65rem;
-  border: 1px solid #ffffff1a;
+  border: 1px solid rgba(255, 255, 255, 0.24);
   vertical-align: top;
 }
 .note-prose .note-table th {
-  background: #ffffff12;
+  background: rgba(255, 255, 255, 0.09);
   color: var(--color-primary);
   font-family: var(--font-mono);
   font-size: 0.78rem;
@@ -16428,7 +16381,7 @@ textarea.workout-session-notes {
 
 @media (min-width: 1024px) {
     .loader-screen {
-        left: 3.75rem;
+        left: 14.5rem;
     }
 }
 
@@ -16861,7 +16814,7 @@ body.ambient-bar-visible .notes-page {
 }
 body.topbar-visible .ambient-bar { top: 36px; }
 @media (min-width: 1024px) {
-  .ambient-bar { left: 3.75rem; }
+  .ambient-bar { left: 14.5rem; }
 }
 .ambient-bar-left,
 .ambient-bar-right {
@@ -16956,59 +16909,51 @@ body.topbar-visible .ambient-bar { top: 36px; }
 }
 .ambient-deadline:hover { color: var(--color-light); }
 .ambient-deadline--urgent { color: var(--color-danger); }
+.ambient-checkins { position: relative; }
+.ambient-checkins-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  padding: 0.2rem 0.5rem;
+  color: rgba(255, 255, 255, 0.7);
+  background: rgba(255, 255, 255, 0.035);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.ambient-checkins-trigger:hover,
+.ambient-checkins-trigger:focus-visible { color: var(--color-light); border-color: var(--accent-border); outline: none; }
+.ambient-checkins-trigger--pending { color: #ffd18a; border-color: rgba(255, 184, 77, 0.3); }
+.ambient-checkins-panel {
+  position: absolute;
+  top: calc(100% + 7px);
+  right: 0;
+  width: min(16rem, calc(100vw - 1rem));
+  padding: 0.7rem;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  color: var(--color-light);
+  background: #141416;
+  box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55);
+  z-index: 420;
+}
+.ambient-checkins-panel strong { font-size: 0.72rem; }
+.ambient-checkins-panel ul { list-style: none; display: grid; gap: 0.1rem; margin: 0.45rem 0 0; padding: 0; }
+.ambient-checkins-panel a {
+  display: block;
+  padding: 0.32rem 0.4rem;
+  border-radius: 6px;
+  color: rgba(255, 255, 255, 0.72);
+  text-decoration: none;
+}
+.ambient-checkins-panel a:hover { color: var(--color-primary); background: rgba(255, 255, 255, 0.05); }
+.ambient-checkins-panel p { margin: 0.35rem 0 0; color: var(--text-muted); font-size: 0.67rem; }
 @media (max-width: 860px) {
   .ambient-date, .ambient-place, .ambient-deadline { display: none; }
   .ambient-bar { justify-content: space-between; }
 }
-
-/* ============================================
-   SIDEBAR GROUP FLYOUT
-   ============================================ */
-.sidebar-nav-group-dot {
-  position: absolute;
-  right: 0.42rem;
-  bottom: 0.42rem;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: currentColor;
-  opacity: 0.45;
-}
-.sidebar-flyout {
-  position: fixed;
-  z-index: 409;
-  min-width: 11rem;
-  padding: 0.35rem;
-  border-radius: 12px;
-  background: #16161a;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  animation: sidebar-tooltip-in 0.12s ease-out;
-}
-.sidebar-flyout-head {
-  padding: 0.3rem 0.55rem 0.35rem;
-  font-size: 0.64rem;
-  text-transform: uppercase;
-  letter-spacing: 0.09em;
-  color: rgba(255, 255, 255, 0.42);
-}
-.sidebar-flyout-item {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
-  padding: 0.45rem 0.55rem;
-  border-radius: 8px;
-  color: rgba(233, 233, 233, 0.86);
-  text-decoration: none;
-  font-size: 0.82rem;
-  position: relative;
-}
-.sidebar-flyout-item:hover { background: rgba(255, 255, 255, 0.07); color: var(--color-light); }
-.sidebar-flyout-item.active { color: var(--color-primary); }
-.sidebar-flyout-item .lucide { flex-shrink: 0; }
 
 /* ============================================
    SHARED DOMAIN PAGE PRIMITIVES
@@ -17230,6 +17175,54 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .health-card .daily-log-puzzle .grid.grid-cols-2 {
   grid-template-columns: minmax(0, 1fr);
 }
+.health-page-intro {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  margin: 0 0 1rem;
+  padding: 1rem 1.15rem;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+  background:
+    radial-gradient(ellipse at 0 0, rgba(244, 63, 94, 0.1), transparent 65%),
+    rgba(255, 255, 255, 0.025);
+}
+.health-page-intro__icon {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: 0 0 auto;
+  border: 1px solid rgba(244, 63, 94, 0.25);
+  border-radius: 12px;
+  color: #fb7185;
+  background: rgba(244, 63, 94, 0.08);
+}
+.health-page-intro__eyebrow {
+  display: block;
+  color: #fb7185;
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+.health-page-intro h2 {
+  margin: 0.1rem 0 0;
+  color: var(--color-light);
+  font-size: 1.05rem;
+  font-weight: 650;
+}
+.health-page-intro p {
+  margin: 0.15rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+@media (min-width: 1280px) {
+  .daily-logs-card.health-card {
+    grid-template-columns: minmax(0, 17rem) minmax(0, 1.6fr) minmax(0, 1fr);
+    gap: 1rem;
+  }
+}
 
 .health-history-card { min-width: 0; }
 .health-week-nav {
@@ -17326,6 +17319,81 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .health-med-name { font-size: 0.84rem; font-weight: 600; color: var(--color-light); }
 .health-med-dose { font-size: 0.7rem; color: var(--text-muted); margin-right: auto; }
 .health-med .health-schedule-form .form-control { width: 6.5rem; }
+@media (max-width: 560px) {
+  .health-page-intro { align-items: flex-start; padding: 0.8rem; }
+  .health-page-intro__icon { width: 2.2rem; height: 2.2rem; }
+}
+
+.journal-prompt {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin: 0.65rem 0;
+  padding: 0.65rem 0.7rem;
+  border: 1px solid rgba(0, 255, 166, 0.14);
+  border-radius: 10px;
+  color: var(--color-primary);
+  background: rgba(0, 255, 166, 0.035);
+}
+.journal-prompt > svg { flex: 0 0 auto; margin-top: 0.12rem; }
+.journal-prompt > div { flex: 1; min-width: 0; }
+.journal-prompt__label {
+  display: block;
+  margin-bottom: 0.15rem;
+  color: var(--text-muted);
+  font-size: 0.61rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+.journal-prompt p { margin: 0; color: var(--color-light); font-size: 0.72rem; line-height: 1.45; }
+.journal-prompt__refresh {
+  display: grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  flex: 0 0 auto;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 7px;
+  color: var(--text-muted);
+  background: rgba(255, 255, 255, 0.035);
+  cursor: pointer;
+}
+.journal-prompt__refresh:hover { color: var(--color-primary); border-color: var(--accent-border); }
+
+.note-table-tools {
+  position: sticky;
+  top: 0;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+  padding: 0.35rem 0.45rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 8px;
+  background: rgba(20, 20, 22, 0.94);
+}
+.note-table-tools > span {
+  margin-right: auto;
+  color: var(--text-muted);
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.note-table-tools button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.3rem 0.45rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  color: var(--color-light);
+  background: rgba(255, 255, 255, 0.04);
+  font-size: 0.67rem;
+  cursor: pointer;
+}
+.note-table-tools button:hover { color: var(--color-primary); border-color: var(--accent-border); }
 
 /* ---------- Money ---------- */
 .money-hero {

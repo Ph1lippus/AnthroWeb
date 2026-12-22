@@ -575,10 +575,8 @@ const BooksPage: React.FC = () => {
                         {/* Top Bar */}
                         <div className="books-top-bar">
                             <div className="flex gap-2 flex-wrap">
-                                {/* Finished books get a resume in Book Notes. The link
-                                    lives here because that is where someone looking for
-                                    their notes starts, and /Reading is still the route
-                                    the sidebar uses. */}
+                                {/* Book Notes stays beside the book actions rather
+                                    than taking a separate spot in the sidebar. */}
                                 <button onClick={() => navigate('/Reading')} className="btn-action">
                                     Book Notes
                                 </button>

@@ -35,14 +35,7 @@ export interface NavItem {
     children?: NavItem[];
 }
 
-// Single source of truth for every navigation surface: the desktop sidebar,
-// the tablet bottom bar, and the mobile "More" sheet all read from here so the
-// three can't drift apart.
-//
-// The rail used to be one icon per page -- eighteen of them, all the same size,
-// which made the important ones impossible to find. Grouping cuts it to eight
-// and gives each group a primary page: clicking the group opens that page, and
-// hovering lists the rest.
+// Compact page groups are used by the mobile bottom bar and More sheet.
 export const navGroups: NavItem[] = [
     { to: '/Dashboard', label: 'Dashboard', icon: LayoutDashboard },
     {
@@ -56,21 +49,25 @@ export const navGroups: NavItem[] = [
         ],
     },
     {
-        to: '/Measurements',
-        label: 'Body',
-        icon: Ruler,
-        children: [
-            { to: '/Health', label: 'Health', icon: HeartPulse },
-            { to: '/Workouts', label: 'Workouts', icon: Dumbbell },
-        ],
+        to: '/Books',
+        label: 'Books',
+        icon: BookMarked,
     },
     {
         to: '/Academic',
         label: 'Learning',
         icon: GraduationCap,
         children: [
-            { to: '/Reading', label: 'Book Notes', icon: BookMarked },
             { to: '/Notes', label: 'Notes', icon: StickyNote },
+        ],
+    },
+    {
+        to: '/Measurements',
+        label: 'Body',
+        icon: Ruler,
+        children: [
+            { to: '/Health', label: 'Health', icon: HeartPulse },
+            { to: '/Workouts', label: 'Workouts', icon: Dumbbell },
         ],
     },
     {
@@ -85,7 +82,6 @@ export const navGroups: NavItem[] = [
             { to: '/Timer', label: 'Timer', icon: Timer },
         ],
     },
-    { to: '/Books', label: 'Books', icon: BookMarked },
     {
         to: 'https://track1st.vercel.app',
         label: 'Track1st',
@@ -96,10 +92,36 @@ export const navGroups: NavItem[] = [
     { to: '/Profile', label: 'Profile', icon: CircleUserRound },
 ];
 
-/** Every destination, group primaries first and then their children. */
-export const navItems: NavItem[] = navGroups.flatMap(group =>
-    group.children ? [group, ...group.children] : [group],
-);
+/**
+ * Desktop sidebar destinations, ordered for common daily use rather than by
+ * the older feature-group taxonomy. Book Notes is intentionally entered from
+ * the Books page instead of appearing as a separate destination here.
+ */
+export const navItems: NavItem[] = [
+    { to: '/Dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { to: '/Daily-Log', label: 'Daily Log', icon: ClipboardList },
+    { to: '/Journal', label: 'Journal', icon: NotebookPen },
+    { to: '/Nutrition', label: 'Nutrition', icon: Salad },
+    { to: '/Books', label: 'Books', icon: BookMarked },
+    { to: '/Notes', label: 'Notes', icon: StickyNote },
+    { to: '/Health', label: 'Health', icon: HeartPulse },
+    { to: '/Workouts', label: 'Workouts', icon: Dumbbell },
+    { to: '/Measurements', label: 'Measurements', icon: Ruler },
+    { to: '/Academic', label: 'Academic', icon: GraduationCap },
+    { to: '/Mind-Charts', label: 'Mind Charts', icon: Network },
+    { to: '/Timer', label: 'Timer', icon: Timer },
+    { to: '/Projects', label: 'Projects', icon: FolderKanban },
+    { to: '/Money', label: 'Money', icon: Wallet },
+    { to: '/Abstinence', label: 'Abstinence', icon: Ban },
+    { to: '/Profile', label: 'Profile', icon: CircleUserRound },
+    {
+        to: 'https://track1st.vercel.app',
+        label: 'Track1st',
+        icon: Clapperboard,
+        external: true,
+        href: 'https://track1st.vercel.app',
+    },
+];
 
 // Sub-routes keep their section highlighted: a workout template's week at
 // /Workouts?template=X counts as Workouts, /Daily-Log/History as Daily Log, and

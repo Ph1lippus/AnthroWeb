@@ -356,6 +356,14 @@ const HealthPage: React.FC = () => {
             <Title title="Health" />
             <div className="daily-logs-page-wrapper">
                 <div className="dashboard-section daily-logs-section">
+                    <header className="health-page-intro">
+                        <div className="health-page-intro__icon"><HeartPulse size={19} aria-hidden="true" /></div>
+                        <div>
+                            <span className="health-page-intro__eyebrow">Your daily health</span>
+                            <h2>Health, at a glance</h2>
+                            <p>Track medication, symptoms, and the patterns that matter over time.</p>
+                        </div>
+                    </header>
                     <div className="daily-logs-card health-card">
                         {/* The breakdown is always open on this page: unlike the Daily
                             Log, there is no control above it to close it again. */}
