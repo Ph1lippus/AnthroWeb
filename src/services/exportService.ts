@@ -119,7 +119,7 @@ const TABLES: TableExportConfig[] = [
         table: 'foods',
         columns: [
             'name', 'brand', 'serving_amount', 'serving_unit', 'calories', 'protein',
-            'carbs', 'fat', 'fiber', 'sugar', 'sodium', 'is_favorite', 'notes',
+            'carbs', 'fat', 'fiber', 'sugar', 'sodium', 'hydration_ml', 'is_favorite', 'notes',
         ],
     },
     {
@@ -127,7 +127,7 @@ const TABLES: TableExportConfig[] = [
         dateColumn: 'log_date',
         columns: [
             'log_date', 'meal', 'name', 'quantity', 'unit', 'calories', 'protein',
-            'carbs', 'fat', 'fiber', 'sugar', 'sodium', 'source', 'raw_text', 'sort_order',
+            'carbs', 'fat', 'fiber', 'sugar', 'sodium', 'hydration_ml', 'source', 'raw_text', 'sort_order',
         ],
         denormalize: (row, refs) => {
             const out = { ...row };
@@ -344,6 +344,7 @@ const EXPORT_SCHEMA = {
         fiber: 'grams (g)',
         sugar: 'grams (g)',
         sodium: 'milligrams (mg)',
+        hydration_ml: 'millilitres (ml)',
         waist_hip_ratio: 'ratio',
         ffmi: 'fat-free mass index',
         bmr: 'kilocalories (kcal)',
@@ -596,6 +597,7 @@ const EXPORT_SCHEMA = {
                 fiber: 'Fiber per serving (g).',
                 sugar: 'Sugar per serving (g).',
                 sodium: 'Sodium per serving (mg).',
+                hydration_ml: 'Fluid contribution per serving (ml); null = derive from serving_amount and serving_unit.',
                 is_favorite: 'Boolean: pinned food.',
                 notes: 'Free-text notes.',
             },
@@ -604,7 +606,7 @@ const EXPORT_SCHEMA = {
             description: 'What was eaten on a day; macros are a snapshot, not a live join to foods.',
             columns: {
                 log_date: 'ISO date (YYYY-MM-DD).',
-                meal: 'breakfast, lunch, dinner or snack.',
+                meal: 'breakfast, lunch, dinner, snack or water (hydration).',
                 food: 'Name of the saved food this came from, when there was one.',
                 name: 'Entry name as recorded.',
                 quantity: 'Servings eaten.',
@@ -616,6 +618,7 @@ const EXPORT_SCHEMA = {
                 fiber: 'Fiber for this entry (g).',
                 sugar: 'Sugar for this entry (g).',
                 sodium: 'Sodium for this entry (mg).',
+                hydration_ml: 'Fluid contribution for this entry (ml); null = derive from quantity and volume unit, 0 = excluded.',
                 source: 'manual, saved or paste.',
                 raw_text: 'The original pasted/typed text, when the entry came from a paste.',
                 sort_order: 'Order within the meal.',

@@ -1,4 +1,5 @@
 import type { FoodEntry, FoodMeal } from '../services/nutritionService';
+import { normalizeUnit, VOLUME_UNIT_ML, volumeToMl } from './nutritionHydration';
 
 /**
  * Parsers for the two things a user actually pastes:
@@ -25,6 +26,8 @@ export interface ParsedFoodRow {
     fiber: number | null;
     sugar: number | null;
     sodium: number | null;
+    /** Explicit hydration in ml; null = derive from quantity + unit. */
+    hydration_ml: number | null;
 }
 
 export interface ParsedMacroTotals {
@@ -56,11 +59,14 @@ const HEADER_ALIASES: Record<keyof Omit<ParsedFoodRow, 'meal'>, string[]> = {
     fiber: ['fiber', 'fibre', 'fib'],
     sugar: ['sugar', 'sugars'],
     sodium: ['sodium', 'salt', 'na'],
+    hydration_ml: [
+        'hydration', 'hydration ml', 'hydration (ml)', 'fluid ml', 'fluid (ml)',
+        'water', 'water ml', 'water (ml)',
+    ],
 };
 
-// Recognised but not stored. Prevents a "Water" column from being mistaken for
-// fibre when a pasted table is parsed positionally/header-mapped.
-const IGNORED_HEADER_ALIASES = new Set(['water', 'water ml', 'water (ml)', 'fluid', 'fluids']);
+// Recognised but not stored: without a unit, "fluids" is ambiguous.
+const IGNORED_HEADER_ALIASES = new Set(['fluid', 'fluids']);
 
 const clean = (value: string): string =>
     value.replace(/\*\*/g, '').replace(/^#+\s*/, '').trim();
@@ -140,6 +146,7 @@ const fromHeader = (
         fiber: numberFrom(at('fiber') ?? ''),
         sugar: numberFrom(at('sugar') ?? ''),
         sodium: numberFrom(at('sodium') ?? ''),
+        hydration_ml: numberFrom(at('hydration_ml') ?? ''),
     };
 };
 
@@ -151,26 +158,48 @@ const fromHeader = (
  * numeric cells is mapped from the *end*, so an extra leading number becomes a
  * quantity and the macros stay aligned.
  */
+const UNIT_WORDS = new Set([
+    ...Object.keys(VOLUME_UNIT_ML),
+    'g', 'gram', 'grams', 'kg', 'kilogram', 'kilograms', 'oz', 'ounce', 'ounces',
+    'lb', 'lbs', 'piece', 'pieces', 'slice', 'slices', 'serving', 'servings',
+]);
+
 const fromPositional = (cells: string[], meal: FoodMeal): ParsedFoodRow | null => {
-    const numericFlags = cells.map(isNumericCell);
-    let trailingStart = cells.length;
+    // A separate unit cell ("Milk | 250 | ml | 150 | 8 | 12 | 8") marks the
+    // quantity and is not part of the macro run.
+    const rest = [...cells];
+    let explicitQuantity: number | null = null;
+    let explicitUnit: string | null = null;
+    for (let i = 1; i < rest.length; i++) {
+        const unitWord = normalizeUnit(rest[i]);
+        if (UNIT_WORDS.has(unitWord) && isNumericCell(rest[i - 1])) {
+            explicitQuantity = numberFrom(rest[i - 1]);
+            explicitUnit = unitWord;
+            rest.splice(i - 1, 2);
+            break;
+        }
+    }
+
+    const numericFlags = rest.map(isNumericCell);
+    let trailingStart = rest.length;
     while (trailingStart > 0 && numericFlags[trailingStart - 1]) trailingStart -= 1;
-    const trailing = cells.slice(trailingStart);
-    const leading = cells.slice(0, trailingStart);
+    const trailing = rest.slice(trailingStart);
+    const leading = rest.slice(0, trailingStart);
 
     const numbers = trailing.map(cell => numberFrom(cell)).filter((value): value is number => value != null);
     const macros = numbers.slice(-7);
     const extra = numbers.slice(0, Math.max(0, numbers.length - 7));
 
     let name = leading.map(clean).join(' ').trim();
-    let quantity = extra.length ? extra[extra.length - 1] : null;
-    let unit: string | null = null;
+    let quantity = explicitQuantity ?? (extra.length ? extra[extra.length - 1] : null);
+    let unit: string | null = explicitUnit;
 
-    // A leading "200 g" is a quantity and a unit, not part of the name.
-    const quantityMatch = name.match(/^(.*\S)\s+(\d+(?:[.,]\d+)?)\s*([a-zA-Z]+)$/);
-    if (quantityMatch && leading.length > 1) {
-        const unitWord = quantityMatch[3].toLowerCase();
-        if (['g', 'gram', 'grams', 'kg', 'ml', 'l', 'oz', 'lb', 'lbs', 'cup', 'cups', 'tbsp', 'tsp', 'piece', 'pieces', 'slice', 'slices'].includes(unitWord)) {
+    // A trailing "200 g" or "250 ml" in the name is a quantity and a unit,
+    // not part of the food name -- including single-cell lines like "Milk 250 ml".
+    const quantityMatch = name.match(/^(.*\S)\s+(\d+(?:[.,]\d+)?)\s*([a-zA-Z]+(?:\s+[a-zA-Z]+)?)$/);
+    if (quantityMatch) {
+        const unitWord = normalizeUnit(quantityMatch[3]);
+        if (UNIT_WORDS.has(unitWord)) {
             name = quantityMatch[1].trim();
             quantity = numberFrom(quantityMatch[2]);
             unit = unitWord;
@@ -195,6 +224,8 @@ const fromPositional = (cells: string[], meal: FoodMeal): ParsedFoodRow | null =
         fiber: safeFiber,
         sugar: sugar ?? null,
         sodium: sodium ?? null,
+        // Derived from the parsed quantity and unit (so 250 ml of milk hydrates).
+        hydration_ml: null,
     };
 };
 
@@ -225,6 +256,7 @@ const fromJsonRow = (row: Record<string, unknown>, fallbackMeal: FoodMeal): Pars
         fiber: num(pick('fiber', 'fibre')),
         sugar: num(pick('sugar', 'sugars')),
         sodium: num(pick('sodium', 'salt')),
+        hydration_ml: num(pick('hydration_ml', 'hydration', 'water_ml', 'water')),
     };
 };
 
@@ -269,14 +301,24 @@ export const parseFoodPaste = (text: string): ParsedFoodRow[] => {
             continue;
         }
 
-        // Simple hydration lines: "Water 250 ml", "250ml water", "water: 500"
-        const waterLine = clean(line).match(/^(?:(water|hydration)\s*[:]?\s*-?\s*(\d+(?:[.,]\d+)?)\s*(ml|l)?|(\d+(?:[.,]\d+)?)\s*(ml|l)?\s*(water|hydration))$/i);
+        // Simple hydration lines: "Water 250 ml", "250ml water", "water: 500",
+        // "Water | 250 | ml" (the documented pipe form).
+        const VOLUME_GROUP = '(ml|l|cl|dl|cups?|glasses?|fl\\.?\\s*oz)?';
+        const waterLine = clean(line).match(new RegExp(
+            `^(?:(?:water|hydration)\\s*(?:[:|]|\\|\\s*)?\\s*-?\\s*(\\d+(?:[.,]\\d+)?)\\s*(?:\\|\\s*)?${VOLUME_GROUP}` +
+            `|(\\d+(?:[.,]\\d+)?)\\s*${VOLUME_GROUP}\\s*(?:water|hydration))$`,
+            'i',
+        ));
         if (waterLine) {
-            const amount = numberFrom(waterLine[2] ?? waterLine[4] ?? '');
-            const unit = (waterLine[3] ?? waterLine[5] ?? 'ml').toLowerCase();
-            const ml = amount == null ? null : (unit === 'l' ? amount * 1000 : amount);
+            const amount = numberFrom(waterLine[1] ?? waterLine[3] ?? '');
+            const unit = waterLine[2] ?? waterLine[4] ?? 'ml';
+            const ml = volumeToMl(amount, unit);
             if (ml != null) {
-                result.push({ name: 'Water', meal: 'water', quantity: ml, unit: 'ml', calories: null, protein: null, carbs: null, fat: null, fiber: null, sugar: null, sodium: null });
+                result.push({
+                    name: 'Water', meal: 'water', quantity: Math.round(ml), unit: 'ml',
+                    calories: null, protein: null, carbs: null, fat: null,
+                    fiber: null, sugar: null, sodium: null, hydration_ml: null,
+                });
                 continue;
             }
         }
@@ -359,6 +401,7 @@ export const toFoodEntry = (row: ParsedFoodRow, date: string, index: number): Om
     fiber: row.fiber,
     sugar: row.sugar,
     sodium: row.sodium,
+    hydration_ml: row.hydration_ml,
     source: 'paste',
     raw_text: null,
     sort_order: index,

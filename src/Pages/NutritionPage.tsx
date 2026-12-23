@@ -17,6 +17,7 @@ import {
 } from '../services/nutritionService';
 import type { Food, FoodEntry, FoodMeal, NutritionTotals } from '../services/nutritionService';
 import { parseDayTotals, parseFoodPaste, toFoodEntry } from '../utils/nutritionParse';
+import { hydrationForEntry, volumeToMl } from '../utils/nutritionHydration';
 import {
     NUTRITION_MACRO_KEYS, NUTRITION_QUALITY_KEYS, nutritionMetricsFor, nutritionScoreFor,
 } from '../utils/nutritionScore';
@@ -70,11 +71,13 @@ type EntryDraft = {
     fiber: string;
     sugar: string;
     sodium: string;
+    hydration_ml: string;
 };
 
 const emptyDraft = (meal: FoodMeal = 'breakfast'): EntryDraft => ({
     meal, name: '', quantity: '1', unit: '',
     calories: '', protein: '', carbs: '', fat: '', fiber: '', sugar: '', sodium: '',
+    hydration_ml: '',
 });
 
 const draftFromEntry = (entry: FoodEntry): EntryDraft => ({
@@ -89,6 +92,7 @@ const draftFromEntry = (entry: FoodEntry): EntryDraft => ({
     fiber: str(entry.fiber),
     sugar: str(entry.sugar),
     sodium: str(entry.sodium),
+    hydration_ml: str(entry.hydration_ml),
 });
 
 
@@ -123,6 +127,11 @@ const chipFor = (metric: NutritionMetric) => {
 
 const loggedCount = (metrics: NutritionMetric[]): number =>
     metrics.filter(metric => metric.score.logged).length;
+
+/** Null when no entry in the day recorded that nutrient, so the UI can say
+ * "not logged" instead of showing a misleading 0. */
+const valueOf = (metrics: NutritionMetric[], key: NutritionMetric['key']): number | null =>
+    metrics.find(metric => metric.key === key)?.value ?? null;
 
 const NutritionPage: React.FC = () => {
     const today = todayString();
@@ -244,6 +253,7 @@ const NutritionPage: React.FC = () => {
                 fiber: num(draft.fiber),
                 sugar: num(draft.sugar),
                 sodium: num(draft.sodium),
+                hydration_ml: num(draft.hydration_ml),
                 source: 'manual',
                 sort_order: entries.length,
             });
@@ -284,6 +294,7 @@ const NutritionPage: React.FC = () => {
             fiber: food.fiber ?? null,
             sugar: food.sugar ?? null,
             sodium: food.sodium ?? null,
+            hydration_ml: food.hydration_ml ?? volumeToMl(food.serving_amount, food.serving_unit),
             source: 'saved',
             sort_order: entries.length,
         });
@@ -461,7 +472,8 @@ const NutritionPage: React.FC = () => {
                                         Paste then press Enter (Shift+Enter = new line).<br />
                                         <code>Name | quantity unit | kcal | protein | carbs | fat | fiber | sugar | sodium</code><br />
                                         <code>Breakfast</code> / <code>Lunch</code> / <code>Dinner</code> / <code>Snacks</code> / <code>Water</code> as a heading starts that section.<br />
-                                        Water: <code>Water 250 ml</code> or <code>Water | 250 | ml</code> (tracked as hydration entries).<br />
+                                        Water: <code>Water 250 ml</code> or <code>Water | 250 | ml</code>. Drinks with a volume unit (e.g. <code>Milk 250 ml</code>) also count toward hydration.<br />
+                                        Leave fibre, sugar or sodium blank when unknown; blank values are not scored.<br />
                                         Day totals: <code>2000 kcal 150p 200c 70f</code>.
                                     </p>
                                     <textarea
@@ -510,21 +522,23 @@ const NutritionPage: React.FC = () => {
                                                 </div>
                                                 <div className="nutrition-macro">
                                                     <span className="nutrition-macro-label">Fibre</span>
-                                                    <span className="nutrition-macro-value">{Math.round(totals.fiber)} g</span>
+                                                    <span className="nutrition-macro-value">{valueOf(metrics, 'fiber') == null ? '—' : `${Math.round(valueOf(metrics, 'fiber')!)} g`}</span>
                                                     <span className="nutrition-macro-hint">from logged foods</span>
                                                 </div>
                                                 <div className="nutrition-macro">
                                                     <span className="nutrition-macro-label">Water</span>
-                                                    <span className="nutrition-macro-value">{Math.round(entries.filter(e => e.meal === 'water').reduce((sum, e) => sum + ((Number(e.quantity) || 0) * (e.unit === 'l' ? 1000 : 1)), 0))} ml</span>
-                                                    <span className="nutrition-macro-hint">hydration entries</span>
+                                                    <span className="nutrition-macro-value">{Math.round(totals.hydration)} ml</span>
+                                                    <span className="nutrition-macro-hint">water + drinks</span>
                                                 </div>
                                                 <div className="nutrition-macro">
                                                     <span className="nutrition-macro-label">Sugar</span>
-                                                    <span className="nutrition-macro-value">{Math.round(totals.sugar)} g</span>
+                                                    <span className="nutrition-macro-value">{valueOf(metrics, 'sugar') == null ? '—' : `${Math.round(valueOf(metrics, 'sugar')!)} g`}</span>
+                                                    <span className="nutrition-macro-hint">from logged foods</span>
                                                 </div>
                                                 <div className="nutrition-macro">
                                                     <span className="nutrition-macro-label">Sodium</span>
-                                                    <span className="nutrition-macro-value">{fmt(totals.sodium)} mg</span>
+                                                    <span className="nutrition-macro-value">{valueOf(metrics, 'sodium') == null ? '—' : `${fmt(valueOf(metrics, 'sodium')!)} mg`}</span>
+                                                    <span className="nutrition-macro-hint">from logged foods</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -542,8 +556,8 @@ const NutritionPage: React.FC = () => {
                                                     <div className="card-header">
                                                         <h3 className="card-title">{meal.label}</h3>
                                                         <span className="text-sm opacity-70 ml-2">{meal.id === 'water'
-                                                            ? `${Math.round(mealEntries.reduce((sum, e) => sum + ((Number(e.quantity) || 0) * (e.unit === 'l' ? 1000 : 1)), 0))} ml`
-                                                            : `${Math.round(mealTotals.calories)} kcal`}</span>
+                                                            ? `${Math.round(mealTotals.hydration)} ml`
+                                                            : `${Math.round(mealTotals.calories)} kcal${mealTotals.hydration > 0 ? ` · ${Math.round(mealTotals.hydration)} ml` : ''}`}</span>
                                                         <button
                                                             type="button"
                                                             className="book-action-btn"
@@ -570,8 +584,8 @@ const NutritionPage: React.FC = () => {
                                                                             <span className="nutrition-entry-name">{entry.name}</span>
                                                                             <span className="nutrition-entry-meta">
                                                                                 {entry.meal === 'water'
-                                                                                    ? `${entry.quantity ?? 0}${entry.unit ? ` ${entry.unit}` : ' ml'}`
-                                                                                    : `${entry.quantity !== 1 ? `${entry.quantity}${entry.unit ? ` ${entry.unit}` : ''} · ` : ''}${Math.round(entry.calories ?? 0)} kcal · P ${Math.round(entry.protein ?? 0)} · C ${Math.round(entry.carbs ?? 0)} · F ${Math.round(entry.fat ?? 0)}`}
+                                                                                    ? `${Math.round(hydrationForEntry(entry))} ml${entry.calories != null ? ` · ${Math.round(entry.calories)} kcal` : ''}`
+                                                                                    : `${entry.quantity !== 1 ? `${entry.quantity}${entry.unit ? ` ${entry.unit}` : ''} · ` : ''}${Math.round(entry.calories ?? 0)} kcal · P ${Math.round(entry.protein ?? 0)} · C ${Math.round(entry.carbs ?? 0)} · F ${Math.round(entry.fat ?? 0)}${hydrationForEntry(entry) > 0 ? ` · ${Math.round(hydrationForEntry(entry))} ml fluid` : ''}`}
                                                                             </span>
                                                                         </button>
                                                                         <button
@@ -600,8 +614,8 @@ const NutritionPage: React.FC = () => {
                                                     <div className="card-header">
                                                         <h3 className="card-title">{meal.label}</h3>
                                                         <span className="text-sm opacity-70 ml-2">{meal.id === 'water'
-                                                            ? `${Math.round(mealEntries.reduce((sum, e) => sum + ((Number(e.quantity) || 0) * (e.unit === 'l' ? 1000 : 1)), 0))} ml`
-                                                            : `${Math.round(mealTotals.calories)} kcal`}</span>
+                                                            ? `${Math.round(mealTotals.hydration)} ml`
+                                                            : `${Math.round(mealTotals.calories)} kcal${mealTotals.hydration > 0 ? ` · ${Math.round(mealTotals.hydration)} ml` : ''}`}</span>
                                                         <button
                                                             type="button"
                                                             className="book-action-btn"
@@ -628,8 +642,8 @@ const NutritionPage: React.FC = () => {
                                                                             <span className="nutrition-entry-name">{entry.name}</span>
                                                                             <span className="nutrition-entry-meta">
                                                                                 {entry.meal === 'water'
-                                                                                    ? `${entry.quantity ?? 0}${entry.unit ? ` ${entry.unit}` : ' ml'}`
-                                                                                    : `${entry.quantity !== 1 ? `${entry.quantity}${entry.unit ? ` ${entry.unit}` : ''} · ` : ''}${Math.round(entry.calories ?? 0)} kcal · P ${Math.round(entry.protein ?? 0)} · C ${Math.round(entry.carbs ?? 0)} · F ${Math.round(entry.fat ?? 0)}`}
+                                                                                    ? `${Math.round(hydrationForEntry(entry))} ml${entry.calories != null ? ` · ${Math.round(entry.calories)} kcal` : ''}`
+                                                                                    : `${entry.quantity !== 1 ? `${entry.quantity}${entry.unit ? ` ${entry.unit}` : ''} · ` : ''}${Math.round(entry.calories ?? 0)} kcal · P ${Math.round(entry.protein ?? 0)} · C ${Math.round(entry.carbs ?? 0)} · F ${Math.round(entry.fat ?? 0)}${hydrationForEntry(entry) > 0 ? ` · ${Math.round(hydrationForEntry(entry))} ml fluid` : ''}`}
                                                                             </span>
                                                                         </button>
                                                                         <button
@@ -707,15 +721,32 @@ const NutritionPage: React.FC = () => {
                                             </div>
                                         </div>
 
-                                        <div className="scored-input-wrap">
-                                            <input
-                                                className="scored-input"
-                                                value={draft.unit}
-                                                onChange={event => setDraft({ ...draft, unit: event.target.value })}
-                                                placeholder=" "
-                                            />
-                                            <label className="scored-input-label">Unit <span className="scored-input-goal-inline">g</span></label>
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div className="scored-input-wrap">
+                                                <input
+                                                    className="scored-input"
+                                                    value={draft.unit}
+                                                    onChange={event => setDraft({ ...draft, unit: event.target.value })}
+                                                    placeholder=" "
+                                                />
+                                                <label className="scored-input-label">Unit <span className="scored-input-goal-inline">g / ml</span></label>
+                                            </div>
+                                            <div className="scored-input-wrap">
+                                                <input
+                                                    className="scored-input"
+                                                    inputMode="decimal"
+                                                    value={draft.hydration_ml}
+                                                    onChange={event => setDraft({ ...draft, hydration_ml: event.target.value })}
+                                                    placeholder=" "
+                                                />
+                                                <label className="scored-input-label">Hydration <span className="scored-input-goal-inline">ml · auto</span></label>
+                                            </div>
                                         </div>
+                                        <p className="domain-hint">
+                                            Drinks logged in ml, l, cup, glass or fl oz hydrate automatically (milk included).
+                                            Leave Hydration blank for auto, or set an exact amount (0 to exclude).
+                                            Leave any nutrient blank when unknown — blank values are not scored.
+                                        </p>
 
                                         <div className="grid grid-cols-2 gap-4">
                                             {NUTRIENT_FIELDS.map(field => (
@@ -840,6 +871,16 @@ const NutritionPage: React.FC = () => {
                                                             placeholder=" "
                                                         />
                                                         <label className="scored-input-label">Unit</label>
+                                                    </div>
+                                                    <div className="scored-input-wrap">
+                                                        <input
+                                                            className="scored-input"
+                                                            inputMode="decimal"
+                                                            value={foodDraft.hydration_ml == null ? '' : String(foodDraft.hydration_ml)}
+                                                            onChange={event => setFoodDraft({ ...foodDraft, hydration_ml: num(event.target.value) })}
+                                                            placeholder=" "
+                                                        />
+                                                        <label className="scored-input-label">Hydration <span className="scored-input-goal-inline">ml · auto</span></label>
                                                     </div>
                                                     {NUTRIENT_FIELDS.map(field => (
                                                         <div className="scored-input-wrap" key={`food-${String(field.key)}`}>

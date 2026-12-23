@@ -1,4 +1,5 @@
 import { supabase, getCurrentUserId } from './supabaseClient';
+import { hydrationForEntry } from '../utils/nutritionHydration';
 
 /**
  * The user's own food log. No built-in database: a food is a row the user writes
@@ -26,6 +27,8 @@ export interface Food {
     fiber?: number | null;
     sugar?: number | null;
     sodium?: number | null;
+    /** Fluid contribution per serving in ml; null = derive from serving_amount + serving_unit. */
+    hydration_ml?: number | null;
     is_favorite: boolean;
     notes?: string | null;
     created_at?: string;
@@ -48,6 +51,8 @@ export interface FoodEntry {
     fiber?: number | null;
     sugar?: number | null;
     sodium?: number | null;
+    /** Fluid contribution in ml; null = derive from quantity + unit, 0 = excluded. */
+    hydration_ml?: number | null;
     source: FoodEntrySource;
     raw_text?: string | null;
     sort_order: number;
@@ -63,10 +68,12 @@ export interface NutritionTotals {
     fiber: number;
     sugar: number;
     sodium: number;
+    /** Fluid intake in ml, including water and any drink logged with a volume. */
+    hydration: number;
 }
 
 const EMPTY: NutritionTotals = {
-    calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, sodium: 0,
+    calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, sodium: 0, hydration: 0,
 };
 
 export const emptyTotals = (): NutritionTotals => ({ ...EMPTY });
@@ -177,6 +184,7 @@ export const totalsFor = (entries: FoodEntry[]): NutritionTotals => {
         totals.fiber += num(entry.fiber);
         totals.sugar += num(entry.sugar);
         totals.sodium += num(entry.sodium);
+        totals.hydration += hydrationForEntry(entry);
     }
     return totals;
 };
@@ -203,9 +211,7 @@ export const syncDailyLogFromFood = async (date: string): Promise<void> => {
     if (!userId) return;
     const entries = await getFoodEntries(date);
     const totals = totalsFor(entries);
-    const waterMl = Math.round(entries
-        .filter(entry => entry.meal === 'water')
-        .reduce((sum, entry) => sum + (Number(entry.quantity) || 0) * (entry.unit === 'l' ? 1000 : 1), 0));
+    const waterMl = Math.round(totals.hydration);
 
     if (entries.length === 0) {
         const { error } = await supabase
@@ -232,8 +238,9 @@ export const syncDailyLogFromFood = async (date: string): Promise<void> => {
         nutrition_source: 'food_log',
         updated_at: new Date().toISOString(),
     };
-    // Only write water when hydration entries exist, so manual Daily Log water
-    // is not wiped by food-only logging.
+    // Only write water when the food log actually contributes fluid (water
+    // entries, milk, juice, ...), so manual Daily Log water is not wiped by
+    // food-only logging.
     if (waterMl > 0) payload.water = waterMl;
 
     const { error } = await supabase.from('daily_logs').upsert(payload, { onConflict: 'user_id,log_date' });

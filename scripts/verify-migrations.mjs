@@ -72,18 +72,19 @@ if (files.length === 0) {
 }
 
 
-for (const file of files) {
-    // Each migration is applied to its own database rather than to a shared one,
-    // so a migration that only works because an earlier one ran first is caught
-    // here instead of against the live database.
-const fresh = new PGlite();
-    await bootstrap(fresh);
-    const base = await applyAllStatements(fresh, runnable);
-    if (base !== null) { check(`${file} (baseline)`, false, base); continue; }
+// Migrations are applied in deployment order on a single scratch database:
+// Supabase runs them as an ordered chain, and a migration that ALTERs a table
+// introduced by an earlier one (foods, food_entries, ...) is valid precisely
+// because that earlier migration already ran.
+const chain = new PGlite();
+await bootstrap(chain);
+const chainBase = await applyAllStatements(chain, runnable);
+check('migration chain baseline', chainBase === null, chainBase ?? '');
 
+for (const file of files) {
     const errors = [];
     for (const statement of splitStatements(readFileSync(`${dir}/${file}`, 'utf8'))) {
-        try { await fresh.exec(statement); }
+        try { await chain.exec(statement); }
         catch (e) { errors.push(String(e.message ?? e).split('\n')[0]); }
     }
     check(`${file}`, errors.length === 0, errors.join(' | '));
