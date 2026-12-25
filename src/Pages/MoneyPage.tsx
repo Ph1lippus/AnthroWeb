@@ -90,6 +90,9 @@ const MoneyPage: React.FC = () => {
     const [holdingQtyText, setHoldingQtyText] = useState('0');
     const [holdingAvgCostText, setHoldingAvgCostText] = useState('');
     const [holdingManualPriceText, setHoldingManualPriceText] = useState('');
+    const [buyUnitsText, setBuyUnitsText] = useState('');
+    const [buyAmountText, setBuyAmountText] = useState('');
+    const [buyPriceText, setBuyPriceText] = useState('');
     const [searchQuery, setSearchQuery] = useState('');
     const [searchResults, setSearchResults] = useState<SymbolSearchResult[]>([]);
     const [searching, setSearching] = useState(false);
@@ -188,6 +191,52 @@ const MoneyPage: React.FC = () => {
         });
     };
 
+    const formatInputNumber = (value: number): string => {
+        if (!Number.isFinite(value)) return '';
+        const fixed = value.toFixed(8);
+        return fixed.replace(/\.?0+$/, '');
+    };
+
+    const applyBuy = () => {
+        const qty = Number(holdingQtyText.replace(',', '.'));
+        const avg = Number(holdingAvgCostText.replace(',', '.'));
+        const price = Number(buyPriceText.replace(',', '.'));
+        const unitsInput = Number(buyUnitsText.replace(',', '.'));
+        const amountInput = Number(buyAmountText.replace(',', '.'));
+
+        if (!Number.isFinite(price) || price <= 0) {
+            notify('error', 'Enter a buy price per unit.');
+            return;
+        }
+
+        let buyUnits = 0;
+        if (Number.isFinite(unitsInput) && unitsInput > 0) buyUnits = unitsInput;
+        else if (Number.isFinite(amountInput) && amountInput > 0) buyUnits = amountInput / price;
+
+        if (!Number.isFinite(buyUnits) || buyUnits <= 0) {
+            notify('error', 'Enter units bought or amount spent.');
+            return;
+        }
+
+        const currentQty = Number.isFinite(qty) && qty > 0 ? qty : 0;
+        const currentAvg = Number.isFinite(avg) && avg > 0 ? avg : 0;
+        if (currentQty > 0 && currentAvg <= 0) {
+            notify('error', 'Enter the current average cost first, or the new average cannot be calculated.');
+            return;
+        }
+
+        const totalUnits = currentQty + buyUnits;
+        const totalCost = (currentQty * currentAvg) + (buyUnits * price);
+        const nextAvg = totalUnits > 0 ? totalCost / totalUnits : 0;
+
+        setHoldingQtyText(formatInputNumber(totalUnits));
+        setHoldingAvgCostText(formatInputNumber(nextAvg));
+        setBuyUnitsText('');
+        setBuyAmountText('');
+        setBuyPriceText('');
+        notify('info', `Added ${formatInputNumber(buyUnits)} units. New total: ${formatInputNumber(totalUnits)} @ ${formatInputNumber(nextAvg)} per unit.`);
+    };
+
     const submitAccount = async () => {
         if (!accountDraft.name.trim() || busy) return;
         const opening_balance = Number(accountBalanceText.replace(',', '.'));
@@ -258,6 +307,16 @@ const MoneyPage: React.FC = () => {
         });
     };
 
+    const resetHolding = () => {
+        setHoldingDraft(blankHolding());
+        setHoldingQtyText('0');
+        setHoldingAvgCostText('');
+        setHoldingManualPriceText('');
+        setBuyUnitsText('');
+        setBuyAmountText('');
+        setBuyPriceText('');
+    };
+
     const submitHolding = async () => {
         if (!holdingDraft.symbol.trim() || busy) return;
         const quantity = Number(holdingQtyText.replace(',', '.'));
@@ -270,10 +329,7 @@ const MoneyPage: React.FC = () => {
             avg_cost: avgCost != null && Number.isFinite(avgCost) ? avgCost : null,
             manual_price: manualPrice != null && Number.isFinite(manualPrice) ? manualPrice : null,
         }));
-        setHoldingDraft(blankHolding());
-        setHoldingQtyText('0');
-        setHoldingAvgCostText('');
-        setHoldingManualPriceText('');
+        resetHolding();
     };
 
     const confirmDelete = (title: string, action: () => Promise<unknown>) => {
@@ -1316,8 +1372,55 @@ const MoneyPage: React.FC = () => {
                                                         ))}
                                                     </div>
                                                 )}
+
+                                                <div className="money-inline-form mt-4">
+                                                    <p className="domain-hint" style={{ marginBottom: '0.75rem' }}>
+                                                        Add a buy to update quantity and average cost automatically. Enter buy price, then either units or amount spent.
+                                                    </p>
+                                                    <div className="grid grid-cols-3 gap-4">
+                                                        <div className="scored-input-wrap">
+                                                            <input
+                                                                className="scored-input"
+                                                                inputMode="decimal"
+                                                                value={buyPriceText}
+                                                                onChange={event => setBuyPriceText(event.target.value)}
+                                                                placeholder=" "
+                                                            />
+                                                            <label className="scored-input-label">Buy price <span className="scored-input-goal-inline">per unit</span></label>
+                                                        </div>
+                                                        <div className="scored-input-wrap">
+                                                            <input
+                                                                className="scored-input"
+                                                                inputMode="decimal"
+                                                                value={buyUnitsText}
+                                                                onChange={event => setBuyUnitsText(event.target.value)}
+                                                                placeholder=" "
+                                                            />
+                                                            <label className="scored-input-label">Units bought <span className="scored-input-goal-inline">optional</span></label>
+                                                        </div>
+                                                        <div className="scored-input-wrap">
+                                                            <input
+                                                                className="scored-input"
+                                                                inputMode="decimal"
+                                                                value={buyAmountText}
+                                                                onChange={event => setBuyAmountText(event.target.value)}
+                                                                placeholder=" "
+                                                            />
+                                                            <label className="scored-input-label">Amount spent <span className="scored-input-goal-inline">optional</span></label>
+                                                        </div>
+                                                    </div>
+                                                    <div className="domain-actions">
+                                                        <button type="button" className="btn-secondary" onClick={() => { setBuyUnitsText(''); setBuyAmountText(''); setBuyPriceText(''); }}>
+                                                            Clear buy
+                                                        </button>
+                                                        <button type="button" className="btn-secondary" onClick={applyBuy} disabled={busy || !holdingDraft.symbol.trim()}>
+                                                            Add buy
+                                                        </button>
+                                                    </div>
+                                                </div>
+
                                                 <div className="domain-actions">
-                                                    <button type="button" className="btn-secondary" onClick={() => { setHoldingDraft(blankHolding()); setHoldingQtyText('0'); setHoldingAvgCostText(''); setHoldingManualPriceText(''); }}>
+                                                    <button type="button" className="btn-secondary" onClick={resetHolding}>
                                                         Clear
                                                     </button>
                                                     <button
