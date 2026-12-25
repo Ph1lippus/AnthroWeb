@@ -17100,26 +17100,24 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .nutrition-toolbar-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 .nutrition-toolbar-actions .btn-primary,
 .nutrition-toolbar-actions .btn-secondary { display: inline-flex; align-items: center; gap: 0.35rem; }
+/* Day totals stays compact: kcal sits in the header, vertically centred with
+   the title like the meal cards below, and every number shares one size. */
+.nutrition-totals-card .card-body { gap: 0.45rem; }
 .nutrition-summary {
   display: flex;
   align-items: center;
-  gap: 1.5rem;
+  gap: 0.6rem;
   flex-wrap: wrap;
-  padding: 0.9rem 1rem;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.025);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  margin-bottom: 0.9rem;
+  padding: 0.2rem 0;
 }
-.nutrition-kcal { display: flex; align-items: baseline; gap: 0.35rem; }
-.nutrition-kcal-value { font-size: 1.9rem; font-weight: 700; line-height: 1; color: var(--color-primary); font-variant-numeric: tabular-nums; }
-.nutrition-kcal-unit { font-size: 0.72rem; color: var(--text-muted); }
+.nutrition-kcal { display: flex; align-items: baseline; gap: 0.25rem; margin-left: auto; }
+.nutrition-kcal-value { font-size: 0.82rem; font-weight: 600; line-height: 1.2; color: var(--color-primary); font-variant-numeric: tabular-nums; }
+.nutrition-kcal-unit { font-size: 0.62rem; color: var(--text-muted); }
 .nutrition-kcal-target { font-size: 0.7rem; color: var(--text-muted); margin-left: 0.3rem; }
-.nutrition-macros { display: flex; flex-wrap: wrap; gap: 1.1rem; flex: 1; }
-.nutrition-macro { display: flex; flex-direction: column; gap: 0.1rem; }
-.nutrition-macro-label { font-size: 0.64rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-muted); }
-.nutrition-macro-value { font-size: 0.88rem; font-variant-numeric: tabular-nums; }
-.nutrition-macro-hint { font-size: 0.62rem; color: var(--text-muted); opacity: 0.75; }
+.nutrition-macros { display: flex; flex-wrap: wrap; gap: 0.85rem; flex: 1; }
+.nutrition-macro { display: flex; flex-direction: column; gap: 0.05rem; }
+.nutrition-macro-label { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-muted); }
+.nutrition-macro-value { font-size: 0.82rem; font-variant-numeric: tabular-nums; }
 .nutrition-macrobar { display: flex; height: 6px; width: 100%; border-radius: 999px; overflow: hidden; background: rgba(255, 255, 255, 0.07); }
 .nutrition-macrobar-p { background: #4da6ff; }
 .nutrition-macrobar-c { background: #ffb84d; }
@@ -17154,12 +17152,61 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .nutrition-lib-meta { font-size: 0.68rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .nutrition-lib-actions { display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; justify-content: flex-end; }
 .nutrition-food-form { margin-top: 0.8rem; padding-top: 0.8rem; border-top: 1px solid rgba(255, 255, 255, 0.07); }
-.nutrition-paste { min-height: 9rem; resize: vertical; margin-top: 0.6rem; font-size: 0.78rem; }
-.nutrition-paste-preview { margin-top: 0.7rem; }
-.nutrition-paste-head { display: flex; justify-content: space-between; align-items: center; font-size: 0.74rem; color: var(--text-muted); margin-bottom: 0.4rem; }
-.nutrition-paste-preview ul { list-style: none; display: flex; flex-direction: column; gap: 0.2rem; max-height: 14rem; overflow-y: auto; }
-.nutrition-paste-preview li { display: flex; justify-content: space-between; gap: 1rem; font-size: 0.74rem; padding: 0.25rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
-.nutrition-paste-preview li span:last-child { color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.nutrition-paste-open {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  height: 2.25rem;
+  padding: 0.55rem 1rem;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: #ffffff0a;
+  color: var(--color-light);
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.nutrition-paste-open:hover,
+.nutrition-paste-open:focus-visible {
+  background: #ffffff18;
+  border-color: rgba(255, 255, 255, 0.3);
+}
+.confirm-modal-card--content { max-width: 560px; text-align: left; }
+.confirm-modal-content { margin-bottom: 0.25rem; }
+.nutrition-paste-modal { display: flex; flex-direction: column; gap: 0.75rem; }
+.nutrition-paste-example {
+  padding: 0.7rem 0.85rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.nutrition-paste-example-title {
+  display: block;
+  font-size: 0.66rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-muted);
+  margin-bottom: 0.5rem;
+}
+.nutrition-paste-example-rows {
+  display: grid;
+  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 0.3rem 0.75rem;
+  font-size: 0.72rem;
+}
+.nutrition-paste-example-rows code {
+  font-family: var(--font-mono);
+  color: var(--color-primary);
+  overflow-wrap: anywhere;
+}
+.nutrition-paste-example-rows span { color: var(--text-muted); }
+.nutrition-paste-example-note { margin-top: 0.55rem; font-size: 0.68rem; color: var(--text-muted); }
+.nutrition-paste-example-note code { font-family: var(--font-mono); color: var(--color-light); }
+.nutrition-paste { min-height: 8rem; resize: vertical; margin-top: 0; font-size: 0.78rem; }
 
 /* ---------- Health ---------- */
 /* Health reuses the Daily Log's three-track card. It gives the middle track the
@@ -17562,6 +17609,7 @@ body.topbar-visible .ambient-bar { top: 36px; }
   margin-bottom: 0;
 }
 .domain-form-ui .domain-inline-form .domain-inline-field { flex: 1 1 9rem; margin-bottom: 0; }
+.domain-form-ui .card-header { align-items: center; }
 .money-section .scored-input-wrap--wide { grid-column: span 2; }
 @media (max-width: 560px) { .money-section .scored-input-wrap--wide { grid-column: span 1; } }
 .domain-form-ui .grid.grid-cols-2 { gap: 0.75rem; }

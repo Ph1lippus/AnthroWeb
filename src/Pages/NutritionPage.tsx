@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import {
-    Calendar, CalendarCheck2, ChevronLeft, ChevronRight,
+    Calendar, CalendarCheck2, ChevronLeft, ChevronRight, ClipboardPaste,
     Plus, Rows3, Star, Trash2, X,
 } from 'lucide-react';
 import Title from '../Components/Title';
@@ -38,13 +38,13 @@ const MEALS: Array<{ id: FoodMeal; label: string }> = [
 ];
 
 const NUTRIENT_FIELDS: Array<{ key: keyof EntryDraft; label: string; hint: string }> = [
-    { key: 'calories', label: 'Calories', hint: 'kcal' },
-    { key: 'protein', label: 'Protein', hint: 'g' },
-    { key: 'carbs', label: 'Carbs', hint: 'g' },
-    { key: 'fat', label: 'Fat', hint: 'g' },
-    { key: 'fiber', label: 'Fibre', hint: 'g' },
-    { key: 'sugar', label: 'Sugar', hint: 'g' },
-    { key: 'sodium', label: 'Sodium', hint: 'mg' },
+    { key: 'calories', label: 'Calories', hint: 'kcal · optional' },
+    { key: 'protein', label: 'Protein', hint: 'g · optional' },
+    { key: 'carbs', label: 'Carbs', hint: 'g · optional' },
+    { key: 'fat', label: 'Fat', hint: 'g · optional' },
+    { key: 'fiber', label: 'Fibre', hint: 'g · optional' },
+    { key: 'sugar', label: 'Sugar', hint: 'g · optional' },
+    { key: 'sodium', label: 'Sodium', hint: 'mg · optional' },
 ];
 
 const num = (value: string): number | null => {
@@ -145,7 +145,7 @@ const NutritionPage: React.FC = () => {
         return param && isDateString(param) ? param : today;
     });
     const queryClient = useQueryClient();
-    const { showConfirm } = useConfirmModal();
+    const { showConfirm, closeConfirm } = useConfirmModal();
     const { settings } = useUserSettings();
     const { foods, entries, totals, byMeal, isLoading } = useNutrition(date);
 
@@ -334,9 +334,9 @@ const NutritionPage: React.FC = () => {
         });
     };
 
-    const applyPaste = async () => {
+    const applyPaste = async (): Promise<boolean> => {
         const source = pasteText.trim();
-        if (!source || busy) return;
+        if (!source || busy) return false;
 
         const rows = parseFoodPaste(source);
         if (rows.length > 0) {
@@ -346,10 +346,10 @@ const NutritionPage: React.FC = () => {
                 setPasteText('');
                 setPasteError(null);
                 await afterWrite();
+                return true;
             } finally {
                 setBusy(false);
             }
-            return;
         }
 
         const parsed = parseDayTotals(source);
@@ -377,19 +377,64 @@ const NutritionPage: React.FC = () => {
                 setPasteText('');
                 setPasteError(null);
                 await afterWrite();
+                return true;
             } finally {
                 setBusy(false);
             }
-            return;
         }
 
         setPasteError('Could not read that paste. Use one food per line, or paste day totals.');
+        return false;
     };
 
-    const handlePasteKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-        if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
-        event.preventDefault();
-        void applyPaste();
+    const openPasteModal = () => {
+        setPasteError(null);
+        showConfirm({
+            title: 'Paste a day',
+            confirmLabel: 'Add to day',
+            content: (
+                <div className="nutrition-paste-modal">
+                    <div className="nutrition-paste-example">
+                        <span className="nutrition-paste-example-title">How to write it</span>
+                        <div className="nutrition-paste-example-rows">
+                            <code>Breakfast</code>
+                            <span>meal heading (optional)</span>
+                            <code>Oats 80 g | 300 kcal | 12p | 55c | 6f</code>
+                            <span>one food per line: name, amount, macros</span>
+                            <code>Water 250 ml</code>
+                            <span>drinks hydrate automatically</span>
+                            <code>2000 kcal 150p 200c 70f</code>
+                            <span>whole-day totals instead of individual foods</span>
+                        </div>
+                        <p className="nutrition-paste-example-note">
+                            Optional: <code>fiber 6g</code> · <code>sugar: 12g</code> · <code>sodium 400mg</code>
+                        </p>
+                    </div>
+                    <textarea
+                        className="form-control nutrition-paste"
+                        value={pasteText}
+                        onChange={event => {
+                            setPasteText(event.target.value);
+                            setPasteError(null);
+                        }}
+                        onKeyDown={event => {
+                            if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+                            event.preventDefault();
+                            void applyPaste().then(ok => { if (ok) closeConfirm(); });
+                        }}
+                        disabled={busy}
+                        aria-label="Paste a day"
+                        placeholder="Paste foods or day totals here…"
+                    />
+                    {pasteError && <p className="domain-error">{pasteError}</p>}
+                </div>
+            ),
+            onConfirm: () => applyPaste(),
+            onCancel: () => {
+                setPasteText('');
+                setPasteError(null);
+            },
+        });
     };
 
     const isToday = date === today;
@@ -460,6 +505,13 @@ const NutritionPage: React.FC = () => {
                                         </button>
                                     )}
                                 </div>
+                                <button
+                                    type="button"
+                                    className="nutrition-paste-open"
+                                    onClick={openPasteModal}
+                                >
+                                    <ClipboardPaste size={14} aria-hidden="true" /> Paste a day
+                                </button>
                             </div>
                             <ScoreCard
                                 score={score}
@@ -468,51 +520,23 @@ const NutritionPage: React.FC = () => {
                                 eyebrow="Nutrition"
                                 groups={groups}
                             />
-
-                            <div className="card puzzle-card nutrition-paste-card">
-                                <div className="card-header">
-                                    <h3 className="card-title">Paste a day</h3>
-                                </div>
-                                <div className="card-body">
-                                    <p className="domain-hint">
-                                        Paste then press Enter (Shift+Enter = new line).<br />
-                                        <code>Name | quantity unit | kcal | protein | carbs | fat</code><br />
-                                        <code>Breakfast</code> / <code>Lunch</code> / <code>Dinner</code> / <code>Snacks</code> / <code>Water</code> as a heading starts that section.<br />
-                                        Water: <code>Water 250 ml</code> or <code>Water | 250 | ml</code>. Drinks with a volume unit (e.g. <code>Milk 250 ml</code>) also count toward hydration.<br />
-                                        Fibre, sugar and sodium are optional and must be labelled: <code>fiber 6g</code>, <code>sugar: 12g</code>, <code>sodium 400mg</code>, or header columns <code>fiber | sugar | sodium</code>. Blank values are not scored.<br />
-                                        Day totals: <code>2000 kcal 150p 200c 70f</code> (fibre/sugar/sodium labelled only).
-                                    </p>
-                                    <textarea
-                                        className="form-control nutrition-paste"
-                                        value={pasteText}
-                                        onChange={event => {
-                                            setPasteText(event.target.value);
-                                            setPasteError(null);
-                                        }}
-                                        onKeyDown={handlePasteKeyDown}
-                                        disabled={busy}
-                                        aria-label="Paste a day"
-                                    />
-                                    {pasteError && <p className="domain-error">{pasteError}</p>}
-                                </div>
-                            </div>
                         </div>
 
                         <div className="daily-log-form domain-form-ui">
                             <div className="daily-log-main">
-                                <div className="card puzzle-card">
+                                <div className="card puzzle-card nutrition-totals-card">
                                     <div className="card-header">
                                         <h3 className="card-title">Day totals</h3>
                                         <span className="text-sm opacity-70 ml-2">
                                             {entries.length} {entries.length === 1 ? 'entry' : 'entries'}
                                         </span>
+                                        <div className="nutrition-kcal">
+                                            <span className="nutrition-kcal-value">{Math.round(totals.calories)}</span>
+                                            <span className="nutrition-kcal-unit">kcal</span>
+                                        </div>
                                     </div>
                                     <div className="card-body">
                                         <div className="nutrition-summary">
-                                            <div className="nutrition-kcal">
-                                                <span className="nutrition-kcal-value">{Math.round(totals.calories)}</span>
-                                                <span className="nutrition-kcal-unit">kcal</span>
-                                            </div>
                                             <div className="nutrition-macros">
                                                 <div className="nutrition-macro">
                                                     <span className="nutrition-macro-label">Protein</span>
@@ -529,22 +553,18 @@ const NutritionPage: React.FC = () => {
                                                 <div className="nutrition-macro">
                                                     <span className="nutrition-macro-label">Fibre</span>
                                                     <span className="nutrition-macro-value">{valueOf(metrics, 'fiber') == null ? '—' : `${Math.round(valueOf(metrics, 'fiber')!)} g`}</span>
-                                                    <span className="nutrition-macro-hint">from logged foods</span>
                                                 </div>
                                                 <div className="nutrition-macro">
                                                     <span className="nutrition-macro-label">Water</span>
                                                     <span className="nutrition-macro-value">{Math.round(totals.hydration)} ml</span>
-                                                    <span className="nutrition-macro-hint">water + drinks</span>
                                                 </div>
                                                 <div className="nutrition-macro">
                                                     <span className="nutrition-macro-label">Sugar</span>
                                                     <span className="nutrition-macro-value">{valueOf(metrics, 'sugar') == null ? '—' : `${Math.round(valueOf(metrics, 'sugar')!)} g`}</span>
-                                                    <span className="nutrition-macro-hint">from logged foods</span>
                                                 </div>
                                                 <div className="nutrition-macro">
                                                     <span className="nutrition-macro-label">Sodium</span>
                                                     <span className="nutrition-macro-value">{valueOf(metrics, 'sodium') == null ? '—' : `${fmt(valueOf(metrics, 'sodium')!)} mg`}</span>
-                                                    <span className="nutrition-macro-hint">from logged foods</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -723,7 +743,9 @@ const NutritionPage: React.FC = () => {
                                                     onChange={event => setDraft({ ...draft, quantity: event.target.value })}
                                                     placeholder=" "
                                                 />
-                                                <label className="scored-input-label">Quantity</label>
+                                                <label className="scored-input-label">
+                                                    Quantity <span className="scored-input-goal-inline">optional · default 1</span>
+                                                </label>
                                             </div>
                                         </div>
 
@@ -735,7 +757,7 @@ const NutritionPage: React.FC = () => {
                                                     onChange={event => setDraft({ ...draft, unit: event.target.value })}
                                                     placeholder=" "
                                                 />
-                                                <label className="scored-input-label">Unit <span className="scored-input-goal-inline">g / ml</span></label>
+                                                <label className="scored-input-label">Unit <span className="scored-input-goal-inline">g / ml · optional</span></label>
                                             </div>
                                             <div className="scored-input-wrap">
                                                 <input
@@ -745,14 +767,9 @@ const NutritionPage: React.FC = () => {
                                                     onChange={event => setDraft({ ...draft, hydration_ml: event.target.value })}
                                                     placeholder=" "
                                                 />
-                                                <label className="scored-input-label">Hydration <span className="scored-input-goal-inline">ml · auto</span></label>
+                                                <label className="scored-input-label">Hydration <span className="scored-input-goal-inline">ml · auto (optional)</span></label>
                                             </div>
                                         </div>
-                                        <p className="domain-hint">
-                                            Drinks logged in ml, l, cup, glass or fl oz hydrate automatically (milk included).
-                                            Leave Hydration blank for auto, or set an exact amount (0 to exclude).
-                                            Leave any nutrient blank when unknown — blank values are not scored.
-                                        </p>
 
                                         <div className="grid grid-cols-2 gap-4">
                                             {NUTRIENT_FIELDS.map(field => (
@@ -886,7 +903,7 @@ const NutritionPage: React.FC = () => {
                                                             onChange={event => setFoodDraft({ ...foodDraft, hydration_ml: num(event.target.value) })}
                                                             placeholder=" "
                                                         />
-                                                        <label className="scored-input-label">Hydration <span className="scored-input-goal-inline">ml · auto</span></label>
+                                                        <label className="scored-input-label">Hydration <span className="scored-input-goal-inline">ml · auto (optional)</span></label>
                                                     </div>
                                                     {NUTRIENT_FIELDS.map(field => (
                                                         <div className="scored-input-wrap" key={`food-${String(field.key)}`}>

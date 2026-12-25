@@ -4,21 +4,25 @@ import ConfirmModal from '../Components/ConfirmModal';
 export interface ConfirmOptions {
     title: string;
     description?: string;
+    /** Extra controls or form content shown above the action buttons. */
+    content?: ReactNode;
     confirmLabel?: string;
     cancelLabel?: string;
     danger?: boolean;
-    onConfirm: () => void | Promise<void>;
+    /** Return (or resolve to) false to keep the dialog open, e.g. on a validation error. */
+    onConfirm: () => void | boolean | Promise<void | boolean>;
     onCancel: () => void;
 }
 
 interface ConfirmDialogState {
     title: string;
     description: string;
+    content?: ReactNode;
     confirmLabel: string;
     cancelLabel: string;
     danger: boolean;
     busy: boolean;
-    onConfirm: () => void | Promise<void>;
+    onConfirm: () => void | boolean | Promise<void | boolean>;
     onCancel: () => void;
 }
 
@@ -55,6 +59,7 @@ export const ConfirmModalProvider: React.FC<{ children: ReactNode }> = ({ childr
         setDialog({
             title: options.title,
             description: options.description ?? '',
+            content: options.content,
             confirmLabel: options.confirmLabel ?? 'Confirm',
             cancelLabel: options.cancelLabel ?? 'Cancel',
             danger: Boolean(options.danger),
@@ -72,20 +77,20 @@ export const ConfirmModalProvider: React.FC<{ children: ReactNode }> = ({ childr
     const handleConfirm = useCallback(async (): Promise<void> => {
         // For async handlers, hold the modal open (and "Working…") until the
         // request settles, so a pending delete can't vanish behind the next
-        // paint. Synchronous handlers close immediately.
-        const result = dialog.onConfirm();
-        if (result instanceof Promise) {
-            setDialog((prev) => ({ ...prev, busy: true }));
-            try {
-                await result;
-            } finally {
-                setOpen(false);
-                setDialog(EMPTY_DIALOG);
-            }
-        } else {
-            setOpen(false);
-            setDialog(EMPTY_DIALOG);
+        // paint. Returning false keeps the dialog open for a validation error.
+        const result = await dialog.onConfirm();
+        if (result === false) {
+            setDialog((prev) => ({ ...prev, busy: false }));
+            return;
         }
+        setOpen(false);
+        setDialog(EMPTY_DIALOG);
+    }, [dialog]);
+
+    const handleCancel = useCallback((): void => {
+        setOpen(false);
+        setDialog(EMPTY_DIALOG);
+        dialog.onCancel();
     }, [dialog]);
 
     const value = useMemo<ConfirmModalContextValue>(
@@ -97,15 +102,16 @@ export const ConfirmModalProvider: React.FC<{ children: ReactNode }> = ({ childr
         <ConfirmModalContext.Provider value={value}>
             {children}
             <ConfirmModal
-                open={open && (dialog.title !== '' || dialog.description !== '')}
+                open={open && (dialog.title !== '' || dialog.description !== '' || Boolean(dialog.content))}
                 title={dialog.title}
                 description={dialog.description}
+                content={dialog.content}
                 confirmLabel={dialog.confirmLabel}
                 cancelLabel={dialog.cancelLabel}
                 danger={dialog.danger}
                 busy={dialog.busy}
                 onConfirm={handleConfirm}
-                onCancel={dialog.onCancel}
+                onCancel={handleCancel}
             />
         </ConfirmModalContext.Provider>
     );
