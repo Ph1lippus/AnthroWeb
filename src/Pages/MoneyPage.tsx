@@ -216,7 +216,15 @@ const MoneyPage: React.FC = () => {
     };
 
     const submitBuy = async () => {
-        const price = Number(buyPriceText.replace(',', '.'));
+        const target = holdings.find(holding => holding.id === buyHoldingId);
+        const knownPrice = target
+            ? (target.price_source === 'manual'
+                ? target.manual_price
+                : latestPriceFor(prices, target.symbol)?.close)
+            : null;
+        const price = buyPriceText.trim() === ''
+            ? (knownPrice != null ? Number(knownPrice) : NaN)
+            : Number(buyPriceText.replace(',', '.'));
         const unitsInput = Number(buyUnitsText.replace(',', '.'));
         const amountInput = Number(buyAmountText.replace(',', '.'));
 
@@ -233,8 +241,6 @@ const MoneyPage: React.FC = () => {
             notify('error', 'Enter units bought or amount spent.');
             return;
         }
-
-        const target = holdings.find(holding => holding.id === buyHoldingId);
 
         if (!target) {
             // New investment: apply the combined totals to the holding form above.
@@ -271,7 +277,7 @@ const MoneyPage: React.FC = () => {
 
         await run(() => saveInvestmentHolding({ ...target, quantity: totalUnits, avg_cost: nextAvg }));
         clearBuyFields();
-        notify('info', `Added ${formatInputNumber(buyUnits)} ${target.symbol} units. Now ${formatInputNumber(totalUnits)} @ ${formatInputNumber(nextAvg)} per unit.`);
+        notify('info', `Added ${formatInputNumber(buyUnits)} ${target.symbol} units at ${formatInputNumber(price)}. Now ${formatInputNumber(totalUnits)} @ ${formatInputNumber(nextAvg)} per unit.`);
     };
 
     const submitAccount = async () => {
@@ -1421,7 +1427,7 @@ const MoneyPage: React.FC = () => {
 
                                                 <div className="money-inline-form mt-4">
                                                     <p className="domain-hint" style={{ marginBottom: '0.75rem' }}>
-                                                        Select an investment (or click Buy on the left). Buy price is prefilled with its latest known price — change it to the price you actually paid. Then enter amount spent (or units bought); quantity and average cost update automatically.
+                                                        Select an investment (or click Buy on the left). Leave Buy price blank to use its latest known price, or change it to the price you actually paid. Then enter amount spent (or units bought); quantity and average cost update automatically.
                                                     </p>
                                                     {field('Investment to buy', (
                                                         <select
