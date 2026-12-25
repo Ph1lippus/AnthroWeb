@@ -727,7 +727,7 @@ const MoneyPage: React.FC = () => {
                                 )}
 
                                 {tab === 'investments' && (
-                                    <div className="daily-log-puzzle">
+                                    <div className="daily-log-puzzle money-investments-puzzle">
                                         <div className="daily-log-col">
                                             <div className="card puzzle-card">
                                                 <div className="card-header">

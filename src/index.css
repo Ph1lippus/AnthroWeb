@@ -17565,6 +17565,10 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .money-section .scored-input-wrap--wide { grid-column: span 2; }
 @media (max-width: 560px) { .money-section .scored-input-wrap--wide { grid-column: span 1; } }
 .money-section .grid.grid-cols-2 { gap: 0.75rem; }
+/* Investments tab: holdings take the full card width, with latest prices
+   stacked underneath. */
+.money-section .money-investments-puzzle { grid-template-columns: 1fr; }
+.money-section .money-investments-puzzle .money-holding-numbers { min-width: 11rem; }
 .money-inline-form {
   margin-top: 1rem;
   padding-top: 0.85rem;
