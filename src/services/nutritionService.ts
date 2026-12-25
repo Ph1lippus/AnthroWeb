@@ -111,10 +111,28 @@ export const getFoodEntries = async (date: string): Promise<FoodEntry[]> => {
     return (data ?? []) as FoodEntry[];
 };
 
+/**
+ * Keep sparse rows sparse: an insert omits null/undefined optional columns so
+ * the database default (NULL) applies instead of storing explicit null keys.
+ * An update keeps nulls so clearing a field really clears it.
+ */
+const cleanPayload = <T extends Record<string, unknown>>(
+    row: T,
+    dropNulls: boolean,
+): Record<string, unknown> => {
+    const out: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(row)) {
+        if (value === undefined) continue;
+        if (dropNulls && value === null) continue;
+        out[key] = value;
+    }
+    return out;
+};
+
 export const saveFood = async (food: Food): Promise<Food> => {
     const userId = await getCurrentUserId();
     if (!userId) throw new Error('No user found');
-    const row = { ...food, user_id: userId, updated_at: new Date().toISOString() };
+    const row = cleanPayload({ ...food, user_id: userId, updated_at: new Date().toISOString() }, !food.id);
     const query = food.id
         ? supabase.from('foods').update(row).eq('id', food.id).eq('user_id', userId)
         : supabase.from('foods').insert(row);
@@ -136,7 +154,7 @@ export const deleteFood = async (id: string): Promise<void> => {
 export const saveFoodEntry = async (entry: FoodEntry): Promise<FoodEntry> => {
     const userId = await getCurrentUserId();
     if (!userId) throw new Error('No user found');
-    const row = { ...entry, user_id: userId, updated_at: new Date().toISOString() };
+    const row = cleanPayload({ ...entry, user_id: userId, updated_at: new Date().toISOString() }, !entry.id);
     const query = entry.id
         ? supabase.from('food_entries').update(row).eq('id', entry.id).eq('user_id', userId)
         : supabase.from('food_entries').insert(row);
@@ -152,11 +170,9 @@ export const saveFoodEntries = async (entries: FoodEntry[]): Promise<FoodEntry[]
     const userId = await getCurrentUserId();
     if (!userId) throw new Error('No user found');
     if (entries.length === 0) return [];
-    const rows = entries.map(entry => ({
-        ...entry,
-        user_id: userId,
-        updated_at: new Date().toISOString(),
-    }));
+    const rows = entries.map(entry =>
+        cleanPayload({ ...entry, user_id: userId, updated_at: new Date().toISOString() }, true),
+    );
     const { data, error } = await supabase.from('food_entries').insert(rows).select();
     if (error) {
         console.error('Error saving food entries:', error.message);
@@ -212,6 +228,13 @@ export const syncDailyLogFromFood = async (date: string): Promise<void> => {
     const entries = await getFoodEntries(date);
     const totals = totalsFor(entries);
     const waterMl = Math.round(totals.hydration);
+    const { data: existing } = await supabase
+        .from('daily_logs')
+        .select('nutrition_source, water')
+        .eq('user_id', userId)
+        .eq('log_date', date)
+        .maybeSingle();
+    const ownedByFoodLog = (existing as { nutrition_source?: string | null } | null)?.nutrition_source === 'food_log';
 
     if (entries.length === 0) {
         const { error } = await supabase
@@ -238,10 +261,11 @@ export const syncDailyLogFromFood = async (date: string): Promise<void> => {
         nutrition_source: 'food_log',
         updated_at: new Date().toISOString(),
     };
-    // Only write water when the food log actually contributes fluid (water
-    // entries, milk, juice, ...), so manual Daily Log water is not wiped by
-    // food-only logging.
+    // Only write water when the food log contributes fluid (water entries,
+    // milk, juice, ...), or when clearing a value this log previously owned.
+    // Manual Daily Log water is never wiped by food-only logging.
     if (waterMl > 0) payload.water = waterMl;
+    else if (ownedByFoodLog && existing?.water != null) payload.water = null;
 
     const { error } = await supabase.from('daily_logs').upsert(payload, { onConflict: 'user_id,log_date' });
 

@@ -30,6 +30,7 @@ import {
     useUpdatePlanSession,
     useTodaysPlanSessions,
     useDeleteLoggedSession,
+    useWorkoutRealtime,
 } from '../hooks/useWorkouts';
 import type { SessionWithExercises } from '../services/workoutService';
 import { useUserSettings } from '../hooks/useUserSettings';
@@ -115,6 +116,7 @@ const WorkoutsPage: React.FC = () => {
     }, [params, setParams]);
 
     // ---- Data ----
+    useWorkoutRealtime();
     const overview = useWorkoutsOverview();
     const { activeTemplate, templates } = useActiveTemplate();
     const stats = useExerciseStats(overview.sessions);

@@ -151,12 +151,52 @@ const fromHeader = (
 };
 
 /**
+ * Quality nutrients (fibre, sugar, sodium) are strictly labelled.
+ *
+ * A positional 5th/6th/7th number is far more often a water volume, a serving
+ * size or a price than fibre/sugar/sodium, so guessing them silently corrupts
+ * the score. They are only read from an explicit header column or a labelled
+ * token such as "fiber 6g", "sugar: 12g", "sodium 400mg".
+ */
+const QUALITY_PATTERNS: Array<{ field: 'fiber' | 'sugar' | 'sodium'; labels: string[] }> = [
+    { field: 'fiber', labels: ['fiber', 'fibre'] },
+    { field: 'sugar', labels: ['sugar'] },
+    { field: 'sodium', labels: ['sodium', 'salt'] },
+];
+
+type QualityValues = { fiber: number | null; sugar: number | null; sodium: number | null };
+
+const EMPTY_QUALITY: QualityValues = { fiber: null, sugar: null, sodium: null };
+
+const extractQuality = (text: string): QualityValues & { remaining: string } => {
+    const values: QualityValues = { ...EMPTY_QUALITY };
+    let remaining = text;
+    for (const { field, labels } of QUALITY_PATTERNS) {
+        // Label before number ("fiber 5g", "sugar: 12g", "sodium 400mg") or
+        // number before label ("30g fiber", "2000mg sodium").
+        const labelFirst = new RegExp(
+            `(?:^|[|,;\\s]+)(?:${labels.join('|')})\\s*(?:[:=]|\\s+)\\s*(\\d+(?:[.,]\\d+)?)\\s*(?:mg|g)?\\b`,
+            'i',
+        );
+        const numberFirst = new RegExp(
+            `(?:^|[|,;\\s]+)(\\d+(?:[.,]\\d+)?)\\s*(?:mg|g)\\s*(?:of\\s+)?(?:${labels.join('|')})\\b`,
+            'i',
+        );
+        const match = remaining.match(numberFirst) ?? remaining.match(labelFirst);
+        if (!match || match.index == null) continue;
+        values[field] = numberFrom(match[1]);
+        remaining = remaining.slice(0, match.index) + remaining.slice(match.index + match[0].length);
+    }
+    return { ...values, remaining };
+};
+
+/**
  * Read one headerless line.
  *
- * The numbers at the end are the macros, because that is how every paste order
- * reads: "food, quantity, calories, protein, carbs, fat". The run of trailing
- * numeric cells is mapped from the *end*, so an extra leading number becomes a
- * quantity and the macros stay aligned.
+ * At most four positional numbers are read, in the order everything prints
+ * them: "calories, protein, carbs, fat". Any earlier numbers are the quantity.
+ * Fibre/sugar/sodium must be explicitly labelled on the line (or supplied in a
+ * headed table), never inferred from position.
  */
 const UNIT_WORDS = new Set([
     ...Object.keys(VOLUME_UNIT_ML),
@@ -165,32 +205,63 @@ const UNIT_WORDS = new Set([
 ]);
 
 const fromPositional = (cells: string[], meal: FoodMeal): ParsedFoodRow | null => {
+    // Pull out explicitly labelled quality nutrients from wherever they sit in
+    // the line before any positional number is considered.
+    const quality: QualityValues = { ...EMPTY_QUALITY };
+    const rest: string[] = [];
+    for (const cell of cells) {
+        const found = extractQuality(cell);
+        for (const field of ['fiber', 'sugar', 'sodium'] as const) {
+            if (quality[field] == null) quality[field] = found[field];
+        }
+        const leftover = found.remaining.replace(/\s{2,}/g, ' ').replace(/^[\s|,;]+|[\s|,;]+$/g, '').trim();
+        if (leftover) rest.push(leftover);
+    }
+
+    // A space-separated line with multiple numbers at the end ("Oats 50 g 190 7 33 3")
+    // is split into its name part and its numeric tail so the same rules apply.
+    let inlineNumbers: number[] | null = null;
+    if (rest.length === 1) {
+        const inline = rest[0].match(/^(.*?\S)\s+(\d+(?:[.,]\d+)?(?:\s+\d+(?:[.,]\d+)?)+)$/);
+        if (inline) {
+            inlineNumbers = inline[2].split(/\s+/).map(numberFrom).filter((v): v is number => v != null);
+            rest[0] = inline[1].trim();
+        }
+    }
+
     // A separate unit cell ("Milk | 250 | ml | 150 | 8 | 12 | 8") marks the
     // quantity and is not part of the macro run.
-    const rest = [...cells];
     let explicitQuantity: number | null = null;
     let explicitUnit: string | null = null;
+    let hasQuantity = false;
     for (let i = 1; i < rest.length; i++) {
         const unitWord = normalizeUnit(rest[i]);
         if (UNIT_WORDS.has(unitWord) && isNumericCell(rest[i - 1])) {
             explicitQuantity = numberFrom(rest[i - 1]);
             explicitUnit = unitWord;
+            hasQuantity = true;
             rest.splice(i - 1, 2);
             break;
         }
     }
 
-    const numericFlags = rest.map(isNumericCell);
-    let trailingStart = rest.length;
-    while (trailingStart > 0 && numericFlags[trailingStart - 1]) trailingStart -= 1;
-    const trailing = rest.slice(trailingStart);
-    const leading = rest.slice(0, trailingStart);
+    let numbers: number[];
+    if (inlineNumbers) {
+        numbers = inlineNumbers;
+    } else {
+        const numericFlags = rest.map(isNumericCell);
+        let trailingStart = rest.length;
+        while (trailingStart > 0 && numericFlags[trailingStart - 1]) trailingStart -= 1;
+        numbers = rest.slice(trailingStart).map(numberFrom).filter((value): value is number => value != null);
+        rest.length = trailingStart;
+    }
 
-    const numbers = trailing.map(cell => numberFrom(cell)).filter((value): value is number => value != null);
-    const macros = numbers.slice(-7);
-    const extra = numbers.slice(0, Math.max(0, numbers.length - 7));
+    // Once the quantity is known, the macro run starts at the first remaining
+    // number. Otherwise the last number before the 4 macros is the quantity.
+    const macros = hasQuantity ? numbers.slice(0, 4) : numbers.slice(-4);
+    const extra = hasQuantity ? numbers.slice(4) : numbers.slice(0, Math.max(0, numbers.length - 4));
 
-    let name = leading.map(clean).join(' ').trim();
+    let name = rest.map(clean).join(' ').trim();
     let quantity = explicitQuantity ?? (extra.length ? extra[extra.length - 1] : null);
     let unit: string | null = explicitUnit;
 
@@ -208,10 +279,7 @@ const fromPositional = (cells: string[], meal: FoodMeal): ParsedFoodRow | null =
 
     if (!name) return null;
 
-    const [calories, protein, carbs, fat, fiber, sugar, sodium] = macros;
-    // Guard: a 5th macro slot is sometimes water (ml), not fibre (g). Fibre above
-    // this is implausible; water is commonly 200+.
-    const safeFiber = fiber != null && fiber <= 150 ? fiber : null;
+    const [calories, protein, carbs, fat] = macros;
     return {
         name,
         meal,
@@ -221,9 +289,9 @@ const fromPositional = (cells: string[], meal: FoodMeal): ParsedFoodRow | null =
         protein: protein ?? null,
         carbs: carbs ?? null,
         fat: fat ?? null,
-        fiber: safeFiber,
-        sugar: sugar ?? null,
-        sodium: sodium ?? null,
+        fiber: quality.fiber,
+        sugar: quality.sugar,
+        sodium: quality.sodium,
         // Derived from the parsed quantity and unit (so 250 ml of milk hydrates).
         hydration_ml: null,
     };
@@ -341,12 +409,11 @@ export const parseFoodPaste = (text: string): ParsedFoodRow[] => {
 
 const labelled = (text: string, labels: string[]): number | null => {
     for (const label of labels) {
-        const pattern = new RegExp(`(?:${label})\\s*[:=\\-]?\\s*(\\d+(?:[.,]\\d+)?)`, 'i');
-        const match = text.match(pattern);
-        if (match) {
-            const value = Number(match[1].replace(',', '.'));
-            if (Number.isFinite(value)) return value;
-        }
+        // "protein 150", "protein: 150", "150 g protein", "150p".
+        const after = new RegExp(`(?:^|[|,;\\s])(?:${label})\\s*[:=\\-]?\\s*(\\d+(?:[.,]\\d+)?)`, 'i');
+        const before = new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*(?:kcal|cal|mg|g)?\\s*(?:of\\s+)?${label}\\b`, 'i');
+        const match = text.match(before) ?? text.match(after);
+        if (match) return numberFrom(match[1]);
     }
     return null;
 };
@@ -354,55 +421,65 @@ const labelled = (text: string, labels: string[]): number | null => {
 /**
  * Read a one-line macro total.
  *
- * Prefers labelled numbers ("2400 kcal, 180 g protein"), then falls back to
- * position ("2400 180 220 70") in the order everything prints them: calories,
- * protein, carbs, fat.
+ * Prefers labelled numbers ("2400 kcal, 180 g protein", "30g fiber"), then
+ * falls back to position ("2400 180 220 70") for the 4 core macros only.
+ * Fibre/sugar/sodium are never inferred from position.
  */
 export const parseDayTotals = (text: string): ParsedMacroTotals | null => {
     const source = text.trim();
     if (!source) return null;
 
-    const calories = labelled(source, ['kcal', 'calories', 'calorie', 'energy', 'cal']);
-    const protein = labelled(source, ['protein', 'prot']);
-    const carbs = labelled(source, ['carbs', 'carbohydrates', 'carb']);
-    const fat = labelled(source, ['fat']);
-    const fiber = labelled(source, ['fiber', 'fibre']);
-    const sugar = labelled(source, ['sugar']);
-    const sodium = labelled(source, ['sodium', 'salt']);
+    const quality = extractQuality(source);
+    const unqualified = quality.remaining;
+
+    const calories = labelled(unqualified, ['kcal', 'calories', 'calorie', 'energy', 'cal']);
+    const protein = labelled(unqualified, ['protein', 'prot', 'p']);
+    const carbs = labelled(unqualified, ['carbs', 'carbohydrates', 'carb', 'c']);
+    const fat = labelled(unqualified, ['fat', 'fats', 'f']);
 
     if ([calories, protein, carbs, fat].some(value => value != null)) {
-        return { calories, protein, carbs, fat, fiber, sugar, sodium };
+        return {
+            calories, protein, carbs, fat,
+            fiber: quality.fiber, sugar: quality.sugar, sodium: quality.sodium,
+        };
     }
 
-    const numbers = (source.match(/\d+(?:[.,]\d+)?/g) ?? []).map(value => Number(value.replace(',', '.')));
+    const numbers = (unqualified.match(/\d+(?:[.,]\d+)?/g) ?? []).map(value => Number(value.replace(',', '.')));
     if (numbers.length === 0) return null;
     return {
         calories: numbers[0] ?? null,
         protein: numbers[1] ?? null,
         carbs: numbers[2] ?? null,
         fat: numbers[3] ?? null,
-        fiber: numbers[4] ?? null,
-        sugar: numbers[5] ?? null,
-        sodium: numbers[6] ?? null,
+        fiber: quality.fiber,
+        sugar: quality.sugar,
+        sodium: quality.sodium,
     };
 };
 
-/** Turn a parsed row into the insert shape, keeping missing macros null. */
-export const toFoodEntry = (row: ParsedFoodRow, date: string, index: number): Omit<FoodEntry, 'id' | 'user_id'> => ({
-    log_date: date,
-    meal: row.meal,
-    name: row.name,
-    quantity: row.quantity ?? 1,
-    unit: row.unit,
-    calories: row.calories,
-    protein: row.protein,
-    carbs: row.carbs,
-    fat: row.fat,
-    fiber: row.fiber,
-    sugar: row.sugar,
-    sodium: row.sodium,
-    hydration_ml: row.hydration_ml,
-    source: 'paste',
-    raw_text: null,
-    sort_order: index,
-});
+/** Turn a parsed row into a sparse insert shape: omitted fields stay NULL. */
+export const toFoodEntry = (row: ParsedFoodRow, date: string, index: number): Omit<FoodEntry, 'id' | 'user_id'> => {
+    const entry: Omit<FoodEntry, 'id' | 'user_id'> = {
+        log_date: date,
+        meal: row.meal,
+        name: row.name,
+        quantity: row.quantity ?? 1,
+        source: 'paste',
+        sort_order: index,
+    };
+    const optional = {
+        unit: row.unit,
+        calories: row.calories,
+        protein: row.protein,
+        carbs: row.carbs,
+        fat: row.fat,
+        fiber: row.fiber,
+        sugar: row.sugar,
+        sodium: row.sodium,
+        hydration_ml: row.hydration_ml,
+    } as const;
+    for (const [key, value] of Object.entries(optional)) {
+        if (value != null) (entry as Record<string, unknown>)[key] = value;
+    }
+    return entry;
+};

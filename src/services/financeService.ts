@@ -273,14 +273,23 @@ export const latestPriceFor = (
     let latest: InvestmentPrice | null = null;
     for (const price of prices) {
         if (price.symbol !== symbol) continue;
-        if (!latest || price.price_date > latest.price_date) latest = price;
+        if (!latest
+            || price.price_date > latest.price_date
+            || (price.price_date === latest.price_date
+                && (price.fetched_at ?? '') > (latest.fetched_at ?? ''))
+        ) latest = price;
     }
     return latest;
 };
 
-export const holdingValue = (holding: InvestmentHolding, price: InvestmentPrice | null): number => {
+/** Null when an automatically priced holding has no price yet (never a fake 0). */
+export const holdingValue = (
+    holding: InvestmentHolding,
+    price: InvestmentPrice | null,
+): number | null => {
     const unit = holding.price_source === 'manual' ? holding.manual_price : price?.close;
-    return (Number(unit) || 0) * (Number(holding.quantity) || 0);
+    if (unit == null || !Number.isFinite(Number(unit)) || Number(unit) <= 0) return null;
+    return Number(unit) * (Number(holding.quantity) || 0);
 };
 
 export const holdingCost = (holding: InvestmentHolding): number =>

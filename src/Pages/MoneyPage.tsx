@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
     ArrowDownLeft, ArrowUpRight, Landmark, PiggyBank, RefreshCw, Trash2, TrendingUp, X,
@@ -22,6 +22,11 @@ import type {
 import { todayString } from '../utils/dates';
 import { queryKeys } from '../utils/queryKeys';
 import { useConfirmModal } from '../hooks/useConfirmModal';
+import { useNotice } from '../Components/Feedback/useNotice';
+import { INVESTMENT_PRESETS, presetForSymbol } from '../data/investmentCatalog';
+import type { InvestmentPreset } from '../data/investmentCatalog';
+import { autoRefreshInvestmentPrices, isPriceStale, searchInvestmentSymbols } from '../services/investmentPriceService';
+import type { SymbolSearchResult } from '../services/investmentPriceService';
 
 type MoneyTab = 'overview' | 'transactions' | 'budgets' | 'recurring' | 'investments';
 
@@ -60,6 +65,7 @@ const blankHolding = (): InvestmentHolding => ({
 const MoneyPage: React.FC = () => {
     const queryClient = useQueryClient();
     const { showConfirm } = useConfirmModal();
+    const { notify } = useNotice();
     const { settings } = useUserSettings();
     const { accounts, categories, transactions, budgets, recurring, holdings, prices } = useFinance();
     const currency = settings?.display_currency ?? 'EUR';
@@ -84,6 +90,10 @@ const MoneyPage: React.FC = () => {
     const [holdingQtyText, setHoldingQtyText] = useState('0');
     const [holdingAvgCostText, setHoldingAvgCostText] = useState('');
     const [holdingManualPriceText, setHoldingManualPriceText] = useState('');
+    const [searchQuery, setSearchQuery] = useState('');
+    const [searchResults, setSearchResults] = useState<SymbolSearchResult[]>([]);
+    const [searching, setSearching] = useState(false);
+    const [searchError, setSearchError] = useState<string | null>(null);
 
     const activeAccounts = useMemo(() => accounts.filter(account => !account.is_archived), [accounts]);
     const defaultAccountId = activeAccounts[0]?.id ?? '';
@@ -91,7 +101,10 @@ const MoneyPage: React.FC = () => {
     const monthTotals = useMemo(() => periodTotals(transactions, thisMonth.from, thisMonth.to), [transactions]);
     const spendByCategory = useMemo(() => categorySpend(transactions, thisMonth.from, thisMonth.to), [transactions]);
     const holdingsValue = useMemo(
-        () => holdings.reduce((sum, holding) => sum + holdingValue(holding, latestPriceFor(prices, holding.symbol)), 0),
+        () => holdings.reduce((sum, holding) => {
+            const value = holdingValue(holding, latestPriceFor(prices, holding.symbol));
+            return sum + (value ?? 0);
+        }, 0),
         [holdings, prices],
     );
 
@@ -115,6 +128,64 @@ const MoneyPage: React.FC = () => {
         } finally {
             setBusy(false);
         }
+    };
+
+    // Daily automatic price refresh on app open/focus. The scheduled workflow
+    // normally updates prices first; this covers missed runs and first setup.
+    useEffect(() => {
+        let active = true;
+        const check = async () => {
+            const outcome = await autoRefreshInvestmentPrices();
+            if (!active) return;
+            if (outcome.updated > 0) await refresh();
+            if (outcome.error) notify('error', `Auto price refresh failed: ${outcome.error}`);
+        };
+        void check();
+        const onVisible = () => { if (document.visibilityState === 'visible') void check(); };
+        document.addEventListener('visibilitychange', onVisible);
+        return () => { active = false; document.removeEventListener('visibilitychange', onVisible); };
+        // `refresh` only invalidates queries and is stable in practice; run once on mount.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [notify]);
+
+    const applyPreset = (preset: InvestmentPreset) => {
+        setHoldingDraft({
+            ...holdingDraft,
+            symbol: preset.symbol,
+            name: preset.name,
+            exchange: preset.exchange,
+            currency: preset.currency,
+            price_source: 'auto',
+        });
+        setSearchResults([]);
+        setSearchQuery('');
+        setSearchError(null);
+    };
+
+    const runSymbolSearch = async (query: string) => {
+        setSearchQuery(query);
+        if (query.trim().length < 2) {
+            setSearchResults([]);
+            setSearchError(null);
+            return;
+        }
+        setSearching(true);
+        setSearchError(null);
+        try {
+            setSearchResults(await searchInvestmentSymbols(query));
+        } catch (err) {
+            setSearchResults([]);
+            setSearchError(err instanceof Error ? err.message : 'Symbol search failed.');
+        } finally {
+            setSearching(false);
+        }
+    };
+
+    const runPriceRefresh = async () => {
+        await run(async () => {
+            const updated = await refreshInvestmentPrices();
+            notify('info', updated > 0 ? `Updated ${updated} price${updated === 1 ? '' : 's'}.` : 'Prices are up to date.');
+        });
     };
 
     const submitAccount = async () => {
@@ -577,7 +648,8 @@ const MoneyPage: React.FC = () => {
                                                                 const price = latestPriceFor(prices, holding.symbol);
                                                                 const value = holdingValue(holding, price);
                                                                 const cost = holdingCost(holding);
-                                                                const gain = cost > 0 ? value - cost : null;
+                                                                const gain = value != null && cost > 0 ? value - cost : null;
+                                                                const stale = holding.price_source === 'auto' && isPriceStale(price);
                                                                 return (
                                                                     <li key={holding.id} className="money-holding">
                                                                         <div className="money-holding-main">
@@ -591,11 +663,12 @@ const MoneyPage: React.FC = () => {
                                                                                 {holding.quantity} ×{' '}
                                                                                 {holding.price_source === 'manual'
                                                                                     ? holding.manual_price
-                                                                                    : price?.close ?? '—'}{' '}
-                                                                                {holding.currency}
+                                                                                    : price?.close ?? 'no price yet'}{' '}
+                                                                                {price?.close != null || holding.manual_price != null ? holding.currency : ''}
                                                                             </span>
                                                                             <span className="money-holding-value">
-                                                                                {money(value, holding.currency)}
+                                                                                {value != null ? money(value, holding.currency) : '—'}
+                                                                                {stale ? ' (stale)' : ''}
                                                                             </span>
                                                                             {gain != null && (
                                                                                 <span className={gain >= 0 ? 'money-gain' : 'money-loss'}>
@@ -1083,14 +1156,68 @@ const MoneyPage: React.FC = () => {
                                                     type="button"
                                                     className="btn-secondary"
                                                     disabled={busy}
-                                                    title="Fetch latest prices for auto-priced holdings (requires refresh-investment-prices function)"
-                                                    onClick={() => void run(async () => { await refreshInvestmentPrices(); })}
+                                                    title="Fetch latest closes for all auto-priced holdings now"
+                                                    onClick={() => void runPriceRefresh()}
                                                 >
                                                     <RefreshCw size={14} /> Refresh prices
                                                 </button>
                                             </div>
                                         </div>
                                             <div className="card-body">
+                                                <label className="form-label">Choose an index or ETF</label>
+                                                <select
+                                                    className="form-control"
+                                                    value={presetForSymbol(holdingDraft.symbol)?.symbol ?? ''}
+                                                    onChange={event => {
+                                                        const preset = INVESTMENT_PRESETS.find(p => p.symbol === event.target.value);
+                                                        if (preset) applyPreset(preset);
+                                                    }}
+                                                >
+                                                    <option value="">Custom / search below…</option>
+                                                    {INVESTMENT_PRESETS.map(preset => (
+                                                        <option key={preset.symbol} value={preset.symbol}>
+                                                            {preset.name} ({preset.symbol})
+                                                        </option>
+                                                    ))}
+                                                </select>
+                                                <div className="scored-input-wrap mt-3">
+                                                    <input
+                                                        className="scored-input"
+                                                        value={searchQuery}
+                                                        onChange={event => { void runSymbolSearch(event.target.value); }}
+                                                        placeholder=" "
+                                                    />
+                                                    <label className="scored-input-label">
+                                                        Live symbol search <span className="scored-input-goal-inline">name or ticker</span>
+                                                    </label>
+                                                </div>
+                                                {searching && <p className="domain-hint">Searching…</p>}
+                                                {searchError && <p className="domain-hint" style={{ color: 'var(--color-danger, #ff5555)' }}>{searchError}</p>}
+                                                {searchResults.length > 0 && (
+                                                    <div className="money-search-results" style={{ display: 'flex', flexDirection: 'column', gap: '0.35rem', margin: '0.5rem 0' }}>
+                                                        {searchResults.map(result => (
+                                                            <button
+                                                                key={result.symbol}
+                                                                type="button"
+                                                                className="btn-secondary"
+                                                                style={{ textAlign: 'left' }}
+                                                                onClick={() => {
+                                                                    setHoldingDraft({
+                                                                        ...holdingDraft,
+                                                                        symbol: result.symbol,
+                                                                        name: result.name,
+                                                                        exchange: result.exchange,
+                                                                        price_source: 'auto',
+                                                                    });
+                                                                    setSearchResults([]);
+                                                                    setSearchQuery('');
+                                                                }}
+                                                            >
+                                                                {result.symbol} — {result.name} ({result.exchange})
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                )}
                                                 <div className="scored-input-wrap">
                                                     <input
                                                         className="scored-input"

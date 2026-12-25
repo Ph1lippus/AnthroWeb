@@ -88,6 +88,42 @@ check('toFoodEntry preserves null quality macros and explicit hydration',
     pasted.hydration_ml === 0 && pasted.fiber === 5 && pasted.sodium === 2,
     JSON.stringify(pasted));
 
+console.log('\n== strict quality labels and sparse inserts ==');
+const fiveNumbers = parseFoodPaste('Milk | 250 | ml | 150 | 8 | 12 | 8');
+check('5 positional numbers do not invent quality macros',
+    fiveNumbers[0].fiber === null && fiveNumbers[0].sugar === null && fiveNumbers[0].sodium === null,
+    JSON.stringify(fiveNumbers[0]));
+
+const sevenNumbers = parseFoodPaste('Chicken | 200 | g | 330 | 60 | 0 | 8 | 0 | 0 | 90');
+check('7 positional numbers stop at 4 macros (no positional guessing)',
+    sevenNumbers[0].calories === 330 && sevenNumbers[0].protein === 60
+    && sevenNumbers[0].carbs === 0 && sevenNumbers[0].fat === 8
+    && sevenNumbers[0].fiber === null && sevenNumbers[0].sugar === null
+    && sevenNumbers[0].sodium === null,
+    JSON.stringify(sevenNumbers[0]));
+
+const labelledQuality = parseFoodPaste('Oats 50 g 190 7 33 3 fiber 5g sugar: 1g sodium 2mg');
+check('explicitly labelled quality tokens are read and removed from the name',
+    labelledQuality.length === 1 && labelledQuality[0].name === 'Oats'
+    && labelledQuality[0].quantity === 50 && labelledQuality[0].unit === 'g'
+    && labelledQuality[0].calories === 190 && labelledQuality[0].fiber === 5
+    && labelledQuality[0].sugar === 1 && labelledQuality[0].sodium === 2,
+    JSON.stringify(labelledQuality[0]));
+
+const { parseDayTotals } = await import('../src/utils/nutritionParse.ts');
+const dayTotals = parseDayTotals('2000 kcal 150p 200c 70f 30g fiber 2000mg sodium');
+check('day totals take 4 positional macros and labelled quality only',
+    dayTotals.calories === 2000 && dayTotals.protein === 150 && dayTotals.carbs === 200
+    && dayTotals.fat === 70 && dayTotals.fiber === 30 && dayTotals.sugar === null
+    && dayTotals.sodium === 2000,
+    JSON.stringify(dayTotals));
+
+const sparse = toFoodEntry(fiveNumbers[0], '2026-12-24', 0);
+check('sparse insert omits unknown optional keys entirely',
+    !('fiber' in sparse) && !('sugar' in sparse) && !('sodium' in sparse)
+    && !('hydration_ml' in sparse) && !('raw_text' in sparse) && !('unit_id' in sparse),
+    JSON.stringify(sparse));
+
 console.log('\n== quality macro scoring ==');
 const noQuality = [entry({ name: 'Milk', quantity: 250, unit: 'ml', calories: 150, protein: 8, carbs: 12, fat: 8 })];
 const metricsMissing = nutritionMetricsFor({ calories: 150, protein: 8, carbs: 12, fat: 8, fiber: 0, sugar: 0, sodium: 0, hydration: 250 }, noQuality, null);

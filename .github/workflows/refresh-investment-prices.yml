@@ -1,0 +1,22 @@
+name: Refresh investment prices
+
+on:
+  schedule:
+    # After European market close (CET/CEST) and after US market close.
+    - cron: '30 17 * * 1-5'
+    - cron: '0 22 * * 1-5'
+  workflow_dispatch:
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch latest closes
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl --fail --show-error --silent --max-time 120 \
+            -X POST "$SUPABASE_URL/functions/v1/refresh-investment-prices" \
+            -H "x-cron-secret: $CRON_SECRET" \
+            -H "Content-Type: application/json"

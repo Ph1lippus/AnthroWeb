@@ -125,6 +125,10 @@ const chipFor = (metric: NutritionMetric) => {
     };
 };
 
+/** Inserts omit unknown optional columns rather than writing explicit nulls. */
+const withoutNulls = <T extends object>(row: T): T =>
+    Object.fromEntries(Object.entries(row).filter(([, value]) => value != null)) as T;
+
 const loggedCount = (metrics: NutritionMetric[]): number =>
     metrics.filter(metric => metric.score.logged).length;
 
@@ -239,7 +243,7 @@ const NutritionPage: React.FC = () => {
         if (!draft.name.trim() || busy) return;
         setBusy(true);
         try {
-            await saveFoodEntry({
+            const payload: FoodEntry = {
                 ...(editingId ? { id: editingId } : {}),
                 log_date: date,
                 meal: draft.meal,
@@ -256,7 +260,9 @@ const NutritionPage: React.FC = () => {
                 hydration_ml: num(draft.hydration_ml),
                 source: 'manual',
                 sort_order: entries.length,
-            });
+            };
+            // An update sends nulls to clear fields; an insert leaves them out.
+            await saveFoodEntry(editingId ? payload : withoutNulls(payload));
             resetDraft();
             await afterWrite();
         } finally {
@@ -280,7 +286,7 @@ const NutritionPage: React.FC = () => {
     };
 
     const addSavedFood = async (food: Food, meal: FoodMeal) => {
-        await saveFoodEntry({
+        await saveFoodEntry(withoutNulls({
             log_date: date,
             meal,
             food_id: food.id ?? null,
@@ -297,7 +303,7 @@ const NutritionPage: React.FC = () => {
             hydration_ml: food.hydration_ml ?? volumeToMl(food.serving_amount, food.serving_unit),
             source: 'saved',
             sort_order: entries.length,
-        });
+        }));
         await afterWrite();
     };
 
@@ -351,7 +357,7 @@ const NutritionPage: React.FC = () => {
             setBusy(true);
             try {
                 // A totals paste is one freehand row representing the whole day.
-                await saveFoodEntry({
+                await saveFoodEntry(withoutNulls({
                     log_date: date,
                     meal: 'snack',
                     name: 'Day total (pasted)',
@@ -367,7 +373,7 @@ const NutritionPage: React.FC = () => {
                     source: 'paste',
                     raw_text: source,
                     sort_order: entries.length,
-                });
+                }));
                 setPasteText('');
                 setPasteError(null);
                 await afterWrite();
@@ -470,11 +476,11 @@ const NutritionPage: React.FC = () => {
                                 <div className="card-body">
                                     <p className="domain-hint">
                                         Paste then press Enter (Shift+Enter = new line).<br />
-                                        <code>Name | quantity unit | kcal | protein | carbs | fat | fiber | sugar | sodium</code><br />
+                                        <code>Name | quantity unit | kcal | protein | carbs | fat</code><br />
                                         <code>Breakfast</code> / <code>Lunch</code> / <code>Dinner</code> / <code>Snacks</code> / <code>Water</code> as a heading starts that section.<br />
                                         Water: <code>Water 250 ml</code> or <code>Water | 250 | ml</code>. Drinks with a volume unit (e.g. <code>Milk 250 ml</code>) also count toward hydration.<br />
-                                        Leave fibre, sugar or sodium blank when unknown; blank values are not scored.<br />
-                                        Day totals: <code>2000 kcal 150p 200c 70f</code>.
+                                        Fibre, sugar and sodium are optional and must be labelled: <code>fiber 6g</code>, <code>sugar: 12g</code>, <code>sodium 400mg</code>, or header columns <code>fiber | sugar | sodium</code>. Blank values are not scored.<br />
+                                        Day totals: <code>2000 kcal 150p 200c 70f</code> (fibre/sugar/sodium labelled only).
                                     </p>
                                     <textarea
                                         className="form-control nutrition-paste"

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Calendar, ChevronLeft, ChevronRight, Check, Copy, Flag, Loader2, Trash2 } from 'lucide-react';
+import { Calendar, ChevronLeft, ChevronRight, Copy, Flag, Trash2 } from 'lucide-react';
 import SetTable, { SetCounter } from './SetTable';
 import ExerciseNameInput from './ExerciseNameInput';
 import {
@@ -10,10 +10,13 @@ import {
     useWorkoutPlan,
     useStartSessionFromPlan,
     useCompleteSessionFromPlan,
-    useLogSession,
     usePlanSession,
     useTodaysPlanSessions,
+    useDeleteLoggedSession,
 } from '../../hooks/useWorkouts';
+import { setDailyLogGym } from '../../services/workoutService';
+import { useNotice } from '../Feedback/useNotice';
+import { useConfirmModal } from '../../hooks/useConfirmModal';
 import type { CardioSegment, CardioSegmentType, WorkoutExerciseLog } from '../../services/workoutService';
 import { useUserSettings } from '../../hooks/useUserSettings';
 import { addDays, isDateString } from '../../utils/dates';
@@ -208,6 +211,8 @@ interface SessionEditorProps {
 const SessionEditor: React.FC<SessionEditorProps> = ({ date, sessionId, onNavigate }) => {
     const weightUnit = useUserSettings().settings?.weight_unit ?? 'kg';
     const weekday = new Date(`${date}T00:00:00`).getDay();
+    const { notify } = useNotice();
+    const { showConfirm } = useConfirmModal();
 
     const { activeTemplate } = useActiveTemplate();
     const { data: sessionsForDate = [], isLoading: sessionsLoading } = useSessionsByDate(date);
@@ -236,7 +241,7 @@ const SessionEditor: React.FC<SessionEditorProps> = ({ date, sessionId, onNaviga
     const [newExerciseId, setNewExerciseId] = useState<string | null>(null);
 
     const saveSession = useSaveSession();
-    const logSession = useLogSession();
+    const deleteSession = useDeleteLoggedSession();
     // A wrapper rather than a ref forwarded into ExerciseNameInput: that component
     // owns its input ref internally, and reaching the input by query keeps the
     // two components from having to agree on one.
@@ -434,14 +439,12 @@ const SessionEditor: React.FC<SessionEditorProps> = ({ date, sessionId, onNaviga
                     date,
                     sessionId: session?.id ?? null,
                     createIfMissing: true,
-                    // `completed` is deliberately absent. This used to be written from a
-                    // "Save progress" button that passed `false`, so saving your work
-                    // silently un-completed a day the daily log had already ticked --
-                    // which is what made the year chart show a trained day as empty.
-                    // Editing only ever saves the draft; the header's "Log session"
-                    // button is the one place that marks the day complete.
+                    // Any edit auto-logs the session (no separate "Log session" step).
+                    // Completing is idempotent and keeps phone/PC in sync via the gym
+                    // habit the daily log and charts read.
                     header: {
                         name: sessionName.trim() || null,
+                        completed: true,
                         intensity,
                         duration_minutes: duration.trim() ? parseInt(duration, 10) : null,
                         // Null is intentional: an empty note must clear the
@@ -454,7 +457,7 @@ const SessionEditor: React.FC<SessionEditorProps> = ({ date, sessionId, onNaviga
                         exercise_name: row.exercise_name,
                         exercise_id: row.exercise_id ?? null,
                         activity_type: row.activity_type,
-                        completed: true,
+                        completed: row.completed,
                         sets_detail: rowsToDetail(row.sets_detail),
                         duration_minutes: row.duration_minutes ?? null,
                         distance_km: row.distance_km ?? null,
@@ -471,29 +474,39 @@ const SessionEditor: React.FC<SessionEditorProps> = ({ date, sessionId, onNaviga
                         cardio_segments: row.cardio_segments,
                     })),
                 });
+                await setDailyLogGym(date, true);
                 adoptServerIds(result.saved, draftRows);
                 setSaved(true);
             });
         } catch (error) {
             console.error('Could not save the session:', error);
+            notify('error', error instanceof Error ? error.message : 'Could not save the session.');
         } finally {
             savingRef.current -= 1;
             setSaving(savingRef.current > 0);
         }
-    }, [enqueue, adoptServerIds, saveSession, date, session?.id, sessionName, intensity, duration, notes, activeTemplate, rows]);
+    }, [enqueue, adoptServerIds, saveSession, date, session?.id, sessionName, intensity, duration, notes, activeTemplate, rows, notify]);
 
-    /* Logging is a decision, not a side effect of editing. Saving first means the
-       rows the user is looking at are the rows the Logged list will show, and the
-       service then flips the header, the exercise ticks and the Gym habit
-       together. */
-    const handleLog = useCallback(async () => {
-        try {
-            await handleSave();
-            await logSession.mutateAsync({ date, sessionId: session?.id ?? null });
-        } catch (error) {
-            console.error('Could not log the session:', error);
-        }
-    }, [handleSave, logSession, date, session]);
+    const handleDelete = useCallback(() => {
+        if (!session?.id) return;
+        showConfirm({
+            title: 'Delete this session?',
+            description: `This removes the ${date} session and its logged exercises. This cannot be undone.`,
+            confirmLabel: 'Delete session',
+            danger: true,
+            onConfirm: async () => {
+                try {
+                    await deleteSession.mutateAsync({ sessionId: session.id!, date });
+                    notify('info', 'Session deleted.');
+                    onNavigate();
+                } catch (error) {
+                    console.error('Could not delete the session:', error);
+                    notify('error', error instanceof Error ? error.message : 'Could not delete the session.');
+                }
+            },
+            onCancel: () => undefined,
+        });
+    }, [session, date, deleteSession, showConfirm, notify, onNavigate]);
 
     const copyWorkout = useCallback(async () => {
         const lines = [
@@ -628,24 +641,25 @@ const SessionEditor: React.FC<SessionEditorProps> = ({ date, sessionId, onNaviga
                         >
                             <Copy size={12} />
                         </button>
-                        {session?.completed ? (
+                        {(session?.id || saved) && (
                             <span className="workout-chip" style={{ padding: '0.2rem 0.55rem' }}>
-                                Logged
+                                {saving ? 'Saving…' : 'Auto-saved'}
                             </span>
-                        ) : session?.id ? (
+                        )}
+                        {session?.id && (
                             <button
                                 type="button"
-                                className="btn-action btn-action--primary"
-                                onClick={() => void handleLog()}
-                                disabled={logSession.isPending || saving}
-                                data-tip="Mark this session as logged"
+                                className="btn-action"
+                                onClick={handleDelete}
+                                disabled={deleteSession.isPending || saving}
+                                aria-label="Delete session"
+                                data-tip="Delete session"
+                                style={{ color: 'var(--color-danger, #ff6b6b)' }}
                             >
-                                {logSession.isPending
-                                    ? <Loader2 size={12} style={{ animation: 'spin 1s linear infinite' }} />
-                                    : <Check size={12} />}
-                                {logSession.isPending ? 'Logging…' : 'Log session'}
+                                <Trash2 size={12} />
+                                {deleteSession.isPending ? 'Deleting…' : 'Delete'}
                             </button>
-                        ) : null}
+                        )}
                     </div>
                     <div className="card-body">
                         <div className="workout-ex__field" style={{ marginBottom: '0.6rem' }}>

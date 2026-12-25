@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
     getWorkoutTemplates,
@@ -75,6 +75,7 @@ import {
 } from '../utils/workoutStats';
 import { exerciseKey, type NewPR } from '../utils/prs';
 import { getLatestWeightForMeasurement } from '../services/measurementService';
+import { getCurrentUserId, supabase } from '../services/supabaseClient';
 
 // ---------------------------------------------------------------------------
 // Queries
@@ -406,7 +407,7 @@ export const useExerciseStats = (
  */
 const useInvalidateWorkouts = () => {
     const qc = useQueryClient();
-    return () => {
+    return useCallback(() => {
         qc.invalidateQueries({ queryKey: queryKeys.workoutSessionsRoot });
         qc.invalidateQueries({ queryKey: queryKeys.workoutTemplates });
         qc.invalidateQueries({ queryKey: ['workout-today-sessions'] });
@@ -419,7 +420,87 @@ const useInvalidateWorkouts = () => {
         // The Gym checkbox on the daily log and its habit charts read this.
         qc.invalidateQueries({ queryKey: queryKeys.dailyLogs });
         qc.invalidateQueries({ queryKey: queryKeys.habitLogs });
-    };
+    }, [qc]);
+};
+
+/**
+ * Keep workouts in step across phone and PC.
+ *
+ * Realtime `postgres_changes` on the two workout tables pushes changes made on
+ * the other device immediately rather than waiting for a 5-60 minute staleTime
+ * to expire. Window focus / tab visibility refetches cover offline edits and
+ * deployments where Realtime is not enabled on the project. An `updated_at`
+ * guard drops out-of-order events so an older payload cannot overwrite newer
+ * state.
+ */
+export const useWorkoutRealtime = () => {
+    const invalidate = useInvalidateWorkouts();
+    const lastUpdatedAt = useRef<Record<string, number>>({});
+
+    useEffect(() => {
+        let active = true;
+        let channel: ReturnType<typeof supabase.channel> | null = null;
+        let unsubscribeAuth: (() => void) | null = null;
+
+        const refresh = () => {
+            if (active) invalidate();
+        };
+
+        const handleChange = (table: string) => (payload: { new: unknown }) => {
+            const updated = (payload.new as { updated_at?: string } | null)?.updated_at;
+            if (updated) {
+                const at = Date.parse(updated);
+                const prev = lastUpdatedAt.current[table] ?? 0;
+                if (Number.isFinite(at) && at < prev - 1000) return;
+                lastUpdatedAt.current[table] = Math.max(at, prev);
+            }
+            refresh();
+        };
+
+        const onVisible = () => { if (document.visibilityState === 'visible') refresh(); };
+        window.addEventListener('focus', refresh);
+        document.addEventListener('visibilitychange', onVisible);
+
+        const subscribe = (userId: string) => {
+            if (!active || channel) return;
+            channel = supabase
+                .channel('workout-cross-device-sync')
+                .on(
+                    'postgres_changes',
+                    { event: '*', schema: 'public', table: 'workout_completion_log', filter: `user_id=eq.${userId}` },
+                    handleChange('workout_completion_log'),
+                )
+                .on(
+                    'postgres_changes',
+                    { event: '*', schema: 'public', table: 'workout_exercises_log', filter: `user_id=eq.${userId}` },
+                    handleChange('workout_exercises_log'),
+                )
+                .subscribe();
+        };
+
+        void getCurrentUserId().then(userId => {
+            if (userId) subscribe(userId);
+        });
+        const { data } = supabase.auth.onAuthStateChange((event, session) => {
+            if (event === 'SIGNED_OUT' && channel) {
+                void supabase.removeChannel(channel);
+                channel = null;
+            }
+            if (session?.user?.id) {
+                lastUpdatedAt.current = {};
+                subscribe(session.user.id);
+            }
+        });
+        unsubscribeAuth = () => data.subscription.unsubscribe();
+
+        return () => {
+            active = false;
+            window.removeEventListener('focus', refresh);
+            document.removeEventListener('visibilitychange', onVisible);
+            unsubscribeAuth?.();
+            if (channel) void supabase.removeChannel(channel);
+        };
+    }, [invalidate]);
 };
 
 export const useCreateWorkoutTemplate = () => {

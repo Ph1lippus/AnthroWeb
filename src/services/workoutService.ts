@@ -1237,7 +1237,7 @@ const activeTemplateId = async (): Promise<string | null> => {
  * a denormalised copy of `workout_completion_log.completed`, written only from
  * here. A day with no log row counts as not trained.
  */
-const setDailyLogGym = async (date: string, trained: boolean): Promise<void> => {
+export const setDailyLogGym = async (date: string, trained: boolean): Promise<void> => {
     const userId = await getCurrentUserId();
     if (!userId) return;
 
@@ -1361,7 +1361,12 @@ export const saveSessionExercises = async (
         if (error) fail('Could not remove exercise', error);
     }
 
-    const upserts = kept.map((row, index) => {
+    type UpsertExercise = {
+        id?: string;
+        exercise_name: string;
+        [key: string]: unknown;
+    };
+    const upserts: UpsertExercise[] = kept.map((row, index) => {
         const detail = row.activity_type === 'strength' && row.sets_detail
             ? rowsToDetail(row.sets_detail)
             : [];
@@ -1401,32 +1406,44 @@ export const saveSessionExercises = async (
 
     if (!upserts.length) return;
 
+    /* Adopt an existing row when an id-less draft matches one already in the
+       session (case-insensitive, trimmed). Dropping such an insert used to leave
+       the draft without an id forever, so every later autosave repeated the drop
+       and lost edits made on the other device. An early return on "no unique
+       inserts" also skipped every pending update in the same save. */
+    const { data: existing, error: existingError } = await supabase
+        .from('workout_exercises_log')
+        .select('id, exercise_name')
+        .eq('user_id', userId)
+        .eq('workout_completion_id', sessionId);
+    if (existingError) fail('Could not read session exercises', existingError);
+
+    const availableByName = new Map<string, string[]>();
+    for (const row of (existing ?? []) as Array<{ id: string; exercise_name: string }>) {
+        const key = row.exercise_name.trim().toLowerCase();
+        const ids = availableByName.get(key) ?? [];
+        ids.push(row.id);
+        availableByName.set(key, ids);
+    }
+    const claimedIds = new Set(upserts.filter(row => row.id).map(row => row.id!));
+    for (const row of upserts) {
+        if (row.id) continue;
+        const match = (availableByName.get(row.exercise_name.trim().toLowerCase()) ?? [])
+            .find(id => !claimedIds.has(id));
+        if (match) {
+            row.id = match;
+            claimedIds.add(match);
+        }
+    }
+
     // An upsert with mixed inserts and updates needs one statement per shape,
     // because a payload row without an id is an insert and one with an id is an
     // update, and Postgres will not do both in a single call.
     const updates = upserts.filter(row => row.id);
     const inserts = upserts.filter(row => !row.id);
 
-    // When inserting new exercises, prevent duplicates by checking if an exercise
-    // with the same name (case-insensitive) already exists in this session.
-    // Only allow the insert if no exercise with that name is already present.
     if (inserts.length) {
-        const { data: alreadyLogged } = await supabase
-            .from('workout_exercises_log')
-            .select('exercise_name')
-            .eq('user_id', userId)
-            .eq('workout_completion_id', sessionId);
-        const existingNames = new Set(
-            (alreadyLogged ?? []).map((r: { exercise_name: string }) => r.exercise_name.trim().toLowerCase()),
-        );
-        const uniqueInserts = inserts.filter(
-            row => !existingNames.has(row.exercise_name.trim().toLowerCase()),
-        );
-        if (uniqueInserts.length !== inserts.length) {
-            // Some were filtered out as duplicates; if nothing remains, abort.
-            if (uniqueInserts.length === 0) return;
-        }
-        const { error } = await supabase.from('workout_exercises_log').insert(uniqueInserts);
+        const { error } = await supabase.from('workout_exercises_log').insert(inserts);
         if (error) fail('Could not add exercises', error);
     }
 
