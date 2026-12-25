@@ -90,6 +90,7 @@ const MoneyPage: React.FC = () => {
     const [holdingQtyText, setHoldingQtyText] = useState('0');
     const [holdingAvgCostText, setHoldingAvgCostText] = useState('');
     const [holdingManualPriceText, setHoldingManualPriceText] = useState('');
+    const [buyHoldingId, setBuyHoldingId] = useState('');
     const [buyUnitsText, setBuyUnitsText] = useState('');
     const [buyAmountText, setBuyAmountText] = useState('');
     const [buyPriceText, setBuyPriceText] = useState('');
@@ -197,9 +198,13 @@ const MoneyPage: React.FC = () => {
         return fixed.replace(/\.?0+$/, '');
     };
 
-    const applyBuy = () => {
-        const qty = Number(holdingQtyText.replace(',', '.'));
-        const avg = Number(holdingAvgCostText.replace(',', '.'));
+    const clearBuyFields = () => {
+        setBuyUnitsText('');
+        setBuyAmountText('');
+        setBuyPriceText('');
+    };
+
+    const submitBuy = async () => {
         const price = Number(buyPriceText.replace(',', '.'));
         const unitsInput = Number(buyUnitsText.replace(',', '.'));
         const amountInput = Number(buyAmountText.replace(',', '.'));
@@ -218,10 +223,34 @@ const MoneyPage: React.FC = () => {
             return;
         }
 
-        const currentQty = Number.isFinite(qty) && qty > 0 ? qty : 0;
-        const currentAvg = Number.isFinite(avg) && avg > 0 ? avg : 0;
-        if (currentQty > 0 && currentAvg <= 0) {
-            notify('error', 'Enter the current average cost first, or the new average cannot be calculated.');
+        const target = holdings.find(holding => holding.id === buyHoldingId);
+
+        if (!target) {
+            // New investment: apply the combined totals to the holding form above.
+            const qty = Number(holdingQtyText.replace(',', '.'));
+            const avg = Number(holdingAvgCostText.replace(',', '.'));
+            const currentQty = Number.isFinite(qty) && qty > 0 ? qty : 0;
+            const currentAvg = Number.isFinite(avg) && avg > 0 ? avg : 0;
+            if (currentQty > 0 && currentAvg <= 0) {
+                notify('error', 'Enter the current average cost first, or the new average cannot be calculated.');
+                return;
+            }
+
+            const totalUnits = currentQty + buyUnits;
+            const totalCost = (currentQty * currentAvg) + (buyUnits * price);
+            const nextAvg = totalUnits > 0 ? totalCost / totalUnits : 0;
+
+            setHoldingQtyText(formatInputNumber(totalUnits));
+            setHoldingAvgCostText(formatInputNumber(nextAvg));
+            clearBuyFields();
+            notify('info', `Added ${formatInputNumber(buyUnits)} units to the form. New total: ${formatInputNumber(totalUnits)} @ ${formatInputNumber(nextAvg)} per unit. Click Save to create the holding.`);
+            return;
+        }
+
+        const currentQty = Number(target.quantity) > 0 ? Number(target.quantity) : 0;
+        const currentAvg = target.avg_cost != null ? Number(target.avg_cost) : 0;
+        if (currentQty > 0 && !(currentAvg > 0)) {
+            notify('error', `${target.symbol} has no average cost yet. Enter its average cost on the holding first.`);
             return;
         }
 
@@ -229,12 +258,9 @@ const MoneyPage: React.FC = () => {
         const totalCost = (currentQty * currentAvg) + (buyUnits * price);
         const nextAvg = totalUnits > 0 ? totalCost / totalUnits : 0;
 
-        setHoldingQtyText(formatInputNumber(totalUnits));
-        setHoldingAvgCostText(formatInputNumber(nextAvg));
-        setBuyUnitsText('');
-        setBuyAmountText('');
-        setBuyPriceText('');
-        notify('info', `Added ${formatInputNumber(buyUnits)} units. New total: ${formatInputNumber(totalUnits)} @ ${formatInputNumber(nextAvg)} per unit.`);
+        await run(() => saveInvestmentHolding({ ...target, quantity: totalUnits, avg_cost: nextAvg }));
+        clearBuyFields();
+        notify('info', `Added ${formatInputNumber(buyUnits)} ${target.symbol} units. Now ${formatInputNumber(totalUnits)} @ ${formatInputNumber(nextAvg)} per unit.`);
     };
 
     const submitAccount = async () => {
@@ -348,9 +374,9 @@ const MoneyPage: React.FC = () => {
         accounts.find(account => account.id === id)?.name ?? 'Unknown account';
 
     const field = (label: string, control: React.ReactNode, wide = false) => (
-        <label className={`domain-field${wide ? ' domain-field--wide' : ''}`}>
-            <span className="form-label">{label}</span>
+        <label className={`scored-input-wrap${wide ? ' scored-input-wrap--wide' : ''}`}>
             {control}
+            <span className="scored-input-label">{label}</span>
         </label>
     );
 
@@ -734,6 +760,14 @@ const MoneyPage: React.FC = () => {
                                                                         </div>
                                                                         <button
                                                                             type="button"
+                                                                            className="btn-secondary"
+                                                                            onClick={() => setBuyHoldingId(holding.id ?? '')}
+                                                                            title={`Add a buy for ${holding.symbol}`}
+                                                                        >
+                                                                            Buy
+                                                                        </button>
+                                                                        <button
+                                                                            type="button"
                                                                             className="book-action-btn book-action-btn--danger"
                                                                             onClick={() => confirmDelete(`Delete ${holding.symbol}?`, () => deleteInvestmentHolding(holding.id!))}
                                                                             aria-label={`Delete ${holding.symbol}`}
@@ -816,7 +850,7 @@ const MoneyPage: React.FC = () => {
                                             <div className="grid grid-cols-2 gap-4">
                                                 {field('Kind', (
                                                     <select
-                                                        className="form-control"
+                                                        className="scored-input"
                                                         value={accountDraft.kind}
                                                         onChange={event => {
                                                             const nextKind = event.target.value as AccountKind;
@@ -836,7 +870,7 @@ const MoneyPage: React.FC = () => {
                                                 ))}
                                                 {field('Currency', (
                                                     <select
-                                                        className="form-control"
+                                                        className="scored-input"
                                                         value={accountDraft.currency}
                                                         onChange={event => setAccountDraft({ ...accountDraft, currency: event.target.value })}
                                                     >
@@ -892,7 +926,7 @@ const MoneyPage: React.FC = () => {
                                                         <div className="grid grid-cols-2 gap-4">
                                                             {field('Kind', (
                                                                 <select
-                                                                    className="form-control"
+                                                                    className="scored-input"
                                                                     value={txnDraft.kind}
                                                                     onChange={event => setTxnDraft({ ...txnDraft, kind: event.target.value as TransactionKind })}
                                                                 >
@@ -904,7 +938,7 @@ const MoneyPage: React.FC = () => {
                                                             {field('Date', (
                                                                 <input
                                                                     type="date"
-                                                                    className="form-control"
+                                                                    className="scored-input"
                                                                     value={txnDraft.occurred_on}
                                                                     onChange={event => setTxnDraft({ ...txnDraft, occurred_on: event.target.value })}
                                                                 />
@@ -924,7 +958,7 @@ const MoneyPage: React.FC = () => {
                                                         </div>
                                                         {field(txnDraft.kind === 'transfer' ? 'From' : 'Account', (
                                                             <select
-                                                                className="form-control"
+                                                                className="scored-input"
                                                                 value={txnDraft.account_id || defaultAccountId}
                                                                 onChange={event => setTxnDraft({ ...txnDraft, account_id: event.target.value })}
                                                             >
@@ -935,7 +969,7 @@ const MoneyPage: React.FC = () => {
                                                         {txnDraft.kind === 'transfer'
                                                             ? field('To', (
                                                                 <select
-                                                                    className="form-control"
+                                                                    className="scored-input"
                                                                     value={txnDraft.transfer_account_id ?? ''}
                                                                     onChange={event => setTxnDraft({ ...txnDraft, transfer_account_id: event.target.value || null })}
                                                                 >
@@ -949,7 +983,7 @@ const MoneyPage: React.FC = () => {
                                                             ), true)
                                                             : field('Category', (
                                                                 <select
-                                                                    className="form-control"
+                                                                    className="scored-input"
                                                                     value={txnDraft.category_id ?? ''}
                                                                     onChange={event => setTxnDraft({ ...txnDraft, category_id: event.target.value || null })}
                                                                 >
@@ -1023,7 +1057,7 @@ const MoneyPage: React.FC = () => {
                                                         </div>
                                                         {field('Kind', (
                                                             <select
-                                                                className="form-control"
+                                                                className="scored-input"
                                                                 value={categoryKind}
                                                                 onChange={event => setCategoryKind(event.target.value as CategoryKind)}
                                                             >
@@ -1053,7 +1087,7 @@ const MoneyPage: React.FC = () => {
                                         <div className="card-body">
                                             {field('Category', (
                                                 <select
-                                                    className="form-control"
+                                                    className="scored-input"
                                                     value={budgetDraft.category_id}
                                                     onChange={event => setBudgetDraft({ ...budgetDraft, category_id: event.target.value })}
                                                 >
@@ -1078,7 +1112,7 @@ const MoneyPage: React.FC = () => {
                                                 </div>
                                                 {field('Period', (
                                                     <select
-                                                        className="form-control"
+                                                        className="scored-input"
                                                         value={budgetDraft.period}
                                                         onChange={event => setBudgetDraft({ ...budgetDraft, period: event.target.value as BudgetPeriod })}
                                                     >
@@ -1118,7 +1152,7 @@ const MoneyPage: React.FC = () => {
                                             </div>
                                             {field('Account', (
                                                 <select
-                                                    className="form-control"
+                                                    className="scored-input"
                                                     value={recurringDraft.account_id}
                                                     onChange={event => setRecurringDraft({ ...recurringDraft, account_id: event.target.value })}
                                                 >
@@ -1128,7 +1162,7 @@ const MoneyPage: React.FC = () => {
                                             ), true)}
                                             {field('Category', (
                                                 <select
-                                                    className="form-control"
+                                                    className="scored-input"
                                                     value={recurringDraft.category_id}
                                                     onChange={event => setRecurringDraft({ ...recurringDraft, category_id: event.target.value })}
                                                 >
@@ -1153,7 +1187,7 @@ const MoneyPage: React.FC = () => {
                                                 </div>
                                                 {field('Kind', (
                                                     <select
-                                                        className="form-control"
+                                                        className="scored-input"
                                                         value={recurringDraft.kind}
                                                         onChange={event => setRecurringDraft({
                                                             ...recurringDraft,
@@ -1168,7 +1202,7 @@ const MoneyPage: React.FC = () => {
                                             <div className="grid grid-cols-2 gap-4">
                                                 {field('Frequency', (
                                                     <select
-                                                        className="form-control"
+                                                        className="scored-input"
                                                         value={recurringDraft.frequency}
                                                         onChange={event => setRecurringDraft({
                                                             ...recurringDraft,
@@ -1183,7 +1217,7 @@ const MoneyPage: React.FC = () => {
                                                 {field('Next due', (
                                                     <input
                                                         type="date"
-                                                        className="form-control"
+                                                        className="scored-input"
                                                         value={recurringDraft.next_due_on}
                                                         onChange={event => setRecurringDraft({ ...recurringDraft, next_due_on: event.target.value })}
                                                     />
@@ -1220,23 +1254,24 @@ const MoneyPage: React.FC = () => {
                                             </div>
                                         </div>
                                             <div className="card-body">
-                                                <label className="form-label">Choose an index or ETF</label>
-                                                <select
-                                                    className="form-control"
-                                                    value={presetForSymbol(holdingDraft.symbol)?.symbol ?? ''}
-                                                    onChange={event => {
-                                                        const preset = INVESTMENT_PRESETS.find(p => p.symbol === event.target.value);
-                                                        if (preset) applyPreset(preset);
-                                                    }}
-                                                >
-                                                    <option value="">Custom / search below…</option>
-                                                    {INVESTMENT_PRESETS.map(preset => (
-                                                        <option key={preset.symbol} value={preset.symbol}>
-                                                            {preset.name} ({preset.symbol})
-                                                        </option>
-                                                    ))}
-                                                </select>
-                                                <div className="scored-input-wrap mt-3">
+                                                {field('Choose an index or ETF', (
+                                                    <select
+                                                        className="scored-input"
+                                                        value={presetForSymbol(holdingDraft.symbol)?.symbol ?? ''}
+                                                        onChange={event => {
+                                                            const preset = INVESTMENT_PRESETS.find(p => p.symbol === event.target.value);
+                                                            if (preset) applyPreset(preset);
+                                                        }}
+                                                    >
+                                                        <option value="">Custom / search below…</option>
+                                                        {INVESTMENT_PRESETS.map(preset => (
+                                                            <option key={preset.symbol} value={preset.symbol}>
+                                                                {preset.name} ({preset.symbol})
+                                                            </option>
+                                                        ))}
+                                                    </select>
+                                                ), true)}
+                                                <div className="scored-input-wrap">
                                                     <input
                                                         className="scored-input"
                                                         value={searchQuery}
@@ -1304,7 +1339,7 @@ const MoneyPage: React.FC = () => {
                                                     </div>
                                                     {field('Currency', (
                                                         <select
-                                                            className="form-control"
+                                                            className="scored-input"
                                                             value={holdingDraft.currency}
                                                             onChange={event => setHoldingDraft({ ...holdingDraft, currency: event.target.value })}
                                                         >
@@ -1336,7 +1371,7 @@ const MoneyPage: React.FC = () => {
                                                 </div>
                                                 {field('Price source', (
                                                     <select
-                                                        className="form-control"
+                                                        className="scored-input"
                                                         value={holdingDraft.price_source}
                                                         onChange={event => setHoldingDraft({
                                                             ...holdingDraft,
@@ -1362,7 +1397,7 @@ const MoneyPage: React.FC = () => {
                                                         {field('Quoted on', (
                                                             <input
                                                                 type="date"
-                                                                className="form-control"
+                                                                className="scored-input"
                                                                 value={holdingDraft.manual_price_on ?? ''}
                                                                 onChange={event => setHoldingDraft({
                                                                     ...holdingDraft,
@@ -1375,8 +1410,30 @@ const MoneyPage: React.FC = () => {
 
                                                 <div className="money-inline-form mt-4">
                                                     <p className="domain-hint" style={{ marginBottom: '0.75rem' }}>
-                                                        Add a buy to update quantity and average cost automatically. Enter buy price, then either units or amount spent.
+                                                        Select an investment (or click Buy on the left), enter buy price, then either units bought or amount spent. Quantity and average cost update automatically.
                                                     </p>
+                                                    {field('Investment to buy', (
+                                                        <select
+                                                            className="scored-input"
+                                                            value={buyHoldingId}
+                                                            onChange={event => setBuyHoldingId(event.target.value)}
+                                                        >
+                                                            <option value="">New investment (fields above)</option>
+                                                            {holdings.map(holding => (
+                                                                <option key={holding.id} value={holding.id}>
+                                                                    {holding.symbol}{holding.name ? ` — ${holding.name}` : ''}
+                                                                </option>
+                                                            ))}
+                                                        </select>
+                                                    ), true)}
+                                                    {buyHoldingId && (() => {
+                                                        const target = holdings.find(holding => holding.id === buyHoldingId);
+                                                        return target ? (
+                                                            <p className="domain-hint" style={{ marginTop: '0.35rem' }}>
+                                                                Current: {target.quantity} {target.symbol} @ {target.avg_cost ?? 'no average cost'} per unit
+                                                            </p>
+                                                        ) : null;
+                                                    })()}
                                                     <div className="grid grid-cols-3 gap-4">
                                                         <div className="scored-input-wrap">
                                                             <input
@@ -1410,11 +1467,16 @@ const MoneyPage: React.FC = () => {
                                                         </div>
                                                     </div>
                                                     <div className="domain-actions">
-                                                        <button type="button" className="btn-secondary" onClick={() => { setBuyUnitsText(''); setBuyAmountText(''); setBuyPriceText(''); }}>
+                                                        <button type="button" className="btn-secondary" onClick={clearBuyFields}>
                                                             Clear buy
                                                         </button>
-                                                        <button type="button" className="btn-secondary" onClick={applyBuy} disabled={busy || !holdingDraft.symbol.trim()}>
-                                                            Add buy
+                                                        <button
+                                                            type="button"
+                                                            className="btn-primary"
+                                                            onClick={() => void submitBuy()}
+                                                            disabled={busy || (!buyHoldingId && !holdingDraft.symbol.trim())}
+                                                        >
+                                                            {buyHoldingId ? 'Save buy' : 'Add buy to form'}
                                                         </button>
                                                     </div>
                                                 </div>

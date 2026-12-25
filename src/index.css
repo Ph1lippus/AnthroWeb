@@ -849,7 +849,7 @@ input[type='number']::-webkit-inner-spin-button {
   top: 0;
   bottom: 0;
   left: 0;
-  width: 14.5rem;
+  width: 12rem;
   z-index: 110;
   display: none;
   /* Neutral greys, deliberately not the accent: the rail is furniture, not a
@@ -1318,7 +1318,7 @@ input[type='number']::-webkit-inner-spin-button {
   }
   /* Offset every page at once rather than changing each page wrapper. */
   #root {
-    padding-left: 14.5rem;
+    padding-left:  12rem;
   }
   /* The guest home page has no sidebar, so its footer should use the full
      viewport rather than reserving the authenticated rail's width. */
@@ -16381,7 +16381,7 @@ textarea.workout-session-notes {
 
 @media (min-width: 1024px) {
     .loader-screen {
-        left: 14.5rem;
+        left:  12rem;
     }
 }
 
@@ -16814,7 +16814,7 @@ body.ambient-bar-visible .notes-page {
 }
 body.topbar-visible .ambient-bar { top: 36px; }
 @media (min-width: 1024px) {
-  .ambient-bar { left: 14.5rem; }
+  .ambient-bar { left:  12rem; }
 }
 .ambient-bar-left,
 .ambient-bar-right {
@@ -17477,6 +17477,34 @@ body.topbar-visible .ambient-bar { top: 36px; }
   border-top: 1px solid rgba(255, 255, 255, 0.07);
 }
 .money-category-form .btn-secondary { align-self: flex-end; }
+/* Money page fields all share the .scored-input shell and floating label: no
+   separate caption above selects or date inputs, and identical padding/height
+   to the text inputs next to them. */
+.money-section select.scored-input {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2300ffa6' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  cursor: pointer;
+}
+.money-section .scored-input-wrap > select.scored-input + .scored-input-label,
+.money-section .scored-input-wrap > input[type="date"].scored-input + .scored-input-label {
+  top: 0.2rem;
+  transform: translateY(0);
+  font-size: 0.6rem;
+  letter-spacing: 0.3px;
+  margin-bottom: 0;
+}
+.money-section .scored-input-wrap--wide { grid-column: span 2; }
+@media (max-width: 560px) { .money-section .scored-input-wrap--wide { grid-column: span 1; } }
+.money-section .grid.grid-cols-2 { gap: 0.75rem; }
+.money-inline-form {
+  margin-top: 1rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.07);
+}
 .money-hero-value { display: block; font-size: 2rem; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .money-hero-side { display: flex; flex-direction: column; gap: 0.3rem; align-items: flex-end; }
 .money-hero-total { font-size: 1.1rem; font-variant-numeric: tabular-nums; }
