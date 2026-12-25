@@ -478,7 +478,7 @@ const HealthPage: React.FC = () => {
                             </div>
                         </div>
 
-                        <div className="daily-log-form">
+                        <div className="daily-log-form domain-form-ui">
                             {/* The two forms share the middle track, side by side.
                                 Everything that reads or lists sits in the right
                                 track, so the page reads left-to-right as score,
@@ -492,11 +492,10 @@ const HealthPage: React.FC = () => {
                                             </div>
                                             <div className="card-body">
                                                 <div className="grid grid-cols-2 gap-4">
-                                                    <div>
-                                                        <label className="form-label" htmlFor="med-kind">Kind</label>
+                                                    <div className="scored-input-wrap">
                                                         <select
                                                             id="med-kind"
-                                                            className="form-control"
+                                                            className="scored-input"
                                                             value={medDraft.kind}
                                                             onChange={event => setMedDraft({
                                                                 ...medDraft,
@@ -506,6 +505,7 @@ const HealthPage: React.FC = () => {
                                                             <option value="medication">Medication</option>
                                                             <option value="supplement">Supplement</option>
                                                         </select>
+                                                        <label className="scored-input-label" htmlFor="med-kind">Kind</label>
                                                     </div>
                                                     <div className="scored-input-wrap">
                                                         <input
@@ -554,31 +554,31 @@ const HealthPage: React.FC = () => {
                                                 </div>
 
                                                 <div className="grid grid-cols-2 gap-4">
-                                                    <div>
-                                                        <label className="form-label" htmlFor="med-start">Start</label>
+                                                    <div className="scored-input-wrap">
                                                         <input
                                                             id="med-start"
                                                             type="date"
-                                                            className="form-control"
+                                                            className="scored-input"
                                                             value={medDraft.start_on ?? ''}
                                                             onChange={event => setMedDraft({
                                                                 ...medDraft,
                                                                 start_on: event.target.value || null,
                                                             })}
                                                         />
+                                                        <label className="scored-input-label" htmlFor="med-start">Start</label>
                                                     </div>
-                                                    <div>
-                                                        <label className="form-label" htmlFor="med-end">End</label>
+                                                    <div className="scored-input-wrap">
                                                         <input
                                                             id="med-end"
                                                             type="date"
-                                                            className="form-control"
+                                                            className="scored-input"
                                                             value={medDraft.end_on ?? ''}
                                                             onChange={event => setMedDraft({
                                                                 ...medDraft,
                                                                 end_on: event.target.value || null,
                                                             })}
                                                         />
+                                                        <label className="scored-input-label" htmlFor="med-end">End</label>
                                                     </div>
                                                 </div>
 
@@ -610,25 +610,25 @@ const HealthPage: React.FC = () => {
                                             </div>
                                             <div className="card-body">
                                                 <div className="grid grid-cols-2 gap-4">
-                                                    <div>
-                                                        <label className="form-label" htmlFor="pain-date">Date</label>
+                                                    <div className="scored-input-wrap">
                                                         <input
                                                             id="pain-date"
                                                             type="date"
-                                                            className="form-control"
+                                                            className="scored-input"
                                                             value={painDraft.date}
                                                             onChange={event => setPainDraft({ ...painDraft, date: event.target.value })}
                                                         />
+                                                        <label className="scored-input-label" htmlFor="pain-date">Date</label>
                                                     </div>
-                                                    <div>
-                                                        <label className="form-label" htmlFor="pain-time">Time</label>
+                                                    <div className="scored-input-wrap">
                                                         <input
                                                             id="pain-time"
                                                             type="time"
-                                                            className="form-control"
+                                                            className="scored-input"
                                                             value={painDraft.time}
                                                             onChange={event => setPainDraft({ ...painDraft, time: event.target.value })}
                                                         />
+                                                        <label className="scored-input-label" htmlFor="pain-time">Time</label>
                                                     </div>
                                                 </div>
 
@@ -664,11 +664,10 @@ const HealthPage: React.FC = () => {
                                                     </div>
                                                 </div>
 
-                                                <div>
-                                                    <label className="form-label" htmlFor="pain-depth">Depth</label>
+                                                <div className="scored-input-wrap">
                                                     <select
                                                         id="pain-depth"
-                                                        className="form-control"
+                                                        className="scored-input"
                                                         value={painDraft.depth}
                                                         onChange={event => setPainDraft({
                                                             ...painDraft,
@@ -680,6 +679,7 @@ const HealthPage: React.FC = () => {
                                                             <option key={depth.value} value={depth.value}>{depth.label}</option>
                                                         ))}
                                                     </select>
+                                                    <label className="scored-input-label" htmlFor="pain-depth">Depth</label>
                                                 </div>
 
                                                 <div className="domain-picker">
@@ -902,16 +902,18 @@ const HealthPage: React.FC = () => {
                                                             </ul>
 
                                                             <div className="health-schedule-form">
-                                                                <input
-                                                                    type="time"
-                                                                    className="form-control"
-                                                                    value={scheduleTime[medication.id!] ?? ''}
-                                                                    onChange={event => setScheduleTime(current => ({
-                                                                        ...current,
-                                                                        [medication.id!]: event.target.value,
-                                                                    }))}
-                                                                    aria-label="Dose time"
-                                                                />
+                                                                <div className="scored-input-wrap health-schedule-time-wrap">
+                                                                    <input
+                                                                        type="time"
+                                                                        className="scored-input"
+                                                                        value={scheduleTime[medication.id!] ?? ''}
+                                                                        onChange={event => setScheduleTime(current => ({
+                                                                            ...current,
+                                                                            [medication.id!]: event.target.value,
+                                                                        }))}
+                                                                    />
+                                                                    <label className="scored-input-label">Dose time</label>
+                                                                </div>
                                                                 <div className="health-days">
                                                                     {WEEKDAYS.map(day => (
                                                                         <button
@@ -956,16 +958,19 @@ const HealthPage: React.FC = () => {
                                             </p>
                                         ) : (
                                             <div className="domain-inline-form">
-                                                <select
-                                                    className="form-control"
-                                                    value={adHocId}
-                                                    onChange={event => setAdHocId(event.target.value)}
-                                                >
-                                                    <option value="">Choose…</option>
-                                                    {medications.filter(med => med.is_active).map(med => (
-                                                        <option key={med.id} value={med.id}>{med.name}</option>
-                                                    ))}
-                                                </select>
+                                                <div className="scored-input-wrap domain-inline-field">
+                                                    <select
+                                                        className="scored-input"
+                                                        value={adHocId}
+                                                        onChange={event => setAdHocId(event.target.value)}
+                                                    >
+                                                        <option value="">Choose…</option>
+                                                        {medications.filter(med => med.is_active).map(med => (
+                                                            <option key={med.id} value={med.id}>{med.name}</option>
+                                                        ))}
+                                                    </select>
+                                                    <label className="scored-input-label">Medication</label>
+                                                </div>
                                                 <button
                                                     type="button"
                                                     className="btn-primary"

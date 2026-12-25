@@ -498,7 +498,7 @@ const NutritionPage: React.FC = () => {
                             </div>
                         </div>
 
-                        <div className="daily-log-form">
+                        <div className="daily-log-form domain-form-ui">
                             <div className="daily-log-main">
                                 <div className="card puzzle-card">
                                     <div className="card-header">
@@ -704,16 +704,16 @@ const NutritionPage: React.FC = () => {
                                         </div>
 
                                         <div className="grid grid-cols-2 gap-4">
-                                            <div>
-                                                <label className="form-label" htmlFor="nutrition-meal">Meal</label>
+                                            <div className="scored-input-wrap">
                                                 <select
                                                     id="nutrition-meal"
-                                                    className="form-control"
+                                                    className="scored-input"
                                                     value={draft.meal}
                                                     onChange={event => setDraft({ ...draft, meal: event.target.value as FoodMeal })}
                                                 >
                                                     {MEALS.map(meal => <option key={meal.id} value={meal.id}>{meal.label}</option>)}
                                                 </select>
+                                                <label className="scored-input-label" htmlFor="nutrition-meal">Meal</label>
                                             </div>
                                             <div className="scored-input-wrap">
                                                 <input

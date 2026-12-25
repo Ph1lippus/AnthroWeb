@@ -17301,7 +17301,7 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .health-schedule-time { font-variant-numeric: tabular-nums; color: var(--color-primary); }
 .health-schedule-days { color: var(--text-muted); font-size: 0.7rem; letter-spacing: 0.08em; }
 .health-schedule-form { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
-.health-schedule-form .form-control { width: auto; }
+.health-schedule-form .health-schedule-time-wrap { width: 6.5rem; margin-bottom: 0; }
 .health-days { display: flex; gap: 0.2rem; }
 .health-pain-list { list-style: none; display: flex; flex-direction: column; gap: 0.55rem; }
 .health-pain { padding: 0.55rem 0.6rem; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.06); }
@@ -17318,7 +17318,6 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .health-med-head { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
 .health-med-name { font-size: 0.84rem; font-weight: 600; color: var(--color-light); }
 .health-med-dose { font-size: 0.7rem; color: var(--text-muted); margin-right: auto; }
-.health-med .health-schedule-form .form-control { width: 6.5rem; }
 @media (max-width: 560px) {
   .health-page-intro { align-items: flex-start; padding: 0.8rem; }
   .health-page-intro__icon { width: 2.2rem; height: 2.2rem; }
@@ -17478,12 +17477,13 @@ body.topbar-visible .ambient-bar { top: 36px; }
 }
 .money-category-form .btn-primary,
 .money-category-form .btn-secondary { align-self: flex-end; }
-/* Money page buttons: one shared size and pill shape. Colour carries the
-   meaning -- solid green for the form's commit action, neutral for Clear,
-   Cancel and utility actions, red for delete. */
-.money-section .btn-primary,
-.money-section .btn-secondary,
-.money-section .book-action-btn {
+/* Money, Nutrition and Health share one button size and pill shape. Colour
+   carries the meaning -- solid green for the form's commit action, neutral for
+   Clear, Cancel and utility actions, red for delete. */
+.domain-form-ui .btn-primary,
+.domain-form-ui .btn-secondary,
+.domain-form-ui .book-action-btn,
+.domain-form-ui .domain-icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -17502,50 +17502,50 @@ body.topbar-visible .ambient-bar { top: 36px; }
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
 }
-.money-section .book-action-btn {
+.domain-form-ui :is(.book-action-btn, .domain-icon-btn) {
   width: 2.25rem;
   padding: 0;
 }
-.money-section .btn-primary {
+.domain-form-ui .btn-primary {
   background: var(--color-primary);
   border-color: transparent;
   color: #000000;
 }
-.money-section .btn-secondary {
+.domain-form-ui .btn-secondary {
   background: #ffffff0a;
   color: var(--color-light);
 }
-.money-section .btn-primary:hover:not(:disabled),
-.money-section .btn-primary:focus-visible:not(:disabled) {
+.domain-form-ui .btn-primary:hover:not(:disabled),
+.domain-form-ui .btn-primary:focus-visible:not(:disabled) {
   background: var(--color-primary-dark);
   border-color: transparent;
   color: #000000;
 }
-.money-section .btn-secondary:hover:not(:disabled),
-.money-section .btn-secondary:focus-visible:not(:disabled) {
+.domain-form-ui .btn-secondary:hover:not(:disabled),
+.domain-form-ui .btn-secondary:focus-visible:not(:disabled) {
   background: #ffffff18;
   border-color: rgba(255, 255, 255, 0.3);
   color: var(--color-light);
 }
-.money-section .book-action-btn--danger {
+.domain-form-ui :is(.book-action-btn--danger, .domain-icon-btn--danger) {
   background: var(--color-danger-dark);
   border-color: rgba(230, 61, 89, 0.35);
   color: #ff6b70;
 }
-.money-section .book-action-btn--danger:hover:not(:disabled),
-.money-section .book-action-btn--danger:focus-visible:not(:disabled) {
+.domain-form-ui :is(.book-action-btn--danger, .domain-icon-btn--danger):hover:not(:disabled),
+.domain-form-ui :is(.book-action-btn--danger, .domain-icon-btn--danger):focus-visible:not(:disabled) {
   background: var(--color-danger);
   border-color: var(--color-danger);
   color: #ffffff;
 }
-.money-section :is(.btn-primary, .btn-secondary, .book-action-btn):disabled {
+.domain-form-ui :is(.btn-primary, .btn-secondary, .book-action-btn, .domain-icon-btn):disabled {
   opacity: 0.5;
   cursor: default;
 }
-/* Money page fields all share the .scored-input shell and floating label: no
-   separate caption above selects or date inputs, and identical padding/height
-   to the text inputs next to them. */
-.money-section select.scored-input {
+/* Selects and date/time inputs share the .scored-input shell and floating
+   label: no separate caption above them, and identical padding/height to the
+   text inputs next to them. */
+.domain-form-ui select.scored-input {
   appearance: none;
   -webkit-appearance: none;
   padding-right: 2.5rem;
@@ -17554,17 +17554,17 @@ body.topbar-visible .ambient-bar { top: 36px; }
   background-position: right 0.75rem center;
   cursor: pointer;
 }
-.money-section .scored-input-wrap > select.scored-input + .scored-input-label,
-.money-section .scored-input-wrap > input[type="date"].scored-input + .scored-input-label {
+.domain-form-ui .scored-input-wrap > :is(select, input[type="date"], input[type="time"]).scored-input + .scored-input-label {
   top: 0.2rem;
   transform: translateY(0);
   font-size: 0.6rem;
   letter-spacing: 0.3px;
   margin-bottom: 0;
 }
+.domain-form-ui .domain-inline-form .domain-inline-field { flex: 1 1 9rem; margin-bottom: 0; }
 .money-section .scored-input-wrap--wide { grid-column: span 2; }
 @media (max-width: 560px) { .money-section .scored-input-wrap--wide { grid-column: span 1; } }
-.money-section .grid.grid-cols-2 { gap: 0.75rem; }
+.domain-form-ui .grid.grid-cols-2 { gap: 0.75rem; }
 /* Investments tab: holdings take the full card width, with latest prices
    stacked underneath. */
 .money-section .money-investments-puzzle { grid-template-columns: 1fr; }

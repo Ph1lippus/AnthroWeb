@@ -111,6 +111,10 @@ const MoneyPage: React.FC = () => {
         }, 0),
         [holdings, prices],
     );
+    const holdingsCost = useMemo(
+        () => holdings.reduce((sum, holding) => sum + holdingCost(holding), 0),
+        [holdings],
+    );
 
     const refresh = async () => {
         await Promise.all([
@@ -430,7 +434,7 @@ const MoneyPage: React.FC = () => {
                             </div>
                         </div>
 
-                        <div className="daily-log-form">
+                        <div className="daily-log-form domain-form-ui">
                             <div className="daily-log-main">
                                 <div className="daily-log-daynav money-tabs-row">
                                     <div className="tabs" role="tablist" aria-label="Money sections">
@@ -528,9 +532,15 @@ const MoneyPage: React.FC = () => {
                                                             {money(holdingsValue, currency)}
                                                         </span>
                                                         <span className="domain-hint">
-                                                            {holdings.reduce((sum, holding) => sum + holdingCost(holding), 0) > 0
-                                                                ? `cost ${money(holdings.reduce((sum, holding) => sum + holdingCost(holding), 0), currency)}`
-                                                                : 'no cost basis entered'}
+                                                            {holdingsCost > 0 ? (
+                                                                <>
+                                                                    cost {money(holdingsCost, currency)}{' '}
+                                                                    <span className={holdingsValue - holdingsCost >= 0 ? 'money-gain' : 'money-loss'}>
+                                                                        {holdingsValue - holdingsCost >= 0 ? '+' : ''}
+                                                                        {money(holdingsValue - holdingsCost, currency)}
+                                                                    </span>
+                                                                </>
+                                                            ) : 'no cost basis entered'}
                                                         </span>
                                                     </div>
                                                     {holdings.length === 0 && (
