@@ -6,6 +6,7 @@ import {
     Plus, Rows3, Star, Trash2, X,
 } from 'lucide-react';
 import Title from '../Components/Title';
+import ConfirmModal from '../Components/ConfirmModal';
 import ScoreCard from '../Components/DailyLog/ScoreCard';
 import type { BreakdownGroup } from '../Components/DailyLog/BreakdownPanel';
 import { addDays, formatDayLabel, isDateString, todayString } from '../utils/dates';
@@ -145,7 +146,7 @@ const NutritionPage: React.FC = () => {
         return param && isDateString(param) ? param : today;
     });
     const queryClient = useQueryClient();
-    const { showConfirm, closeConfirm } = useConfirmModal();
+    const { showConfirm } = useConfirmModal();
     const { settings } = useUserSettings();
     const { foods, entries, totals, byMeal, isLoading } = useNutrition(date);
 
@@ -156,6 +157,7 @@ const NutritionPage: React.FC = () => {
         () => typeof window === 'undefined' || window.matchMedia('(min-width: 768px)').matches,
     );
 
+    const [pasteOpen, setPasteOpen] = useState(false);
     const [pasteText, setPasteText] = useState('');
     const [pasteError, setPasteError] = useState<string | null>(null);
 
@@ -345,6 +347,7 @@ const NutritionPage: React.FC = () => {
                 await saveFoodEntries(rows.map((row, index) => toFoodEntry(row, date, index) as FoodEntry));
                 setPasteText('');
                 setPasteError(null);
+                setPasteOpen(false);
                 await afterWrite();
                 return true;
             } finally {
@@ -376,6 +379,7 @@ const NutritionPage: React.FC = () => {
                 }));
                 setPasteText('');
                 setPasteError(null);
+                setPasteOpen(false);
                 await afterWrite();
                 return true;
             } finally {
@@ -389,52 +393,14 @@ const NutritionPage: React.FC = () => {
 
     const openPasteModal = () => {
         setPasteError(null);
-        showConfirm({
-            title: 'Paste a day',
-            confirmLabel: 'Add to day',
-            content: (
-                <div className="nutrition-paste-modal">
-                    <div className="nutrition-paste-example">
-                        <span className="nutrition-paste-example-title">How to write it</span>
-                        <div className="nutrition-paste-example-rows">
-                            <code>Breakfast</code>
-                            <span>meal heading (optional)</span>
-                            <code>Oats 80 g | 300 kcal | 12p | 55c | 6f</code>
-                            <span>one food per line: name, amount, macros</span>
-                            <code>Water 250 ml</code>
-                            <span>drinks hydrate automatically</span>
-                            <code>2000 kcal 150p 200c 70f</code>
-                            <span>whole-day totals instead of individual foods</span>
-                        </div>
-                        <p className="nutrition-paste-example-note">
-                            Optional: <code>fiber 6g</code> · <code>sugar: 12g</code> · <code>sodium 400mg</code>
-                        </p>
-                    </div>
-                    <textarea
-                        className="form-control nutrition-paste"
-                        value={pasteText}
-                        onChange={event => {
-                            setPasteText(event.target.value);
-                            setPasteError(null);
-                        }}
-                        onKeyDown={event => {
-                            if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
-                            event.preventDefault();
-                            void applyPaste().then(ok => { if (ok) closeConfirm(); });
-                        }}
-                        disabled={busy}
-                        aria-label="Paste a day"
-                        placeholder="Paste foods or day totals here…"
-                    />
-                    {pasteError && <p className="domain-error">{pasteError}</p>}
-                </div>
-            ),
-            onConfirm: () => applyPaste(),
-            onCancel: () => {
-                setPasteText('');
-                setPasteError(null);
-            },
-        });
+        setPasteOpen(true);
+    };
+
+    const closePasteModal = () => {
+        if (busy) return;
+        setPasteOpen(false);
+        setPasteText('');
+        setPasteError(null);
     };
 
     const isToday = date === today;
@@ -948,6 +914,54 @@ const NutritionPage: React.FC = () => {
                     </div>
                 </div>
             </div>
+
+            <ConfirmModal
+                open={pasteOpen}
+                title="Paste a day"
+                confirmLabel="Add to day"
+                cancelLabel="Cancel"
+                busy={busy}
+                onConfirm={() => { void applyPaste(); }}
+                onCancel={closePasteModal}
+                content={(
+                    <div className="nutrition-paste-modal">
+                        <div className="nutrition-paste-example">
+                            <span className="nutrition-paste-example-title">How to write it</span>
+                            <div className="nutrition-paste-example-rows">
+                                <code>Breakfast</code>
+                                <span>meal heading (optional)</span>
+                                <code>Oats 80 g | 300 kcal | 12p | 55c | 6f</code>
+                                <span>one food per line: name, amount, macros</span>
+                                <code>Water 250 ml</code>
+                                <span>drinks hydrate automatically</span>
+                                <code>2000 kcal 150p 200c 70f</code>
+                                <span>whole-day totals instead of individual foods</span>
+                            </div>
+                            <p className="nutrition-paste-example-note">
+                                Optional: <code>fiber 6g</code> • <code>sugar: 12g</code> • <code>sodium 400mg</code>
+                            </p>
+                        </div>
+                        <textarea
+                            className="form-control nutrition-paste"
+                            value={pasteText}
+                            onChange={event => {
+                                setPasteText(event.target.value);
+                                setPasteError(null);
+                            }}
+                            onKeyDown={event => {
+                                if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
+                                event.preventDefault();
+                                void applyPaste();
+                            }}
+                            disabled={busy}
+                            aria-label="Paste a day"
+                            placeholder="Paste foods or day totals here."
+                            autoFocus
+                        />
+                        {pasteError && <p className="domain-error">{pasteError}</p>}
+                    </div>
+                )}
+            />
         </>
     );
 };
