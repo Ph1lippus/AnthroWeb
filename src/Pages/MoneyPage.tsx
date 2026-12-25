@@ -1067,7 +1067,7 @@ const MoneyPage: React.FC = () => {
                                                         ))}
                                                         <button
                                                             type="button"
-                                                            className="btn-secondary"
+                                                            className="btn-primary"
                                                             onClick={() => void submitCategory()}
                                                             disabled={busy || !categoryName.trim()}
                                                         >
