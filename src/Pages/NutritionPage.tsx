@@ -505,6 +505,10 @@ const NutritionPage: React.FC = () => {
                                         <div className="nutrition-summary">
                                             <div className="nutrition-macros">
                                                 <div className="nutrition-macro">
+                                                    <span className="nutrition-macro-label">Calories</span>
+                                                    <span className="nutrition-macro-value">{Math.round(totals.calories)} kcal</span>
+                                                </div>
+                                                <div className="nutrition-macro">
                                                     <span className="nutrition-macro-label">Protein</span>
                                                     <span className="nutrition-macro-value">{Math.round(totals.protein)} g</span>
                                                 </div>
