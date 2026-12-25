@@ -744,7 +744,7 @@ const NutritionPage: React.FC = () => {
                                                     placeholder=" "
                                                 />
                                                 <label className="scored-input-label">
-                                                    Quantity <span className="scored-input-goal-inline">optional · default 1</span>
+                                                    Quantity <span className="scored-input-goal-inline">optional</span>
                                                 </label>
                                             </div>
                                         </div>

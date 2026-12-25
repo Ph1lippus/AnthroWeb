@@ -17102,7 +17102,7 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .nutrition-toolbar-actions .btn-secondary { display: inline-flex; align-items: center; gap: 0.35rem; }
 /* Day totals stays compact: kcal sits in the header, vertically centred with
    the title like the meal cards below, and every number shares one size. */
-.nutrition-totals-card .card-body { gap: 0.45rem; }
+.domain-form-ui .nutrition-totals-card .card-body { gap: 0.45rem; }
 .nutrition-summary {
   display: flex;
   align-items: center;
@@ -17610,6 +17610,12 @@ body.topbar-visible .ambient-bar { top: 36px; }
 }
 .domain-form-ui .domain-inline-form .domain-inline-field { flex: 1 1 9rem; margin-bottom: 0; }
 .domain-form-ui .card-header { align-items: center; }
+/* One gap everywhere in these forms: the wrapper's old bottom margin stacked
+   with the grid row gap, making rows taller than columns and single fields. */
+.domain-form-ui .card-body { gap: 0.75rem; }
+.domain-form-ui .scored-input-wrap { margin-bottom: 0; }
+.domain-form-ui .domain-picker { margin-top: 0; }
+.domain-form-ui .domain-actions { margin-top: 0; }
 .money-section .scored-input-wrap--wide { grid-column: span 2; }
 @media (max-width: 560px) { .money-section .scored-input-wrap--wide { grid-column: span 1; } }
 .domain-form-ui .grid.grid-cols-2 { gap: 0.75rem; }
