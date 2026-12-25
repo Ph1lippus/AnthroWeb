@@ -204,6 +204,17 @@ const MoneyPage: React.FC = () => {
         setBuyPriceText('');
     };
 
+    const selectBuyHolding = (id: string) => {
+        setBuyHoldingId(id);
+        const target = holdings.find(holding => holding.id === id);
+        const knownPrice = target
+            ? (target.price_source === 'manual'
+                ? target.manual_price
+                : latestPriceFor(prices, target.symbol)?.close)
+            : null;
+        setBuyPriceText(knownPrice != null && Number.isFinite(knownPrice) ? formatInputNumber(knownPrice) : '');
+    };
+
     const submitBuy = async () => {
         const price = Number(buyPriceText.replace(',', '.'));
         const unitsInput = Number(buyUnitsText.replace(',', '.'));
@@ -761,7 +772,7 @@ const MoneyPage: React.FC = () => {
                                                                         <button
                                                                             type="button"
                                                                             className="btn-secondary"
-                                                                            onClick={() => setBuyHoldingId(holding.id ?? '')}
+                                                                            onClick={() => selectBuyHolding(holding.id ?? '')}
                                                                             title={`Add a buy for ${holding.symbol}`}
                                                                         >
                                                                             Buy
@@ -1410,13 +1421,13 @@ const MoneyPage: React.FC = () => {
 
                                                 <div className="money-inline-form mt-4">
                                                     <p className="domain-hint" style={{ marginBottom: '0.75rem' }}>
-                                                        Select an investment (or click Buy on the left), enter buy price, then either units bought or amount spent. Quantity and average cost update automatically.
+                                                        Select an investment (or click Buy on the left). Buy price is prefilled with its latest known price — change it to the price you actually paid. Then enter amount spent (or units bought); quantity and average cost update automatically.
                                                     </p>
                                                     {field('Investment to buy', (
                                                         <select
                                                             className="scored-input"
                                                             value={buyHoldingId}
-                                                            onChange={event => setBuyHoldingId(event.target.value)}
+                                                            onChange={event => selectBuyHolding(event.target.value)}
                                                         >
                                                             <option value="">New investment (fields above)</option>
                                                             {holdings.map(holding => (
