@@ -60,6 +60,32 @@ const AmbientBar: React.FC = () => {
         return () => document.body.classList.remove('ambient-bar-visible');
     }, [ambientEnabled]);
 
+    const name = useMemo(() => {
+        const metadata = (user?.user_metadata ?? {}) as Record<string, unknown>;
+        const candidate = metadata.username ?? metadata.full_name ?? metadata.name
+            ?? user?.email?.split('@')[0] ?? '';
+        return String(candidate);
+    }, [user]);
+
+    // On phones the fixed ambient bar sits under the status bar / notch. Read its
+    // actual height (including safe-area padding) so content is pushed down by the
+    // real bar height, not a hard-coded 34px.
+    const hasNextAlert = !!(alerts ?? [])[0];
+    useEffect(() => {
+        if (!ambientEnabled) return;
+        const update = () => {
+            const bar = document.querySelector<HTMLElement>('.ambient-bar');
+            const height = bar ? Math.ceil(bar.getBoundingClientRect().height) : 34;
+            document.body.style.setProperty('--ambient-bar-height', `${height}px`);
+        };
+        update();
+        window.addEventListener('resize', update);
+        return () => {
+            window.removeEventListener('resize', update);
+            document.body.style.removeProperty('--ambient-bar-height');
+        };
+    }, [ambientEnabled, settings?.date_of_birth, location?.place, weather?.temperature, weather?.weatherCode, weather?.aqi, hasNextAlert, name]);
+
     const clock24h = settings?.clock_24h ?? true;
     const imperial = settings?.weather_units === 'imperial';
     const tempUnit = imperial ? '°F' : '°C';
@@ -73,12 +99,7 @@ const AmbientBar: React.FC = () => {
     });
     const date = now.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
 
-    const name = useMemo(() => {
-        const metadata = (user?.user_metadata ?? {}) as Record<string, unknown>;
-        const candidate = metadata.username ?? metadata.full_name ?? metadata.name
-            ?? user?.email?.split('@')[0] ?? '';
-        return String(candidate);
-    }, [user]);
+
 
     // A birthday is a date comparison, not a time one: the year in
     // `date_of_birth` is the birth year, not this year.
