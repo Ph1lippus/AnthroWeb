@@ -34,6 +34,7 @@ const MeasurementsPage = lazy(pageLoaders['/Measurements']);
 const BooksPage = lazy(pageLoaders['/Books']);
 const ReadingPage = lazy(pageLoaders['/Reading']);
 const NutritionPage = lazy(pageLoaders['/Nutrition']);
+const SavedFoodsPage = lazy(pageLoaders['/Nutrition/Saved-Foods']);
 const HealthPage = lazy(pageLoaders['/Health']);
 const MoneyPage = lazy(pageLoaders['/Money']);
 const WorkoutsPage = lazy(pageLoaders['/Workouts']);
@@ -279,6 +280,7 @@ const AuthenticatedApp: React.FC = () => {
                 <Route path="/Books" element={<ProtectedRoute><BooksPage /></ProtectedRoute>} />
                 <Route path="/Reading" element={<ProtectedRoute><ReadingPage /></ProtectedRoute>} />
                 <Route path="/Nutrition" element={<ProtectedRoute><NutritionPage /></ProtectedRoute>} />
+                <Route path="/Nutrition/Saved-Foods" element={<ProtectedRoute><SavedFoodsPage /></ProtectedRoute>} />
                 <Route path="/Health" element={<ProtectedRoute><HealthPage /></ProtectedRoute>} />
                 <Route path="/Money" element={<ProtectedRoute><MoneyPage /></ProtectedRoute>} />
                 <Route path="/Workouts" element={<ProtectedRoute><WorkoutsPage /></ProtectedRoute>} />

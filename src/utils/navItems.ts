@@ -153,6 +153,7 @@ const PAGE_TITLES: Record<string, string> = {
     '/Journal/Edit': 'Edit Entry',
     '/Mind-Charts': 'Mind Charts',
     '/Nutrition': 'Nutrition',
+    '/Nutrition/Saved-Foods': 'Saved Foods',
     '/Measurements': 'Measurements',
     '/Health': 'Health',
     '/Books': 'Books',

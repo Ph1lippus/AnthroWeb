@@ -17,6 +17,7 @@ export const pageLoaders: Record<string, PageLoader> = {
     '/Books': () => import('../Pages/BooksPage'),
     '/Reading': () => import('../Pages/ReadingPage'),
     '/Nutrition': () => import('../Pages/NutritionPage'),
+    '/Nutrition/Saved-Foods': () => import('../Pages/SavedFoodsPage'),
     '/Health': () => import('../Pages/HealthPage'),
     '/Money': () => import('../Pages/MoneyPage'),
     '/Workouts': () => import('../Pages/WorkoutsPage'),

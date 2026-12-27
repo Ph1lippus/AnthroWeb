@@ -143,5 +143,28 @@ check('logged sugar under limit scores 100',
 check('logged sodium at half limit scores above 50',
     (metricsLogged.find(m => m.key === 'sodium')?.score.score ?? 0) > 50);
 
+console.log('\n== hydration in the breakdown ==');
+const withDrink = nutritionMetricsFor(
+    { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, sodium: 0, hydration: 250 },
+    [entry({ name: 'Water', quantity: 250, unit: 'ml' })],
+    null,
+);
+const hydrationMetric = withDrink.find(m => m.key === 'hydration');
+check('a logged drink scores hydration', hydrationMetric?.score.logged === true && hydrationMetric?.value === 250);
+check('250 ml against the 2500 ml default goal scores 0', hydrationMetric?.score.score === 0);
+const fullGoal = nutritionMetricsFor(
+    { calories: 0, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, sodium: 0, hydration: 2500 },
+    [entry({ name: 'Water', quantity: 2500, unit: 'ml' })],
+    null,
+);
+check('hitting the hydration goal scores 100', fullGoal.find(m => m.key === 'hydration')?.score.score === 100);
+const dryDay = nutritionMetricsFor(
+    { calories: 300, protein: 0, carbs: 0, fat: 0, fiber: 0, sugar: 0, sodium: 0, hydration: 0 },
+    [entry({ name: 'Oats', quantity: 80, unit: 'g', calories: 300 })],
+    null,
+);
+check('a day with no fluid leaves hydration unlogged',
+    dryDay.find(m => m.key === 'hydration')?.score.logged === false);
+
 console.log(fail === 0 ? `\nALL PASS: ${pass} passed, 0 failed` : `\nFAILURES: ${pass} passed, ${fail} failed`);
 process.exit(fail === 0 ? 0 : 1);

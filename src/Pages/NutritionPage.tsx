@@ -1,9 +1,9 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
-    Calendar, CalendarCheck2, ChevronLeft, ChevronRight, ClipboardPaste,
-    Plus, Rows3, Star, Trash2, X,
+    BookMarked, Calendar, CalendarCheck2, ChevronLeft, ChevronRight,
+    ClipboardPaste, Minus, Plus, Trash2, X,
 } from 'lucide-react';
 import Title from '../Components/Title';
 import ConfirmModal from '../Components/ConfirmModal';
@@ -13,16 +13,19 @@ import { addDays, formatDayLabel, isDateString, todayString } from '../utils/dat
 import { useNutrition } from '../hooks/useNutrition';
 import { useUserSettings } from '../hooks/useUserSettings';
 import {
-    deleteFood, deleteFoodEntry, saveFood, saveFoodEntries, saveFoodEntry,
-    syncDailyLogFromFood,
+    deleteFoodEntry, saveFoodEntries, saveFoodEntry, syncDailyLogFromFood,
 } from '../services/nutritionService';
 import type { Food, FoodEntry, FoodMeal, NutritionTotals } from '../services/nutritionService';
 import { parseDayTotals, parseFoodPaste, toFoodEntry } from '../utils/nutritionParse';
-import { hydrationForEntry, volumeToMl } from '../utils/nutritionHydration';
 import {
-    NUTRITION_MACRO_KEYS, NUTRITION_QUALITY_KEYS, nutritionMetricsFor, nutritionScoreFor,
+    hydrationForEntry, normalizeUnit, VOLUME_UNIT_ML, volumeToMl,
+} from '../utils/nutritionHydration';
+import {
+    NUTRITION_CORE_KEYS, NUTRITION_QUALITY_KEYS, nutritionMetricsFor, nutritionScoreFor,
 } from '../utils/nutritionScore';
 import type { NutritionMetric } from '../utils/nutritionScore';
+import { NUTRIENT_FIELDS, fmt, num, str, withoutNulls } from '../utils/nutritionForm';
+import type { EntryDraft, NutrientFieldKey } from '../utils/nutritionForm';
 import { getScoreColor } from '../utils/dailyScoring';
 import type { ActiveGoals } from '../utils/dailyScoring';
 import { latestGoals, parseGoalHistory } from '../utils/goalHistory';
@@ -37,43 +40,6 @@ const MEALS: Array<{ id: FoodMeal; label: string }> = [
     { id: 'snack', label: 'Snacks' },
     { id: 'water', label: 'Hydration' },
 ];
-
-const NUTRIENT_FIELDS: Array<{ key: keyof EntryDraft; label: string; hint: string }> = [
-    { key: 'calories', label: 'Calories', hint: 'kcal · optional' },
-    { key: 'protein', label: 'Protein', hint: 'g · optional' },
-    { key: 'carbs', label: 'Carbs', hint: 'g · optional' },
-    { key: 'fat', label: 'Fat', hint: 'g · optional' },
-    { key: 'fiber', label: 'Fibre', hint: 'g · optional' },
-    { key: 'sugar', label: 'Sugar', hint: 'g · optional' },
-    { key: 'sodium', label: 'Sodium', hint: 'mg · optional' },
-];
-
-const num = (value: string): number | null => {
-    if (!value.trim()) return null;
-    const parsed = Number(value.replace(',', '.'));
-    return Number.isFinite(parsed) ? parsed : null;
-};
-
-const str = (value: number | null | undefined): string =>
-    value == null ? '' : String(value);
-
-const fmt = (value: number, digits = 0): string =>
-    value.toLocaleString(undefined, { maximumFractionDigits: digits, minimumFractionDigits: 0 });
-
-type EntryDraft = {
-    meal: FoodMeal;
-    name: string;
-    quantity: string;
-    unit: string;
-    calories: string;
-    protein: string;
-    carbs: string;
-    fat: string;
-    fiber: string;
-    sugar: string;
-    sodium: string;
-    hydration_ml: string;
-};
 
 const emptyDraft = (meal: FoodMeal = 'breakfast'): EntryDraft => ({
     meal, name: '', quantity: '1', unit: '',
@@ -96,7 +62,6 @@ const draftFromEntry = (entry: FoodEntry): EntryDraft => ({
     hydration_ml: str(entry.hydration_ml),
 });
 
-
 const MacroBar: React.FC<{ totals: NutritionTotals }> = ({ totals }) => {
     const proteinKcal = totals.protein * 4;
     const carbsKcal = totals.carbs * 4;
@@ -112,23 +77,19 @@ const MacroBar: React.FC<{ totals: NutritionTotals }> = ({ totals }) => {
     );
 };
 
+/** The breakdown shows scores only; the actual kcal/macro numbers live in Day totals. */
 const chipFor = (metric: NutritionMetric) => {
     if (metric.value == null || !metric.score.logged) {
         return { key: metric.key, label: metric.label, value: '-', tone: 'missing' as const };
     }
-    const color = getScoreColor(metric.score.score);
     return {
         key: metric.key,
-        label: `${metric.label} ${fmt(metric.value, metric.digits)}${metric.unit === 'kcal' ? ' kcal' : ` ${metric.unit}`}`,
+        label: metric.label,
         value: String(metric.score.score),
         tone: 'value' as const,
-        color,
+        color: getScoreColor(metric.score.score),
     };
 };
-
-/** Inserts omit unknown optional columns rather than writing explicit nulls. */
-const withoutNulls = <T extends object>(row: T): T =>
-    Object.fromEntries(Object.entries(row).filter(([, value]) => value != null)) as T;
 
 const loggedCount = (metrics: NutritionMetric[]): number =>
     metrics.filter(metric => metric.score.logged).length;
@@ -137,6 +98,8 @@ const loggedCount = (metrics: NutritionMetric[]): number =>
  * "not logged" instead of showing a misleading 0. */
 const valueOf = (metrics: NutritionMetric[], key: NutritionMetric['key']): number | null =>
     metrics.find(metric => metric.key === key)?.value ?? null;
+
+const roundScaled = (value: number): number => Math.round(value * 100) / 100;
 
 const NutritionPage: React.FC = () => {
     const today = todayString();
@@ -152,21 +115,27 @@ const NutritionPage: React.FC = () => {
 
     const [draft, setDraft] = useState<EntryDraft>(emptyDraft());
     const [editingId, setEditingId] = useState<string | null>(null);
+    const [selectedFoodId, setSelectedFoodId] = useState<string | null>(null);
+    const [searchFocused, setSearchFocused] = useState(false);
     const [busy, setBusy] = useState(false);
-    const [breakdownOpen, setBreakdownOpen] = useState(
-        () => typeof window === 'undefined' || window.matchMedia('(min-width: 768px)').matches,
-    );
+    const searchRef = useRef<HTMLDivElement>(null);
 
     const [pasteOpen, setPasteOpen] = useState(false);
     const [pasteText, setPasteText] = useState('');
     const [pasteError, setPasteError] = useState<string | null>(null);
 
-    const [libraryOpen, setLibraryOpen] = useState(false);
-    const [foodDraft, setFoodDraft] = useState<Food>({
-        name: '', serving_amount: 100, serving_unit: 'g', is_favorite: false,
-    });
-
     useBootHold(isLoading);
+
+    useEffect(() => {
+        if (!searchFocused) return;
+        const onPointerDown = (event: MouseEvent) => {
+            if (searchRef.current && !searchRef.current.contains(event.target as Node)) {
+                setSearchFocused(false);
+            }
+        };
+        document.addEventListener('mousedown', onPointerDown);
+        return () => document.removeEventListener('mousedown', onPointerDown);
+    }, [searchFocused]);
 
     const goals = useMemo(
         () => latestGoals(
@@ -183,14 +152,14 @@ const NutritionPage: React.FC = () => {
     const score = useMemo(() => nutritionScoreFor(metrics), [metrics]);
 
     const groups = useMemo<BreakdownGroup[]>(() => {
-        const macroMetrics = metrics.filter(metric => NUTRITION_MACRO_KEYS.includes(metric.key));
+        const coreMetrics = metrics.filter(metric => NUTRITION_CORE_KEYS.includes(metric.key));
         const qualityMetrics = metrics.filter(metric => NUTRITION_QUALITY_KEYS.includes(metric.key));
         return [
             {
                 key: 'macros',
-                title: 'Macros',
-                count: `${loggedCount(macroMetrics)}/${macroMetrics.length}`,
-                chips: macroMetrics.map(chipFor),
+                title: 'Macros & hydration',
+                count: `${loggedCount(coreMetrics)}/${coreMetrics.length}`,
+                chips: coreMetrics.map(chipFor),
             },
             {
                 key: 'quality',
@@ -208,6 +177,12 @@ const NutritionPage: React.FC = () => {
         [date],
     );
 
+    const matchingFoods = useMemo(() => {
+        const query = draft.name.trim().toLowerCase();
+        if (!query || selectedFoodId) return [];
+        return foods.filter(food => food.name.toLowerCase().includes(query));
+    }, [foods, draft.name, selectedFoodId]);
+
     const invalidate = useCallback(async () => {
         await queryClient.invalidateQueries({ queryKey: queryKeys.foodEntriesRoot });
         await queryClient.invalidateQueries({ queryKey: queryKeys.dailyLogs });
@@ -220,11 +195,15 @@ const NutritionPage: React.FC = () => {
 
     const resetDraft = () => {
         setEditingId(null);
+        setSelectedFoodId(null);
+        setSearchFocused(false);
         setDraft(emptyDraft());
     };
 
     const openNew = (meal: FoodMeal) => {
         setEditingId(null);
+        setSelectedFoodId(null);
+        setSearchFocused(false);
         setDraft({
             ...emptyDraft(meal),
             name: meal === 'water' ? 'Water' : '',
@@ -236,39 +215,118 @@ const NutritionPage: React.FC = () => {
     const openEdit = (entry: FoodEntry) => {
         if (!entry.id) return;
         setEditingId(entry.id);
+        setSelectedFoodId(entry.food_id ?? null);
+        setSearchFocused(false);
         setDraft(draftFromEntry(entry));
     };
 
+    const applySavedFood = (food: Food) => {
+        setSelectedFoodId(food.id ?? null);
+        setSearchFocused(false);
+        setDraft(current => ({
+            ...current,
+            name: food.name,
+            quantity: String(food.serving_amount || 1),
+            unit: food.serving_unit,
+            hydration_ml: str(food.hydration_ml ?? volumeToMl(food.serving_amount, food.serving_unit)),
+            calories: str(food.calories),
+            protein: str(food.protein),
+            carbs: str(food.carbs),
+            fat: str(food.fat),
+            fiber: str(food.fiber),
+            sugar: str(food.sugar),
+            sodium: str(food.sodium),
+        }));
+    };
 
+    const payloadFor = (source: EntryDraft, id: string | null, preserveMeta = false): FoodEntry => {
+        const existing = id ? entries.find(entry => entry.id === id) : undefined;
+        return {
+            ...(id ? { id } : {}),
+            log_date: date,
+            meal: source.meal,
+            name: source.name.trim(),
+            quantity: num(source.quantity) ?? 1,
+            unit: source.unit.trim() || (source.meal === 'water' ? 'ml' : null),
+            calories: num(source.calories),
+            protein: num(source.protein),
+            carbs: num(source.carbs),
+            fat: num(source.fat),
+            fiber: num(source.fiber),
+            sugar: num(source.sugar),
+            sodium: num(source.sodium),
+            hydration_ml: num(source.hydration_ml),
+            food_id: preserveMeta ? selectedFoodId ?? existing?.food_id ?? null : selectedFoodId,
+            source: preserveMeta
+                ? existing?.source ?? 'manual'
+                : selectedFoodId ? 'saved' : 'manual',
+            sort_order: existing?.sort_order ?? entries.length,
+        };
+    };
 
     const submitEntry = async () => {
         if (!draft.name.trim() || busy) return;
         setBusy(true);
         try {
-            const payload: FoodEntry = {
-                ...(editingId ? { id: editingId } : {}),
-                log_date: date,
-                meal: draft.meal,
-                name: draft.name.trim(),
-                quantity: num(draft.quantity) ?? 1,
-                unit: draft.unit.trim() || (draft.meal === 'water' ? 'ml' : null),
-                calories: num(draft.calories),
-                protein: num(draft.protein),
-                carbs: num(draft.carbs),
-                fat: num(draft.fat),
-                fiber: num(draft.fiber),
-                sugar: num(draft.sugar),
-                sodium: num(draft.sodium),
-                hydration_ml: num(draft.hydration_ml),
-                source: 'manual',
-                sort_order: entries.length,
-            };
+            const payload = payloadFor(draft, editingId);
             // An update sends nulls to clear fields; an insert leaves them out.
             await saveFoodEntry(editingId ? payload : withoutNulls(payload));
             resetDraft();
             await afterWrite();
         } finally {
             setBusy(false);
+        }
+    };
+
+    /** One serving of a linked saved food, 50 g/ml for a typed volume or weight,
+     *  or 1 for everything else. */
+    const quantityStep = useMemo(() => {
+        const linked = selectedFoodId ? foods.find(food => food.id === selectedFoodId) : undefined;
+        if (linked && linked.serving_amount > 0
+            && normalizeUnit(linked.serving_unit) === normalizeUnit(draft.unit)) {
+            return linked.serving_amount;
+        }
+        const unit = normalizeUnit(draft.unit);
+        if (VOLUME_UNIT_ML[unit] || unit === 'g' || unit === 'gram' || unit === 'grams') return 50;
+        return 1;
+    }, [selectedFoodId, foods, draft.unit]);
+
+    /** A linked saved food has per-serving values, so stepping its quantity
+     * scales the nutrients and hydration with it. A custom item's values were
+     * typed by hand, so stepping only changes the quantity and leaves them as
+     * entered -- the user can still adjust any value manually. */
+    const stepQuantity = async (delta: number) => {
+        if (busy) return;
+        const currentQty = num(draft.quantity) ?? 1;
+        const nextQty = currentQty + delta * quantityStep;
+        if (nextQty <= 0) return;
+        const next: EntryDraft = {
+            ...draft,
+            quantity: String(roundScaled(nextQty)),
+        };
+        if (selectedFoodId) {
+            const factor = nextQty / currentQty;
+            const scale = (value: string): string => {
+                if (!value.trim()) return value;
+                const parsed = num(value);
+                return parsed == null ? value : String(roundScaled(parsed * factor));
+            };
+            next.hydration_ml = scale(draft.hydration_ml);
+            for (const field of NUTRIENT_FIELDS) {
+                next[field.key] = scale(draft[field.key]);
+            }
+        }
+        setDraft(next);
+        // While editing an existing entry, commit the new quantity straight away
+        // so the meal list, Day totals and breakdown stay in sync.
+        if (editingId && draft.name.trim()) {
+            setBusy(true);
+            try {
+                await saveFoodEntry(payloadFor(next, editingId, true));
+                await afterWrite();
+            } finally {
+                setBusy(false);
+            }
         }
     };
 
@@ -282,55 +340,6 @@ const NutritionPage: React.FC = () => {
             onConfirm: async () => {
                 await deleteFoodEntry(entry.id!);
                 await afterWrite();
-            },
-            onCancel: () => undefined,
-        });
-    };
-
-    const addSavedFood = async (food: Food, meal: FoodMeal) => {
-        await saveFoodEntry(withoutNulls({
-            log_date: date,
-            meal,
-            food_id: food.id ?? null,
-            name: food.name,
-            quantity: 1,
-            unit: food.serving_unit,
-            calories: food.calories ?? null,
-            protein: food.protein ?? null,
-            carbs: food.carbs ?? null,
-            fat: food.fat ?? null,
-            fiber: food.fiber ?? null,
-            sugar: food.sugar ?? null,
-            sodium: food.sodium ?? null,
-            hydration_ml: food.hydration_ml ?? volumeToMl(food.serving_amount, food.serving_unit),
-            source: 'saved',
-            sort_order: entries.length,
-        }));
-        await afterWrite();
-    };
-
-    const submitFood = async () => {
-        if (!foodDraft.name.trim() || busy) return;
-        setBusy(true);
-        try {
-            await saveFood({ ...foodDraft, name: foodDraft.name.trim() });
-            setFoodDraft({ name: '', serving_amount: 100, serving_unit: 'g', is_favorite: false });
-            await queryClient.invalidateQueries({ queryKey: queryKeys.foods });
-        } finally {
-            setBusy(false);
-        }
-    };
-
-    const removeFood = (food: Food) => {
-        if (!food.id) return;
-        showConfirm({
-            title: 'Delete saved food?',
-            description: 'Entries already logged keep their numbers; only the template is removed.',
-            confirmLabel: 'Delete',
-            danger: true,
-            onConfirm: async () => {
-                await deleteFood(food.id!);
-                await queryClient.invalidateQueries({ queryKey: queryKeys.foods });
             },
             onCancel: () => undefined,
         });
@@ -404,26 +413,33 @@ const NutritionPage: React.FC = () => {
     };
 
     const isToday = date === today;
+    const savedFoodsHref = `/Nutrition/Saved-Foods${isToday ? '' : `?date=${date}`}`;
+
+    const nutrientWrap = (key: NutrientFieldKey) => {
+        const field = NUTRIENT_FIELDS.find(item => item.key === key)!;
+        return (
+            <div className="scored-input-wrap" key={key}>
+                <input
+                    className="scored-input"
+                    inputMode="decimal"
+                    value={draft[key]}
+                    onChange={event => setDraft({ ...draft, [key]: event.target.value })}
+                    placeholder=" "
+                />
+                <label className="scored-input-label">{field.label}</label>
+            </div>
+        );
+    };
 
     return (
         <>
             <Title title="Nutrition" />
             <div className="daily-logs-page-wrapper">
                 <div className="dashboard-section daily-logs-section">
-                    <div className="daily-logs-card">
+                    <div className="daily-logs-card nutrition-card">
                         <div className="daily-log-score-col">
                             <div className="daily-score-daynav">
                                 <div className="daily-log-daynav">
-                                    <button
-                                        type="button"
-                                        className={`daily-log-daynav-btn${breakdownOpen ? ' daily-log-daynav-btn--on' : ''}`}
-                                        onClick={() => setBreakdownOpen(open => !open)}
-                                        data-tip={breakdownOpen ? 'Hide breakdown' : 'Show breakdown'}
-                                        aria-label={breakdownOpen ? 'Hide breakdown' : 'Show breakdown'}
-                                        aria-pressed={breakdownOpen}
-                                    >
-                                        <Rows3 size={14} aria-hidden="true" />
-                                    </button>
                                     <button
                                         type="button"
                                         className="daily-log-daynav-btn"
@@ -470,25 +486,213 @@ const NutritionPage: React.FC = () => {
                                             <CalendarCheck2 size={14} />
                                         </button>
                                     )}
+                                    <button
+                                        type="button"
+                                        className="daily-log-daynav-btn"
+                                        onClick={openPasteModal}
+                                        data-tip="Paste a day"
+                                        aria-label="Paste a day"
+                                    >
+                                        <ClipboardPaste size={14} aria-hidden="true" />
+                                    </button>
+                                    <Link
+                                        to={savedFoodsHref}
+                                        className="daily-log-daynav-btn"
+                                        data-tip="Saved foods"
+                                        aria-label="Saved foods"
+                                    >
+                                        <BookMarked size={14} aria-hidden="true" />
+                                    </Link>
                                 </div>
-                                <button
-                                    type="button"
-                                    className="nutrition-paste-open"
-                                    onClick={openPasteModal}
-                                >
-                                    <ClipboardPaste size={14} aria-hidden="true" /> Paste a day
-                                </button>
                             </div>
                             <ScoreCard
                                 score={score}
                                 dateLabel={dateLabel}
-                                expanded={breakdownOpen}
+                                expanded
                                 eyebrow="Nutrition"
                                 groups={groups}
                             />
+
+                            <div className="daily-log-form nutrition-add-form domain-form-ui">
+                                <div className="card puzzle-card nutrition-add-card">
+                                    <div className="card-header">
+                                        <h3 className="card-title">{editingId ? 'Edit food' : 'Add food'}</h3>
+                                        {editingId && (
+                                            <button
+                                                type="button"
+                                                className="book-action-btn"
+                                                style={{ marginLeft: 'auto' }}
+                                                onClick={resetDraft}
+                                                aria-label="Cancel edit"
+                                                data-tip="Cancel edit"
+                                            >
+                                                <X size={14} />
+                                            </button>
+                                        )}
+                                    </div>
+                                    <div className="card-body">
+                                        <div className="grid grid-cols-2 nutrition-fields-grid">
+                                            <div className="nutrition-food-search" ref={searchRef}>
+                                                <div className="scored-input-wrap">
+                                                    <input
+                                                        className="scored-input"
+                                                        value={draft.name}
+                                                        onChange={event => {
+                                                            setDraft({ ...draft, name: event.target.value });
+                                                            setSelectedFoodId(null);
+                                                            setSearchFocused(true);
+                                                        }}
+                                                        onFocus={() => setSearchFocused(true)}
+                                                        onKeyDown={event => {
+                                                            if (event.key === 'Escape') {
+                                                                setSearchFocused(false);
+                                                                return;
+                                                            }
+                                                            if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
+                                                            if (matchingFoods.length === 1) {
+                                                                event.preventDefault();
+                                                                applySavedFood(matchingFoods[0]);
+                                                            }
+                                                        }}
+                                                        placeholder=" "
+                                                        autoComplete="off"
+                                                        aria-label="Food — search saved foods"
+                                                    />
+                                                    <label className="scored-input-label">
+                                                        Food
+                                                        {matchingFoods.length === 1 && (
+                                                            <span className="scored-input-goal-inline">Enter to fill</span>
+                                                        )}
+                                                    </label>
+                                                </div>
+                                                {searchFocused && matchingFoods.length > 0 && (
+                                                    <div className="nutrition-food-results" role="listbox" aria-label="Saved foods">
+                                                        {matchingFoods.slice(0, 8).map(food => (
+                                                            <button
+                                                                key={food.id}
+                                                                type="button"
+                                                                role="option"
+                                                                aria-selected={false}
+                                                                className="nutrition-food-result"
+                                                                onClick={() => applySavedFood(food)}
+                                                            >
+                                                                <span className="nutrition-food-result-name">
+                                                                    {food.is_favorite && <span aria-label="Favourite">★</span>} {food.name}
+                                                                </span>
+                                                                <span className="nutrition-food-result-meta">
+                                                                    {food.serving_amount} {food.serving_unit} · {Math.round(food.calories ?? 0)} kcal
+                                                                </span>
+                                                            </button>
+                                                        ))}
+                                                    </div>
+                                                )}
+                                            </div>
+                                            <div className="scored-input-wrap nutrition-qty-control">
+                                                <input
+                                                    className="scored-input"
+                                                    inputMode="decimal"
+                                                    value={draft.quantity}
+                                                    onChange={event => setDraft({ ...draft, quantity: event.target.value })}
+                                                    placeholder=" "
+                                                    aria-label="Quantity"
+                                                />
+                                                <label className="scored-input-label">Quantity</label>
+                                                <div className="nutrition-qty-btns">
+                                                    <button
+                                                        type="button"
+                                                        className="domain-icon-btn nutrition-qty-btn"
+                                                        onClick={() => void stepQuantity(-1)}
+                                                        disabled={busy || (num(draft.quantity) ?? 1) - quantityStep <= 0}
+                                                        data-tip={selectedFoodId ? 'Decrease quantity & scale values' : 'Decrease quantity (values stay as entered)'}
+                                                        aria-label="Decrease quantity"
+                                                    >
+                                                        <Minus size={13} />
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="domain-icon-btn nutrition-qty-btn"
+                                                        onClick={() => void stepQuantity(1)}
+                                                        disabled={busy}
+                                                        data-tip={selectedFoodId ? 'Increase quantity & scale values' : 'Increase quantity (values stay as entered)'}
+                                                        aria-label="Increase quantity"
+                                                    >
+                                                        <Plus size={13} />
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            <div className="scored-input-wrap">
+                                                <select
+                                                    id="nutrition-meal"
+                                                    className="scored-input"
+                                                    value={draft.meal}
+                                                    onChange={event => setDraft({ ...draft, meal: event.target.value as FoodMeal })}
+                                                >
+                                                    {MEALS.map(meal => <option key={meal.id} value={meal.id}>{meal.label}</option>)}
+                                                </select>
+                                                <label className="scored-input-label" htmlFor="nutrition-meal">Meal</label>
+                                            </div>
+                                            <div className="scored-input-wrap">
+                                                <input
+                                                    className="scored-input"
+                                                    value={draft.unit}
+                                                    onChange={event => setDraft({ ...draft, unit: event.target.value })}
+                                                    placeholder=" "
+                                                />
+                                                <label className="scored-input-label">Unit</label>
+                                            </div>
+
+                                            <div className="scored-input-wrap">
+                                                <input
+                                                    className="scored-input"
+                                                    inputMode="decimal"
+                                                    value={draft.hydration_ml}
+                                                    onChange={event => setDraft({ ...draft, hydration_ml: event.target.value })}
+                                                    placeholder=" "
+                                                />
+                                                <label className="scored-input-label">Hydration (ml)</label>
+                                            </div>
+                                            {nutrientWrap('calories')}
+                                            {nutrientWrap('protein')}
+                                            {nutrientWrap('carbs')}
+                                            {nutrientWrap('fat')}
+                                            {nutrientWrap('fiber')}
+                                            {nutrientWrap('sugar')}
+                                            {nutrientWrap('sodium')}
+                                        </div>
+
+                                        {selectedFoodId && (
+                                            <div className="nutrition-selected-food">
+                                                <span>Saved food template</span>
+                                                <button
+                                                    type="button"
+                                                    className="nutrition-text-btn"
+                                                    onClick={() => {
+                                                        setSelectedFoodId(null);
+                                                        setSearchFocused(true);
+                                                    }}
+                                                >
+                                                    Change
+                                                </button>
+                                            </div>
+                                        )}
+
+                                        <div className="domain-actions">
+                                            <button type="button" className="btn-secondary" onClick={resetDraft}>Clear</button>
+                                            <button
+                                                type="button"
+                                                className="btn-primary"
+                                                onClick={() => void submitEntry()}
+                                                disabled={busy || !draft.name.trim()}
+                                            >
+                                                {editingId ? 'Save entry' : 'Add entry'}
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
-                        <div className="daily-log-form domain-form-ui">
+                        <div className="daily-log-form">
                             <div className="daily-log-main">
                                 <div className="card puzzle-card nutrition-totals-card">
                                     <div className="card-header">
@@ -576,6 +780,7 @@ const NutritionPage: React.FC = () => {
                                                                             type="button"
                                                                             className="nutrition-entry-main"
                                                                             onClick={() => openEdit(entry)}
+                                                                            data-tip="Edit quantity and values"
                                                                         >
                                                                             <span className="nutrition-entry-name">{entry.name}</span>
                                                                             <span className="nutrition-entry-meta">
@@ -634,6 +839,7 @@ const NutritionPage: React.FC = () => {
                                                                             type="button"
                                                                             className="nutrition-entry-main"
                                                                             onClick={() => openEdit(entry)}
+                                                                            data-tip="Edit quantity and values"
                                                                         >
                                                                             <span className="nutrition-entry-name">{entry.name}</span>
                                                                             <span className="nutrition-entry-meta">
@@ -658,259 +864,6 @@ const NutritionPage: React.FC = () => {
                                                 </div>
                                             );
                                         })}
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="daily-log-habits daily-log-col">
-                                <div className="card puzzle-card">
-                                    <div className="card-header">
-                                        <h3 className="card-title">{editingId ? 'Edit food' : 'Add food'}</h3>
-                                        {editingId && (
-                                            <button
-                                                type="button"
-                                                className="book-action-btn"
-                                                style={{ marginLeft: 'auto' }}
-                                                onClick={resetDraft}
-                                                aria-label="Cancel edit"
-                                            >
-                                                <X size={14} />
-                                            </button>
-                                        )}
-                                    </div>
-                                    <div className="card-body">
-                                        <div className="scored-input-wrap">
-                                            <input
-                                                className="scored-input"
-                                                value={draft.name}
-                                                onChange={event => setDraft({ ...draft, name: event.target.value })}
-                                                placeholder=" "
-                                                list="nutrition-saved-foods"
-                                            />
-                                            <label className="scored-input-label">Food</label>
-                                            <datalist id="nutrition-saved-foods">
-                                                {foods.map(food => <option key={food.id} value={food.name} />)}
-                                            </datalist>
-                                        </div>
-
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <div className="scored-input-wrap">
-                                                <select
-                                                    id="nutrition-meal"
-                                                    className="scored-input"
-                                                    value={draft.meal}
-                                                    onChange={event => setDraft({ ...draft, meal: event.target.value as FoodMeal })}
-                                                >
-                                                    {MEALS.map(meal => <option key={meal.id} value={meal.id}>{meal.label}</option>)}
-                                                </select>
-                                                <label className="scored-input-label" htmlFor="nutrition-meal">Meal</label>
-                                            </div>
-                                            <div className="scored-input-wrap">
-                                                <input
-                                                    className="scored-input"
-                                                    inputMode="decimal"
-                                                    value={draft.quantity}
-                                                    onChange={event => setDraft({ ...draft, quantity: event.target.value })}
-                                                    placeholder=" "
-                                                />
-                                                <label className="scored-input-label">
-                                                    Quantity <span className="scored-input-goal-inline">optional</span>
-                                                </label>
-                                            </div>
-                                        </div>
-
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <div className="scored-input-wrap">
-                                                <input
-                                                    className="scored-input"
-                                                    value={draft.unit}
-                                                    onChange={event => setDraft({ ...draft, unit: event.target.value })}
-                                                    placeholder=" "
-                                                />
-                                                <label className="scored-input-label">Unit <span className="scored-input-goal-inline">g / ml · optional</span></label>
-                                            </div>
-                                            <div className="scored-input-wrap">
-                                                <input
-                                                    className="scored-input"
-                                                    inputMode="decimal"
-                                                    value={draft.hydration_ml}
-                                                    onChange={event => setDraft({ ...draft, hydration_ml: event.target.value })}
-                                                    placeholder=" "
-                                                />
-                                                <label className="scored-input-label">Hydration <span className="scored-input-goal-inline">ml · auto (optional)</span></label>
-                                            </div>
-                                        </div>
-
-                                        <div className="grid grid-cols-2 gap-4">
-                                            {NUTRIENT_FIELDS.map(field => (
-                                                <div className="scored-input-wrap" key={String(field.key)}>
-                                                    <input
-                                                        className="scored-input"
-                                                        inputMode="decimal"
-                                                        value={String(draft[field.key])}
-                                                        onChange={event => setDraft({ ...draft, [field.key]: event.target.value })}
-                                                        placeholder=" "
-                                                    />
-                                                    <label className="scored-input-label">
-                                                        {field.label}
-                                                        <span className="scored-input-goal-inline">{field.hint}</span>
-                                                    </label>
-                                                </div>
-                                            ))}
-                                        </div>
-
-                                        <div className="domain-actions">
-                                            <button type="button" className="btn-secondary" onClick={resetDraft}>Clear</button>
-                                            <button
-                                                type="button"
-                                                className="btn-primary"
-                                                onClick={() => void submitEntry()}
-                                                disabled={busy || !draft.name.trim()}
-                                            >
-                                                {editingId ? 'Save entry' : 'Add entry'}
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div className="card puzzle-card">
-                                    <div className="card-header">
-                                        <h3 className="card-title">Saved foods</h3>
-                                        <button
-                                            type="button"
-                                            className="btn-secondary"
-                                            style={{ marginLeft: 'auto' }}
-                                            onClick={() => setLibraryOpen(open => !open)}
-                                        >
-                                            {libraryOpen ? 'Hide' : 'Manage'}
-                                        </button>
-                                    </div>
-                                    <div className="card-body">
-                                        <p className="domain-hint">
-                                            Your own reusable templates. A quick-add copies today's numbers into
-                                            the log; editing a template never rewrites a day already saved.
-                                        </p>
-                                        {foods.length === 0 && (
-                                            <p className="domain-empty">
-                                                No saved foods yet. Add one below and it appears here for one-click logging.
-                                            </p>
-                                        )}
-                                        <ul className="nutrition-lib">
-                                            {foods.map(food => (
-                                                <li key={food.id} className="nutrition-lib-item">
-                                                    <div>
-                                                        <span className="nutrition-lib-name">
-                                                            {food.is_favorite && <Star size={12} aria-label="Favourite" />} {food.name}
-                                                        </span>
-                                                        <span className="nutrition-lib-meta">
-                                                            {food.serving_amount} {food.serving_unit} · {Math.round(food.calories ?? 0)} kcal ·
-                                                            P {Math.round(food.protein ?? 0)} · C {Math.round(food.carbs ?? 0)} · F {Math.round(food.fat ?? 0)}
-                                                        </span>
-                                                    </div>
-                                                    <div className="nutrition-lib-actions">
-                                                        {MEALS.map(meal => (
-                                                            <button
-                                                                key={meal.id}
-                                                                type="button"
-                                                                className="domain-chip domain-chip--sm"
-                                                                onClick={() => void addSavedFood(food, meal.id)}
-                                                                data-tip={`Add to ${meal.label}`}
-                                                            >
-                                                                + {meal.label[0]}
-                                                            </button>
-                                                        ))}
-                                                        {libraryOpen && (
-                                                            <button
-                                                                type="button"
-                                                                className="domain-icon-btn domain-icon-btn--danger"
-                                                                onClick={() => removeFood(food)}
-                                                                aria-label={`Delete ${food.name}`}
-                                                            >
-                                                                <Trash2 size={14} />
-                                                            </button>
-                                                        )}
-                                                    </div>
-                                                </li>
-                                            ))}
-                                        </ul>
-
-                                        {libraryOpen && (
-                                            <div className="nutrition-food-form">
-                                                <div className="scored-input-wrap">
-                                                    <input
-                                                        className="scored-input"
-                                                        value={foodDraft.name}
-                                                        onChange={event => setFoodDraft({ ...foodDraft, name: event.target.value })}
-                                                        placeholder=" "
-                                                    />
-                                                    <label className="scored-input-label">Food name</label>
-                                                </div>
-                                                <div className="grid grid-cols-2 gap-4">
-                                                    <div className="scored-input-wrap">
-                                                        <input
-                                                            className="scored-input"
-                                                            inputMode="decimal"
-                                                            value={foodDraft.serving_amount}
-                                                            onChange={event => setFoodDraft({ ...foodDraft, serving_amount: Number(event.target.value) || 0 })}
-                                                            placeholder=" "
-                                                        />
-                                                        <label className="scored-input-label">Serving</label>
-                                                    </div>
-                                                    <div className="scored-input-wrap">
-                                                        <input
-                                                            className="scored-input"
-                                                            value={foodDraft.serving_unit}
-                                                            onChange={event => setFoodDraft({ ...foodDraft, serving_unit: event.target.value })}
-                                                            placeholder=" "
-                                                        />
-                                                        <label className="scored-input-label">Unit</label>
-                                                    </div>
-                                                    <div className="scored-input-wrap">
-                                                        <input
-                                                            className="scored-input"
-                                                            inputMode="decimal"
-                                                            value={foodDraft.hydration_ml == null ? '' : String(foodDraft.hydration_ml)}
-                                                            onChange={event => setFoodDraft({ ...foodDraft, hydration_ml: num(event.target.value) })}
-                                                            placeholder=" "
-                                                        />
-                                                        <label className="scored-input-label">Hydration <span className="scored-input-goal-inline">ml · auto (optional)</span></label>
-                                                    </div>
-                                                    {NUTRIENT_FIELDS.map(field => (
-                                                        <div className="scored-input-wrap" key={`food-${String(field.key)}`}>
-                                                            <input
-                                                                className="scored-input"
-                                                                inputMode="decimal"
-                                                                value={foodDraft[field.key as keyof Food] == null ? '' : String(foodDraft[field.key as keyof Food])}
-                                                                onChange={event => setFoodDraft({ ...foodDraft, [field.key]: num(event.target.value) })}
-                                                                placeholder=" "
-                                                            />
-                                                            <label className="scored-input-label">
-                                                                {field.label}
-                                                                <span className="scored-input-goal-inline">{field.hint}</span>
-                                                            </label>
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                                <div className="domain-actions">
-                                                    <label className="domain-check">
-                                                        <input
-                                                            type="checkbox"
-                                                            checked={foodDraft.is_favorite}
-                                                            onChange={event => setFoodDraft({ ...foodDraft, is_favorite: event.target.checked })}
-                                                        />
-                                                        Favourite
-                                                    </label>
-                                                    <button
-                                                        type="button"
-                                                        className="btn-primary"
-                                                        onClick={() => void submitFood()}
-                                                        disabled={busy || !foodDraft.name.trim()}
-                                                    >
-                                                        Save food
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        )}
                                     </div>
                                 </div>
                             </div>

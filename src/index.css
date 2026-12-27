@@ -17151,29 +17151,6 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .nutrition-lib-name { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.82rem; }
 .nutrition-lib-meta { font-size: 0.68rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .nutrition-lib-actions { display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; justify-content: flex-end; }
-.nutrition-food-form { margin-top: 0.8rem; padding-top: 0.8rem; border-top: 1px solid rgba(255, 255, 255, 0.07); }
-.nutrition-paste-open {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
-  height: 2.25rem;
-  padding: 0.55rem 1rem;
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: #ffffff0a;
-  color: var(--color-light);
-  font-family: var(--font-mono);
-  font-size: 0.82rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
-}
-.nutrition-paste-open:hover,
-.nutrition-paste-open:focus-visible {
-  background: #ffffff18;
-  border-color: rgba(255, 255, 255, 0.3);
-}
 .confirm-modal-card--content { max-width: 560px; text-align: left; }
 .confirm-modal-content { margin-bottom: 0.25rem; }
 .nutrition-paste-modal { display: flex; flex-direction: column; gap: 0.75rem; }
@@ -17207,6 +17184,27 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .nutrition-paste-example-note { margin-top: 0.55rem; font-size: 0.68rem; color: var(--text-muted); }
 .nutrition-paste-example-note code { font-family: var(--font-mono); color: var(--color-light); }
 .nutrition-paste { min-height: 8rem; resize: vertical; margin-top: 0; font-size: 0.78rem; }
+/* Saved foods lives on its own page, reached from the icon row above the
+   nutrition breakdown. */
+.saved-foods-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+.saved-foods-back { text-decoration: none; }
+.saved-foods-date { font-size: 0.72rem; color: var(--text-muted); }
+.saved-foods-layout {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  align-items: start;
+}
+@media (min-width: 960px) {
+  .saved-foods-layout { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
+}
 
 /* ---------- Health ---------- */
 /* Health reuses the Daily Log's three-track card. It gives the middle track the
@@ -17619,6 +17617,159 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .money-section .scored-input-wrap--wide { grid-column: span 2; }
 @media (max-width: 560px) { .money-section .scored-input-wrap--wide { grid-column: span 1; } }
 .domain-form-ui .grid.grid-cols-2 { gap: 0.75rem; }
+
+/* ---------- Nutrition layout & compact controls ---------- */
+/* Nutrition puts the Add food form under the breakdown in the first column and
+   gives everything else to the day totals and meal cards, so the meal cards are
+   no longer squeezed by a third column. */
+@media (min-width: 1280px) {
+  .daily-logs-card.nutrition-card {
+    grid-template-columns: minmax(0, 22rem) minmax(0, 1fr);
+    grid-template-areas: "score main";
+  }
+  .nutrition-card .daily-log-score-col {
+    grid-area: score;
+    /* Sticky was sized for the score card alone; with the form beneath it the
+       column is taller than the viewport. */
+    position: static;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .nutrition-card .daily-log-form { display: contents; }
+  .nutrition-card .daily-log-main { grid-area: main; }
+}
+/* Every add/delete icon on Nutrition matches the round daynav buttons above the
+   breakdown instead of the 2.25rem pill buttons used by Money and Health. */
+.nutrition-card :is(.book-action-btn, .domain-icon-btn) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  min-height: 1.9rem;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: #ffffff0a;
+  color: var(--color-light);
+  opacity: 0.75;
+  font-size: 0.72rem;
+  transition: background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+@media (min-width: 1280px) {
+  .nutrition-card :is(.book-action-btn, .domain-icon-btn) {
+    width: 1.6rem;
+    height: 1.6rem;
+    min-height: 1.6rem;
+  }
+}
+.nutrition-card :is(.book-action-btn, .domain-icon-btn):hover:not(:disabled),
+.nutrition-card :is(.book-action-btn, .domain-icon-btn):focus-visible:not(:disabled) {
+  background: var(--accent-bg);
+  color: var(--color-primary);
+  opacity: 1;
+}
+.nutrition-card :is(.book-action-btn--danger, .domain-icon-btn--danger) {
+  background: #ffffff0a;
+  border-color: transparent;
+  color: rgba(255, 255, 255, 0.65);
+}
+.nutrition-card :is(.book-action-btn--danger, .domain-icon-btn--danger):hover:not(:disabled),
+.nutrition-card :is(.book-action-btn--danger, .domain-icon-btn--danger):focus-visible:not(:disabled) {
+  background: var(--color-danger-dark);
+  color: #ff6b70;
+}
+.nutrition-card :is(.book-action-btn, .domain-icon-btn):disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+/* The Nutrition forms (Add/Edit food and New saved food) use the Daily Log
+   card's own field rhythm: 0.3rem between columns, 0.6rem between rows (from
+   .scored-input-wrap's margin), 42px inputs, and the same card-header /
+   card-body box. Food, Quantity and Food name each span the full row; every
+   other field pairs up in the two-column grid. The shared .domain-form-ui gaps
+   are overridden here so only these cards change. */
+.nutrition-add-card .card-body,
+.saved-foods-card .card-body { gap: 0; }
+.nutrition-add-card .grid.grid-cols-2,
+.saved-foods-card .grid.grid-cols-2 { column-gap: 0.3rem; row-gap: 0; }
+.nutrition-add-card .scored-input-wrap,
+.saved-foods-card .scored-input-wrap { margin-bottom: 0.6rem; }
+.nutrition-food-search,
+.nutrition-qty-control,
+.nutrition-food-name { grid-column: 1 / -1; }
+.nutrition-add-card .domain-actions,
+.saved-foods-card .domain-actions { margin-top: 0.15rem; }
+.nutrition-qty-control { position: relative; }
+.nutrition-qty-control .scored-input { padding-right: 4.2rem; }
+.nutrition-qty-btns {
+  position: absolute;
+  right: 0.4rem;
+  top: 50%;
+  transform: translateY(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+}
+.nutrition-qty-btn { flex-shrink: 0; }
+.nutrition-food-search { position: relative; margin-bottom: 0.6rem; }
+.nutrition-food-search .scored-input-wrap { margin-bottom: 0; }
+.nutrition-food-results {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  max-height: 14rem;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.3rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: #16161a;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+.nutrition-food-result {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.08rem;
+  padding: 0.4rem 0.55rem;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--color-light);
+  text-align: left;
+  cursor: pointer;
+}
+.nutrition-food-result:hover,
+.nutrition-food-result:focus-visible {
+  background: var(--accent-bg);
+  outline: none;
+}
+.nutrition-food-result-name { font-size: 0.76rem; }
+.nutrition-food-result-meta { font-size: 0.64rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.nutrition-selected-food {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: -0.2rem 0 0.6rem;
+  font-size: 0.66rem;
+  color: var(--text-muted);
+}
+.nutrition-text-btn {
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font-family: var(--font-mono);
+  font-size: 0.66rem;
+  cursor: pointer;
+  padding: 0;
+}
+.nutrition-text-btn:hover { text-decoration: underline; }
 /* Investments tab: holdings take the full card width, with latest prices
    stacked underneath. */
 .money-section .money-investments-puzzle { grid-template-columns: 1fr; }

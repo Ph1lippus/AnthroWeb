@@ -1,5 +1,6 @@
 import { calculateMetricScore } from './dailyScoring';
 import type { ActiveGoals, MetricScore } from './dailyScoring';
+import { hydrationForEntry } from './nutritionHydration';
 import type { FoodEntry, NutritionTotals } from '../services/nutritionService';
 
 /**
@@ -19,6 +20,7 @@ export type NutritionMetricKey =
     | 'protein'
     | 'carbs'
     | 'fat'
+    | 'hydration'
     | 'fiber'
     | 'sugar'
     | 'sodium';
@@ -73,7 +75,9 @@ const limitScore = (value: number, limit: number): number => {
     return Math.max(0, Math.round(100 - ((value - limit) / limit) * 100));
 };
 
-const present = (entries: FoodEntry[], key: NutritionMetricKey): boolean =>
+type EntryNutrientKey = Exclude<NutritionMetricKey, 'hydration'>;
+
+const present = (entries: FoodEntry[], key: EntryNutrientKey): boolean =>
     entries.some(entry => entry[key] != null);
 
 /**
@@ -131,11 +135,28 @@ export const nutritionMetricsFor = (
         };
     };
 
+    // Hydration is inferred from water and any volume-logged drink, so it counts
+    // as logged only when at least one entry actually contributed fluid.
+    const hydrationLogged = entries.some(entry => hydrationForEntry(entry) > 0);
+    const hydration = totals.hydration;
+    const hydrationScore = calculateMetricScore('water', String(hydration), { active_goals: resolved });
+
     return [
         macro('calories', 'Calories', 'kcal', 0),
         macro('protein', 'Protein', 'g', 0),
         macro('carbs', 'Carbs', 'g', 0),
         macro('fat', 'Fat', 'g', 0),
+        {
+            key: 'hydration',
+            label: 'Hydration',
+            unit: 'ml',
+            value: hydrationLogged ? hydration : null,
+            target: resolved.nutrition.water,
+            score: hydrationLogged
+                ? { score: hydrationScore.score, logged: true }
+                : { score: 0, logged: false },
+            digits: 0,
+        },
         extra('fiber', 'Fibre', 'g', 0, FIBER_TARGET, minimumScore),
         extra('sugar', 'Sugar', 'g', 0, SUGAR_LIMIT, limitScore),
         extra('sodium', 'Sodium', 'mg', 0, SODIUM_LIMIT, limitScore),
@@ -149,5 +170,7 @@ export const nutritionScoreFor = (metrics: NutritionMetric[]): number => {
     return Math.round(scored.reduce((sum, metric) => sum + metric.score.score, 0) / scored.length);
 };
 
-export const NUTRITION_MACRO_KEYS: NutritionMetricKey[] = ['calories', 'protein', 'carbs', 'fat'];
+export const NUTRITION_CORE_KEYS: NutritionMetricKey[] = [
+    'calories', 'protein', 'carbs', 'fat', 'hydration',
+];
 export const NUTRITION_QUALITY_KEYS: NutritionMetricKey[] = ['fiber', 'sugar', 'sodium'];
