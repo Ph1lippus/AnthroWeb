@@ -49,7 +49,8 @@ const ConfirmModal: React.FC<ConfirmModalProps> = ({
                         {description?.trim() ? description : 'Are you sure you want to continue?'}
                     </p>
                 )}
-                <div className="flex gap-2 w-full mt-4">
+                <div className="flex gap-2 w-full mt-4 justify-center items-center">
+
                     <button
                         type="button"
                         onClick={() => { if (!busy) onCancel(); }}

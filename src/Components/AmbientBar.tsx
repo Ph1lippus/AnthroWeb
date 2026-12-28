@@ -75,7 +75,6 @@ const AmbientBar: React.FC = () => {
     const time = now.toLocaleTimeString([], {
         hour: '2-digit',
         minute: '2-digit',
-        second: '2-digit',
         hour12: !clock24h,
     });
     const date = now.toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });

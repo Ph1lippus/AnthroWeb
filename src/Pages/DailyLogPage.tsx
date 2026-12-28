@@ -2001,8 +2001,8 @@ const [breakdownOpen, setBreakdownOpen] = useState(
                                             {habitCheckbox(projectWorkDone, 'project_work_done', setProjectWorkDone, 'projectWorkDone')}
 
                                             {projectWorkDone && (
-                                                <div className="border-t border-[rgba(255,255,255,0.1)] pt-2 mt-1">
-                                                    <p className="text-xs opacity-50 mb-2">Projects Worked On:</p>
+                                                <div className="pt-2 mt-1">
+                                                    <p className="text-xs opacity-60 mb-2">Projects Worked On:</p>
                                                     <div className="projects-checkbox-list">
                                                         {loadingProjects ? (
                                                             <p className="text-xs opacity-50">Loading projects...</p>

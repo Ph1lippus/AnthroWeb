@@ -206,6 +206,55 @@ const NutritionPage: React.FC = () => {
         if (next != null) setDraft(current => ({ ...current, [key]: next }));
     };
 
+    /** Manual quantity edits for a linked saved food should scale its nutrient
+     * values from the saved serving, so typing "180" for a 100 ml food gives
+     * 1.8x the values instead of leaving them stale. Custom (unlinked) items
+     * keep their hand-entered values. */
+    const handleQuantityChange = (value: string) => {
+        const next = decimalInput(value);
+        if (next == null) return;
+        const newQty = num(next);
+        setDraft(current => {
+            const updated = { ...current, quantity: next };
+            if (!selectedFoodId || newQty == null || newQty <= 0) return updated;
+
+            const linked = foods.find(food => food.id === selectedFoodId);
+            const oldQty = num(current.quantity);
+            const sameUnit = !!linked && normalizeUnit(linked.serving_unit) === normalizeUnit(current.unit);
+
+            if (linked && linked.serving_amount > 0 && sameUnit) {
+                const factor = newQty / linked.serving_amount;
+                const scaleFrom = (base: number | null | undefined): string => {
+                    if (base == null) return '';
+                    return String(roundScaled(base * factor));
+                };
+                updated.hydration_ml = scaleFrom(linked.hydration_ml ?? volumeToMl(linked.serving_amount, linked.serving_unit));
+                updated.calories = scaleFrom(linked.calories);
+                updated.protein = scaleFrom(linked.protein);
+                updated.carbs = scaleFrom(linked.carbs);
+                updated.fat = scaleFrom(linked.fat);
+                updated.fiber = scaleFrom(linked.fiber);
+                updated.sugar = scaleFrom(linked.sugar);
+                updated.sodium = scaleFrom(linked.sodium);
+                return updated;
+            }
+
+            // No matching base serving (or units differ): scale proportionally from the current values.
+            if (oldQty == null || oldQty <= 0) return updated;
+            const factor = newQty / oldQty;
+            const scale = (fieldValue: string): string => {
+                if (!fieldValue.trim()) return fieldValue;
+                const parsed = num(fieldValue);
+                return parsed == null ? fieldValue : String(roundScaled(parsed * factor));
+            };
+            updated.hydration_ml = scale(current.hydration_ml);
+            for (const field of NUTRIENT_FIELDS) {
+                updated[field.key] = scale(current[field.key]);
+            }
+            return updated;
+        });
+    };
+
     const openNew = (meal: FoodMeal) => {
         setEditingId(null);
         setSelectedFoodId(null);
@@ -214,7 +263,8 @@ const NutritionPage: React.FC = () => {
             ...emptyDraft(meal),
             name: meal === 'water' ? 'Water' : '',
             unit: meal === 'water' ? 'ml' : '',
-            quantity: meal === 'water' ? '250' : '1',
+            quantity: meal === 'water' ? '300' : '1',
+            hydration_ml: meal === 'water' ? '300' : '1',
         });
     };
 
@@ -598,7 +648,7 @@ const NutritionPage: React.FC = () => {
                                                     className="scored-input"
                                                     inputMode="decimal"
                                                     value={draft.quantity}
-                                                    onChange={event => updateDecimal('quantity', event.target.value)}
+                                                    onChange={event => handleQuantityChange(event.target.value)}
                                                     placeholder=" "
                                                     aria-label="Quantity"
                                                 />
@@ -735,16 +785,16 @@ const NutritionPage: React.FC = () => {
                                                     <span className="nutrition-macro-value">{valueOf(metrics, 'fiber') == null ? '—' : `${Math.round(valueOf(metrics, 'fiber')!)} g`}</span>
                                                 </div>
                                                 <div className="nutrition-macro">
-                                                    <span className="nutrition-macro-label">Water</span>
-                                                    <span className="nutrition-macro-value">{Math.round(totals.hydration)} ml</span>
-                                                </div>
-                                                <div className="nutrition-macro">
                                                     <span className="nutrition-macro-label">Sugar</span>
                                                     <span className="nutrition-macro-value">{valueOf(metrics, 'sugar') == null ? '—' : `${Math.round(valueOf(metrics, 'sugar')!)} g`}</span>
                                                 </div>
                                                 <div className="nutrition-macro">
                                                     <span className="nutrition-macro-label">Sodium</span>
                                                     <span className="nutrition-macro-value">{valueOf(metrics, 'sodium') == null ? '—' : `${fmt(valueOf(metrics, 'sodium')!)} mg`}</span>
+                                                </div>
+                                                <div className="nutrition-macro">
+                                                    <span className="nutrition-macro-label">Hydration</span>
+                                                    <span className="nutrition-macro-value">{Math.round(totals.hydration)} ml</span>
                                                 </div>
                                             </div>
                                         </div>
