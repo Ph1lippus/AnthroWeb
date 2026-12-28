@@ -1,10 +1,12 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, ChangeEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
     BookMarked, Calendar, CalendarCheck2, ChevronLeft, ChevronRight,
-    ClipboardPaste, Minus, Plus, Trash2, X,
+    ClipboardPaste, Minus, Plus, Trash2, X, Camera,
 } from 'lucide-react';
+import jsQR from 'jsqr';
+import { BarcodeScanner } from '@capacitor-community/barcode-scanner';
 import Title from '../Components/Title';
 import ConfirmModal from '../Components/ConfirmModal';
 import ScoreCard from '../Components/DailyLog/ScoreCard';
@@ -13,7 +15,7 @@ import { addDays, formatDayLabel, isDateString, todayString } from '../utils/dat
 import { useNutrition } from '../hooks/useNutrition';
 import { useUserSettings } from '../hooks/useUserSettings';
 import {
-    deleteFoodEntry, saveFoodEntries, saveFoodEntry, syncDailyLogFromFood,
+    deleteFoodEntry, saveFoodEntries, saveFoodEntry, syncDailyLogFromFood, fetchFoodByBarcode,
 } from '../services/nutritionService';
 import type { Food, FoodEntry, FoodMeal, NutritionTotals } from '../services/nutritionService';
 import { parseDayTotals, parseFoodPaste, toFoodEntry } from '../utils/nutritionParse';
@@ -119,6 +121,7 @@ const NutritionPage: React.FC = () => {
     const [searchFocused, setSearchFocused] = useState(false);
     const [busy, setBusy] = useState(false);
     const searchRef = useRef<HTMLDivElement>(null);
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     const [pasteOpen, setPasteOpen] = useState(false);
     const [pasteText, setPasteText] = useState('');
@@ -183,7 +186,78 @@ const NutritionPage: React.FC = () => {
         return foods.filter(food => food.name.toLowerCase().includes(query));
     }, [foods, draft.name, selectedFoodId]);
 
-    const invalidate = useCallback(async () => {
+    const startBarcodeScan = async () => {
+        try {
+            const status = await BarcodeScanner.checkPermission({ force: true });
+            if (!status.granted) return;
+
+            BarcodeScanner.hideBackground();
+            const result = await BarcodeScanner.startScan();
+            if (result.hasContent) {
+                await handleBarcode(result.content);
+            }
+        } catch (e) {
+            console.error(e);
+        } finally {
+            BarcodeScanner.showBackground();
+            BarcodeScanner.stopScan();
+        }
+    };
+
+    const handleFileUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            const img = new Image();
+            img.onload = () => {
+                const canvas = document.createElement('canvas');
+                canvas.width = img.width;
+                canvas.height = img.height;
+                const ctx = canvas.getContext('2d');
+                if (!ctx) return;
+                ctx.drawImage(img, 0, 0);
+                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                const code = jsQR(imageData.data, imageData.width, imageData.height);
+                if (code) {
+                    handleBarcode(code.data);
+                } else {
+                    alert('No barcode found in image.');
+                }
+            };
+            img.src = e.target?.result as string;
+        };
+        reader.readAsDataURL(file);
+    };
+
+    const handleBarcode = async (barcode: string) => {
+        setBusy(true);
+        try {
+            const food = await fetchFoodByBarcode(barcode);
+            if (food) {
+                setDraft(current => ({
+                    ...current,
+                    name: food.name,
+                    quantity: String(food.serving_amount),
+                    unit: food.serving_unit,
+                    calories: str(food.calories),
+                    protein: str(food.protein),
+                    carbs: str(food.carbs),
+                    fat: str(food.fat),
+                    fiber: str(food.fiber),
+                    sugar: str(food.sugar),
+                    sodium: str(food.sodium),
+                }));
+                setSelectedFoodId(food.id ?? null);
+            } else {
+                alert('Food not found.');
+            }
+        } finally {
+            setBusy(false);
+        }
+    };
+
         await queryClient.invalidateQueries({ queryKey: queryKeys.foodEntriesRoot });
         await queryClient.invalidateQueries({ queryKey: queryKeys.dailyLogs });
     }, [queryClient]);
@@ -620,6 +694,31 @@ const NutritionPage: React.FC = () => {
                                                             <span className="scored-input-goal-inline">Enter to fill</span>
                                                         )}
                                                     </label>
+                                                    <div className="nutrition-qty-btns">
+                                                        <button
+                                                            type="button"
+                                                            className="domain-icon-btn"
+                                                            onClick={startBarcodeScan}
+                                                            title="Scan barcode"
+                                                        >
+                                                            <Camera size={14} />
+                                                        </button>
+                                                        <input
+                                                            type="file"
+                                                            ref={fileInputRef}
+                                                            onChange={handleFileUpload}
+                                                            accept="image/*"
+                                                            style={{ display: 'none' }}
+                                                        />
+                                                        <button
+                                                            type="button"
+                                                            className="domain-icon-btn"
+                                                            onClick={() => fileInputRef.current?.click()}
+                                                            title="Upload barcode"
+                                                        >
+                                                            <ClipboardPaste size={14} />
+                                                        </button>
+                                                    </div>
                                                 </div>
                                                 {searchFocused && matchingFoods.length > 0 && (
                                                     <div className="nutrition-food-results" role="listbox" aria-label="Saved foods">

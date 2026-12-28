@@ -188,7 +188,42 @@ export const deleteFoodEntry = async (id: string): Promise<void> => {
     if (error) throw error;
 };
 
-const num = (value: number | null | undefined): number => Number(value) || 0;
+
+export const fetchFoodByBarcode = async (barcode: string): Promise<Food | null> => {
+    try {
+        const response = await fetch(`https://world.openfoodfacts.org/api/v0/product/${barcode}.json`);
+        const data = await response.json();
+
+        if (data.status !== 1) {
+            console.warn(`Barcode ${barcode} not found.`);
+            return null;
+        }
+
+        const product = data.product;
+        const nutrients = product.nutriments;
+
+        const food: Food = {
+            name: product.product_name || 'Unknown Food',
+            brand: product.brands,
+            serving_amount: 100,
+            serving_unit: 'g',
+            calories: nutrients?.['energy-kcal_100g'] || 0,
+            protein: nutrients?.['proteins_100g'] || 0,
+            carbs: nutrients?.['carbohydrates_100g'] || 0,
+            fat: nutrients?.['fat_100g'] || 0,
+            fiber: nutrients?.['fiber_100g'] || 0,
+            sugar: nutrients?.['sugars_100g'] || 0,
+            sodium: nutrients?.['sodium_100g'] || 0,
+            is_favorite: false,
+        };
+
+        return food;
+    } catch (error) {
+        console.error('Error fetching food by barcode:', error);
+        return null;
+    }
+};
+
 
 export const totalsFor = (entries: FoodEntry[]): NutritionTotals => {
     const totals = emptyTotals();
