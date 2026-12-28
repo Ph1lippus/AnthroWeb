@@ -258,6 +258,7 @@ const NutritionPage: React.FC = () => {
         }
     };
 
+    const invalidate = useCallback(async () => {
         await queryClient.invalidateQueries({ queryKey: queryKeys.foodEntriesRoot });
         await queryClient.invalidateQueries({ queryKey: queryKeys.dailyLogs });
     }, [queryClient]);
