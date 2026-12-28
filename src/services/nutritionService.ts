@@ -129,6 +129,8 @@ const cleanPayload = <T extends Record<string, unknown>>(
     return out;
 };
 
+const num = (value: number | null | undefined): number => Number(value) || 0;
+
 export const saveFood = async (food: Food): Promise<Food> => {
     const userId = await getCurrentUserId();
     if (!userId) throw new Error('No user found');
