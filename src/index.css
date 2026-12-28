@@ -17096,8 +17096,8 @@ body.topbar-visible .ambient-bar { top: 36px; }
   background: transparent;
   color: inherit;
   cursor: pointer;
-  padding: 0.3rem 0.2rem;
-  border-radius: 6px;
+  padding: 0.3rem 0.6rem;
+  border-radius: 16px;
 }
 .nutrition-entry-main:hover { background: rgba(255, 255, 255, 0.05); }
 .nutrition-entry-name { font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
