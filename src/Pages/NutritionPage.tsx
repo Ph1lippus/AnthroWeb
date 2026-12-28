@@ -6,7 +6,7 @@ import {
     ClipboardPaste, Minus, Plus, Trash2, X, Camera,
 } from 'lucide-react';
 import jsQR from 'jsqr';
-import { BarcodeScanner } from '@capacitor-community/barcode-scanner';
+import { BarcodeScanner } from '@capacitor/barcode-scanner';
 import Title from '../Components/Title';
 import ConfirmModal from '../Components/ConfirmModal';
 import ScoreCard from '../Components/DailyLog/ScoreCard';
