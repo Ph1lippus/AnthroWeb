@@ -689,7 +689,7 @@ const NoteEditor = forwardRef<NoteEditorHandle, NoteEditorProps>(function NoteEd
             middleware: [
                 {
                     name: 'centreOnFirstLine',
-                    fn: state => {
+                    fn: (state: any) => {
                         const handle = state.elements.floating;
                         if (!(handle instanceof HTMLElement)) return {};
                         const reference = state.rects.reference;
