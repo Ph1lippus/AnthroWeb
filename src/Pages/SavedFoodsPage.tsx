@@ -40,6 +40,8 @@ const emptyFood = (): FoodDraft => ({
     is_favorite: false,
 });
 
+const str = (val: number | null | undefined): string => val == null ? '' : String(val);
+
 const SavedFoodsPage: React.FC = () => {
     const today = todayString();
     const [searchParams] = useSearchParams();
@@ -61,10 +63,30 @@ const SavedFoodsPage: React.FC = () => {
 
     useBootHold(isLoading);
 
+    const [editingId, setEditingId] = useState<string | null>(null);
+
     const unitOptions = useMemo(
         () => foodUnitOptions(foods.map(food => food.serving_unit)),
         [foods],
     );
+
+    const startEdit = (food: Food) => {
+        setEditingId(food.id ?? null);
+        setFoodDraft({
+            name: food.name,
+            serving_amount: String(food.serving_amount),
+            serving_unit: food.serving_unit,
+            hydration_ml: str(food.hydration_ml),
+            is_favorite: food.is_favorite ?? false,
+            calories: str(food.calories),
+            protein: str(food.protein),
+            carbs: str(food.carbs),
+            fat: str(food.fat),
+            fiber: str(food.fiber),
+            sugar: str(food.sugar),
+            sodium: str(food.sodium),
+        });
+    };
 
     const updateDecimal = (key: keyof FoodDraft, value: string) => {
         const next = decimalInput(value);
@@ -115,6 +137,7 @@ const SavedFoodsPage: React.FC = () => {
         setBusy(true);
         try {
             await saveFood(withoutNulls({
+                ...(editingId ? { id: editingId } : {}),
                 name: foodDraft.name.trim(),
                 serving_amount: servingAmount,
                 serving_unit: foodDraft.serving_unit,
@@ -129,6 +152,7 @@ const SavedFoodsPage: React.FC = () => {
                 is_favorite: foodDraft.is_favorite,
             }));
             setFoodDraft(emptyFood());
+            setEditingId(null);
             await queryClient.invalidateQueries({ queryKey: queryKeys.foods });
         } finally {
             setBusy(false);
@@ -209,6 +233,15 @@ const SavedFoodsPage: React.FC = () => {
                                                     ))}
                                                     <button
                                                         type="button"
+                                                        className="domain-icon-btn"
+                                                        onClick={() => startEdit(food)}
+                                                        aria-label={`Edit ${food.name}`}
+                                                    >
+                                                        <span className="sr-only">Edit</span>
+                                                        ✏️
+                                                    </button>
+                                                    <button
+                                                        type="button"
                                                         className="domain-icon-btn domain-icon-btn--danger"
                                                         onClick={() => removeFood(food)}
                                                         aria-label={`Delete ${food.name}`}
@@ -224,7 +257,10 @@ const SavedFoodsPage: React.FC = () => {
 
                             <div className="card puzzle-card saved-foods-card">
                                 <div className="card-header">
-                                    <h3 className="card-title">New saved food</h3>
+                                    <h3 className="card-title">{editingId ? 'Edit food' : 'New saved food'}</h3>
+                                    {editingId && (
+                                        <button className="btn-secondary" onClick={() => { setEditingId(null); setFoodDraft(emptyFood()); }}>Cancel</button>
+                                    )}
                                 </div>
                                 <div className="card-body">
                                     <div className="grid grid-cols-2 nutrition-fields-grid">
