@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-    Check, ChevronLeft, ChevronRight, Pill, SkipForward, Trash2, X,
+    Check, ChevronLeft, ChevronRight, SkipForward, Trash2, X,
 } from 'lucide-react';
 import Title from '../Components/Title';
 import ScoreCard from '../Components/DailyLog/ScoreCard';
@@ -468,366 +468,290 @@ const HealthPage: React.FC = () => {
                         </div>
 
                         <div className="daily-log-form domain-form-ui">
-                            {/* The two forms share the middle track, side by side.
-                                Everything that reads or lists sits in the right
-                                track, so the page reads left-to-right as score,
-                                input, record. */}
-                            <div className="daily-log-habits daily-log-col">
-                                <div className="card puzzle-card">
-                                    <div className="card-header">
-                                        <h3 className="card-title">
-                                            Due today
-                                        </h3>
-                                        {adherence != null && (
-                                            <span className="text-sm opacity-70 ml-2">
-                                                {Math.round(adherence * 100)}% over {ADHERENCE_WINDOW_DAYS}d
-                                            </span>
-                                        )}
-                                    </div>
-                                    <div className="card-body">
-                                        {isLoading ? (
-                                            <p className="domain-empty">Loading…</p>
-                                        ) : doses.length === 0 ? (
-                                            <p className="domain-empty">
-                                                No scheduled doses today. Add a time to a medication
-                                                and it appears here.
-                                            </p>
-                                        ) : (
-                                            <ul className="health-doses">
-                                                {doses.map(dose => (
-                                                    <li
-                                                        key={`${dose.schedule.id}-${dose.dueIso}`}
-                                                        className={`health-dose health-dose--${dose.status}`}
-                                                    >
-                                                        <div className="health-dose-time">{clock(dose.dueAt)}</div>
-                                                        <div className="health-dose-main">
-                                                            <span>{dose.medication.name}</span>
-                                                            <span>
-                                                                {dose.medication.dose_amount != null
-                                                                    ? `${dose.medication.dose_amount} ${dose.medication.dose_unit ?? ''}`
-                                                                    : dose.medication.kind}
-                                                            </span>
-                                                        </div>
-                                                        <div className="health-dose-actions">
-                                                            {dose.status === 'taken' ? (
-                                                                <span className="domain-chip domain-chip--on">
-                                                                    <Check size={12} /> Taken
-                                                                </span>
-                                                            ) : dose.status === 'skipped' ? (
-                                                                <span className="domain-chip">Skipped</span>
-                                                            ) : (
-                                                                <>
-                                                                    <button
-                                                                        type="button"
-                                                                        className="domain-chip domain-chip--on"
-                                                                        disabled={busy}
-                                                                        onClick={() => void logDose(dose, 'taken')}
-                                                                    >
-                                                                        <Check size={12} /> Taken
-                                                                    </button>
-                                                                    <button
-                                                                        type="button"
-                                                                        className="domain-chip"
-                                                                        disabled={busy}
-                                                                        onClick={() => void logDose(dose, 'skipped')}
-                                                                    >
-                                                                        <SkipForward size={12} /> Skip
-                                                                    </button>
-                                                                </>
-                                                            )}
-                                                        </div>
-                                                    </li>
-                                                ))}
-                                            </ul>
-                                        )}
-                                    </div>
-                                </div>
-                            </div>
+                            {/* Middle track: the pain log only. */}
                             <div className="daily-log-main">
-                                <div className="daily-log-puzzle">
-                                    <div className="daily-log-col">
-                                        <div className="card puzzle-card">
-                                            <div className="card-header">
-                                                <h3 className="card-title">Add medication</h3>
+                                <div className="daily-log-col" style={{ gridColumn: '1 / -1' }}>
+                                    <div className="card puzzle-card">
+                                        <div className="card-header">
+                                            <h3 className="card-title">Log pain</h3>
+                                        </div>
+                                        <div className="card-body">
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div className="scored-input-wrap">
+                                                    <input
+                                                        id="pain-date"
+                                                        type="date"
+                                                        className="scored-input"
+                                                        value={painDraft.date}
+                                                        onChange={event => setPainDraft({ ...painDraft, date: event.target.value })}
+                                                    />
+                                                    <label className="scored-input-label" htmlFor="pain-date">Date</label>
+                                                </div>
+                                                <div className="scored-input-wrap">
+                                                    <input
+                                                        id="pain-time"
+                                                        type="time"
+                                                        className="scored-input"
+                                                        value={painDraft.time}
+                                                        onChange={event => setPainDraft({ ...painDraft, time: event.target.value })}
+                                                    />
+                                                    <label className="scored-input-label" htmlFor="pain-time">Time</label>
+                                                </div>
                                             </div>
-                                            <div className="card-body">
-                                                <div className="grid grid-cols-2 gap-4">
-                                                    <div className="scored-input-wrap">
-                                                        <select
-                                                            id="med-kind"
-                                                            className="scored-input"
-                                                            value={medDraft.kind}
-                                                            onChange={event => setMedDraft({
-                                                                ...medDraft,
-                                                                kind: event.target.value as MedicationKind,
+
+                                            <div className="grid grid-cols-2 gap-4">
+                                                <div className="scored-input-wrap">
+                                                    <input
+                                                        className="scored-input"
+                                                        type="number"
+                                                        min={0}
+                                                        max={10}
+                                                        value={painDraft.intensity}
+                                                        onChange={event => {
+                                                            const value = Math.max(0, Math.min(10, Number(event.target.value)));
+                                                            setPainDraft({ ...painDraft, intensity: Number.isFinite(value) ? value : 0 });
+                                                        }}
+                                                        placeholder=" "
+                                                    />
+                                                    <label className="scored-input-label">
+                                                        Intensity<span className="scored-input-goal-inline">/10</span>
+                                                    </label>
+                                                </div>
+                                                <div className="scored-input-wrap">
+                                                    <input
+                                                        className="scored-input"
+                                                        inputMode="numeric"
+                                                        value={painDraft.duration}
+                                                        onChange={event => setPainDraft({ ...painDraft, duration: event.target.value })}
+                                                        placeholder=" "
+                                                    />
+                                                    <label className="scored-input-label">
+                                                        Minutes<span className="scored-input-goal-inline">min</span>
+                                                    </label>
+                                                </div>
+                                            </div>
+
+                                            <div className="scored-input-wrap">
+                                                <select
+                                                    id="pain-depth"
+                                                    className="scored-input"
+                                                    value={painDraft.depth}
+                                                    onChange={event => setPainDraft({
+                                                        ...painDraft,
+                                                        depth: event.target.value as PainDepth | '',
+                                                    })}
+                                                >
+                                                    <option value="">Not sure</option>
+                                                    {DEPTHS.map(depth => (
+                                                        <option key={depth.value} value={depth.value}>{depth.label}</option>
+                                                    ))}
+                                                </select>
+                                                <label className="scored-input-label" htmlFor="pain-depth">Depth</label>
+                                            </div>
+
+                                            <div className="domain-picker">
+                                                <span className="form-label">Regions</span>
+                                                <div className="domain-chips">
+                                                    {BODY_REGIONS.map(region => (
+                                                        <button
+                                                            key={region.id}
+                                                            type="button"
+                                                            className={`domain-chip${painDraft.regions.includes(region.label) ? ' domain-chip--on' : ''}`}
+                                                            onClick={() => setPainDraft({
+                                                                ...painDraft,
+                                                                regions: toggleList(painDraft.regions, region.label),
                                                             })}
                                                         >
-                                                            <option value="medication">Medication</option>
-                                                            <option value="supplement">Supplement</option>
-                                                        </select>
-                                                        <label className="scored-input-label" htmlFor="med-kind">Kind</label>
-                                                    </div>
-                                                    <div className="scored-input-wrap">
-                                                        <input
-                                                            className="scored-input"
-                                                            value={medDraft.dose_amount ?? ''}
-                                                            onChange={event => setMedDraft({
-                                                                ...medDraft,
-                                                                dose_amount: event.target.value ? Number(event.target.value) : null,
-                                                            })}
-                                                            inputMode="decimal"
-                                                            placeholder=" "
-                                                        />
-                                                        <label className="scored-input-label">Dose</label>
-                                                    </div>
-                                                </div>
-
-                                                <div className="scored-input-wrap">
-                                                    <input
-                                                        className="scored-input"
-                                                        value={medDraft.name}
-                                                        onChange={event => setMedDraft({ ...medDraft, name: event.target.value })}
-                                                        placeholder=" "
-                                                    />
-                                                    <label className="scored-input-label">Name</label>
-                                                </div>
-
-                                                <div className="grid grid-cols-2 gap-4">
-                                                    <div className="scored-input-wrap">
-                                                        <input
-                                                            className="scored-input"
-                                                            value={medDraft.dose_unit ?? ''}
-                                                            onChange={event => setMedDraft({ ...medDraft, dose_unit: event.target.value })}
-                                                            placeholder=" "
-                                                        />
-                                                        <label className="scored-input-label">Unit</label>
-                                                    </div>
-                                                    <div className="scored-input-wrap">
-                                                        <input
-                                                            className="scored-input"
-                                                            value={medDraft.form ?? ''}
-                                                            onChange={event => setMedDraft({ ...medDraft, form: event.target.value })}
-                                                            placeholder=" "
-                                                        />
-                                                        <label className="scored-input-label">Form</label>
-                                                    </div>
-                                                </div>
-
-                                                <div className="grid grid-cols-2 gap-4">
-                                                    <div className="scored-input-wrap">
-                                                        <input
-                                                            id="med-start"
-                                                            type="date"
-                                                            className="scored-input"
-                                                            value={medDraft.start_on ?? ''}
-                                                            onChange={event => setMedDraft({
-                                                                ...medDraft,
-                                                                start_on: event.target.value || null,
-                                                            })}
-                                                        />
-                                                        <label className="scored-input-label" htmlFor="med-start">Start</label>
-                                                    </div>
-                                                    <div className="scored-input-wrap">
-                                                        <input
-                                                            id="med-end"
-                                                            type="date"
-                                                            className="scored-input"
-                                                            value={medDraft.end_on ?? ''}
-                                                            onChange={event => setMedDraft({
-                                                                ...medDraft,
-                                                                end_on: event.target.value || null,
-                                                            })}
-                                                        />
-                                                        <label className="scored-input-label" htmlFor="med-end">End</label>
-                                                    </div>
-                                                </div>
-
-                                                <div className="domain-actions">
-                                                    <button
-                                                        type="button"
-                                                        className="btn-secondary"
-                                                        onClick={() => setMedDraft(blankMedication())}
-                                                    >
-                                                        Clear
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        className="btn-primary"
-                                                        onClick={() => void submitMedication()}
-                                                        disabled={busy || !medDraft.name.trim()}
-                                                    >
-                                                        Save
-                                                    </button>
+                                                            {region.label}
+                                                        </button>
+                                                    ))}
                                                 </div>
                                             </div>
-                                        </div>
-                                    </div>
 
-                                    <div className="daily-log-col">
-                                        <div className="card puzzle-card">
-                                            <div className="card-header">
-                                                <h3 className="card-title">Log pain</h3>
+                                            <div className="domain-picker">
+                                                <span className="form-label">Type</span>
+                                                <div className="domain-chips">
+                                                    {PAIN_TYPES.map(type => (
+                                                        <button
+                                                            key={type}
+                                                            type="button"
+                                                            className={`domain-chip${painDraft.types.includes(type) ? ' domain-chip--on' : ''}`}
+                                                            onClick={() => setPainDraft({
+                                                                ...painDraft,
+                                                                types: toggleList(painDraft.types, type),
+                                                            })}
+                                                        >
+                                                            {type}
+                                                        </button>
+                                                    ))}
+                                                </div>
                                             </div>
-                                            <div className="card-body">
-                                                <div className="grid grid-cols-2 gap-4">
-                                                    <div className="scored-input-wrap">
-                                                        <input
-                                                            id="pain-date"
-                                                            type="date"
-                                                            className="scored-input"
-                                                            value={painDraft.date}
-                                                            onChange={event => setPainDraft({ ...painDraft, date: event.target.value })}
-                                                        />
-                                                        <label className="scored-input-label" htmlFor="pain-date">Date</label>
-                                                    </div>
-                                                    <div className="scored-input-wrap">
-                                                        <input
-                                                            id="pain-time"
-                                                            type="time"
-                                                            className="scored-input"
-                                                            value={painDraft.time}
-                                                            onChange={event => setPainDraft({ ...painDraft, time: event.target.value })}
-                                                        />
-                                                        <label className="scored-input-label" htmlFor="pain-time">Time</label>
-                                                    </div>
-                                                </div>
 
-                                                <div className="grid grid-cols-2 gap-4">
-                                                    <div className="scored-input-wrap">
-                                                        <input
-                                                            className="scored-input"
-                                                            type="number"
-                                                            min={0}
-                                                            max={10}
-                                                            value={painDraft.intensity}
-                                                            onChange={event => {
-                                                                const value = Math.max(0, Math.min(10, Number(event.target.value)));
-                                                                setPainDraft({ ...painDraft, intensity: Number.isFinite(value) ? value : 0 });
-                                                            }}
-                                                            placeholder=" "
-                                                        />
-                                                        <label className="scored-input-label">
-                                                            Intensity<span className="scored-input-goal-inline">/10</span>
-                                                        </label>
-                                                    </div>
-                                                    <div className="scored-input-wrap">
-                                                        <input
-                                                            className="scored-input"
-                                                            inputMode="numeric"
-                                                            value={painDraft.duration}
-                                                            onChange={event => setPainDraft({ ...painDraft, duration: event.target.value })}
-                                                            placeholder=" "
-                                                        />
-                                                        <label className="scored-input-label">
-                                                            Minutes<span className="scored-input-goal-inline">min</span>
-                                                        </label>
-                                                    </div>
-                                                </div>
-
-                                                <div className="scored-input-wrap">
-                                                    <select
-                                                        id="pain-depth"
-                                                        className="scored-input"
-                                                        value={painDraft.depth}
-                                                        onChange={event => setPainDraft({
-                                                            ...painDraft,
-                                                            depth: event.target.value as PainDepth | '',
-                                                        })}
-                                                    >
-                                                        <option value="">Not sure</option>
-                                                        {DEPTHS.map(depth => (
-                                                            <option key={depth.value} value={depth.value}>{depth.label}</option>
-                                                        ))}
-                                                    </select>
-                                                    <label className="scored-input-label" htmlFor="pain-depth">Depth</label>
-                                                </div>
-
-                                                <div className="domain-picker">
-                                                    <span className="form-label">Regions</span>
-                                                    <div className="domain-chips">
-                                                        {BODY_REGIONS.map(region => (
-                                                            <button
-                                                                key={region.id}
-                                                                type="button"
-                                                                className={`domain-chip${painDraft.regions.includes(region.label) ? ' domain-chip--on' : ''}`}
-                                                                onClick={() => setPainDraft({
-                                                                    ...painDraft,
-                                                                    regions: toggleList(painDraft.regions, region.label),
-                                                                })}
-                                                            >
-                                                                {region.label}
-                                                            </button>
-                                                        ))}
-                                                    </div>
-                                                </div>
-
-                                                <div className="domain-picker">
-                                                    <span className="form-label">Type</span>
-                                                    <div className="domain-chips">
-                                                        {PAIN_TYPES.map(type => (
-                                                            <button
-                                                                key={type}
-                                                                type="button"
-                                                                className={`domain-chip${painDraft.types.includes(type) ? ' domain-chip--on' : ''}`}
-                                                                onClick={() => setPainDraft({
-                                                                    ...painDraft,
-                                                                    types: toggleList(painDraft.types, type),
-                                                                })}
-                                                            >
-                                                                {type}
-                                                            </button>
-                                                        ))}
-                                                    </div>
-                                                </div>
-
-                                                <div className="scored-input-wrap">
-                                                    <input
-                                                        className="scored-input"
-                                                        value={painDraft.triggers}
-                                                        onChange={event => setPainDraft({ ...painDraft, triggers: event.target.value })}
-                                                        placeholder=" "
-                                                    />
-                                                    <label className="scored-input-label">Triggers</label>
-                                                </div>
-
-                                                <label className="form-label" htmlFor="pain-note">In your own words</label>
-                                                <textarea
-                                                    id="pain-note"
-                                                    className="form-control nutrition-paste"
-                                                    value={painDraft.description}
-                                                    onChange={event => setPainDraft({ ...painDraft, description: event.target.value })}
-                                                    placeholder="Where it is, what it feels like, what makes it worse."
+                                            <div className="scored-input-wrap">
+                                                <input
+                                                    className="scored-input"
+                                                    value={painDraft.triggers}
+                                                    onChange={event => setPainDraft({ ...painDraft, triggers: event.target.value })}
+                                                    placeholder=" "
                                                 />
+                                                <label className="scored-input-label">Triggers</label>
+                                            </div>
 
-                                                <div className="domain-actions">
-                                                    <button
-                                                        type="button"
-                                                        className="btn-secondary"
-                                                        onClick={() => setPainDraft(blankPain())}
-                                                    >
-                                                        Clear
-                                                    </button>
-                                                    <button
-                                                        type="button"
-                                                        className="btn-primary"
-                                                        onClick={() => void submitPain()}
-                                                        disabled={busy}
-                                                    >
-                                                        Save entry
-                                                    </button>
-                                                </div>
+                                            <label className="form-label" htmlFor="pain-note">In your own words</label>
+                                            <textarea
+                                                id="pain-note"
+                                                className="form-control nutrition-paste"
+                                                value={painDraft.description}
+                                                onChange={event => setPainDraft({ ...painDraft, description: event.target.value })}
+                                                placeholder="Where it is, what it feels like, what makes it worse."
+                                            />
+
+                                            <div className="domain-actions">
+                                                <button
+                                                    type="button"
+                                                    className="btn-secondary"
+                                                    onClick={() => setPainDraft(blankPain())}
+                                                >
+                                                    Clear
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className="btn-primary"
+                                                    onClick={() => void submitPain()}
+                                                    disabled={busy}
+                                                >
+                                                    Save entry
+                                                </button>
                                             </div>
                                         </div>
                                     </div>
                                 </div>
                             </div>
 
+                            {/* Right track: add, then what is due, then the records. */}
                             <div className="daily-log-habits daily-log-col">
                                 <div className="card puzzle-card">
                                     <div className="card-header">
-                                        <h3 className="card-title">
-                                            Due today
-                                        </h3>
+                                        <h3 className="card-title">Add medication</h3>
+                                    </div>
+                                    <div className="card-body">
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div className="scored-input-wrap">
+                                                <select
+                                                    id="med-kind"
+                                                    className="scored-input"
+                                                    value={medDraft.kind}
+                                                    onChange={event => setMedDraft({
+                                                        ...medDraft,
+                                                        kind: event.target.value as MedicationKind,
+                                                    })}
+                                                >
+                                                    <option value="medication">Medication</option>
+                                                    <option value="supplement">Supplement</option>
+                                                </select>
+                                                <label className="scored-input-label" htmlFor="med-kind">Kind</label>
+                                            </div>
+                                            <div className="scored-input-wrap">
+                                                <input
+                                                    className="scored-input"
+                                                    type="number"
+                                                    min={0}
+                                                    step="any"
+                                                    value={medDraft.dose_amount ?? ''}
+                                                    onChange={event => setMedDraft({
+                                                        ...medDraft,
+                                                        dose_amount: event.target.value ? Number(event.target.value) : null,
+                                                    })}
+                                                    inputMode="decimal"
+                                                    placeholder=" "
+                                                />
+                                                <label className="scored-input-label">Dose</label>
+                                            </div>
+                                        </div>
+
+                                        <div className="scored-input-wrap">
+                                            <input
+                                                className="scored-input"
+                                                value={medDraft.name}
+                                                onChange={event => setMedDraft({ ...medDraft, name: event.target.value })}
+                                                placeholder=" "
+                                            />
+                                            <label className="scored-input-label">Name</label>
+                                        </div>
+
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div className="scored-input-wrap">
+                                                <input
+                                                    className="scored-input"
+                                                    value={medDraft.dose_unit ?? ''}
+                                                    onChange={event => setMedDraft({ ...medDraft, dose_unit: event.target.value })}
+                                                    placeholder=" "
+                                                />
+                                                <label className="scored-input-label">Unit</label>
+                                            </div>
+                                            <div className="scored-input-wrap">
+                                                <input
+                                                    className="scored-input"
+                                                    value={medDraft.form ?? ''}
+                                                    onChange={event => setMedDraft({ ...medDraft, form: event.target.value })}
+                                                    placeholder=" "
+                                                />
+                                                <label className="scored-input-label">Form</label>
+                                            </div>
+                                        </div>
+
+                                        <div className="grid grid-cols-2 gap-4">
+                                            <div className="scored-input-wrap">
+                                                <input
+                                                    id="med-start"
+                                                    type="date"
+                                                    className="scored-input"
+                                                    value={medDraft.start_on ?? ''}
+                                                    onChange={event => setMedDraft({
+                                                        ...medDraft,
+                                                        start_on: event.target.value || null,
+                                                    })}
+                                                />
+                                                <label className="scored-input-label" htmlFor="med-start">Start</label>
+                                            </div>
+                                            <div className="scored-input-wrap">
+                                                <input
+                                                    id="med-end"
+                                                    type="date"
+                                                    className="scored-input"
+                                                    value={medDraft.end_on ?? ''}
+                                                    onChange={event => setMedDraft({
+                                                        ...medDraft,
+                                                        end_on: event.target.value || null,
+                                                    })}
+                                                />
+                                                <label className="scored-input-label" htmlFor="med-end">End</label>
+                                            </div>
+                                        </div>
+
+                                        <div className="domain-actions">
+                                            <button
+                                                type="button"
+                                                className="btn-secondary"
+                                                onClick={() => setMedDraft(blankMedication())}
+                                            >
+                                                Clear
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className="btn-primary"
+                                                onClick={() => void submitMedication()}
+                                                disabled={busy || !medDraft.name.trim()}
+                                            >
+                                                Save
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="card puzzle-card">
+                                    <div className="card-header">
+                                        <h3 className="card-title">Due today</h3>
                                         {adherence != null && (
                                             <span className="text-sm opacity-70 ml-2">
                                                 {Math.round(adherence * 100)}% over {ADHERENCE_WINDOW_DAYS}d
@@ -901,7 +825,7 @@ const HealthPage: React.FC = () => {
                                     <div className="card-body">
                                         {medications.length === 0 ? (
                                             <p className="domain-empty">
-                                                Nothing here yet. Add a medication or supplement in the middle column.
+                                                Nothing here yet. Add a medication or supplement above.
                                             </p>
                                         ) : (
                                             <ul className="health-med-list">

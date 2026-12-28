@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate, useParams, useSearchParams, Link } from 'react-router-dom';
-import { AlertTriangle, Calendar, CalendarCheck2, ChevronLeft, ChevronRight, History, MoreVertical, Pencil, PenLine, Plus, Rows3 } from 'lucide-react';
+import { AlertTriangle, Calendar, CalendarCheck2, ChevronLeft, ChevronRight, History, MoreVertical, Pencil, PenLine, Plus } from 'lucide-react';
 import { useQuery, useQueryClient, keepPreviousData } from '@tanstack/react-query';
 import { createDailyLog, updateDailyLog, setDailyLogHabit, getDailyLogByDate, getDailyLogById, saveDailyLogProjects, getDailyLogProjects } from '../services/dailyLogService';
 import type { DailyLog, DailyLogHabitColumn } from '../services/dailyLogService';
@@ -95,7 +95,7 @@ const [showGoalsEditor, setShowGoalsEditor] = useState(false);
  * A lazy initialiser rather than an effect, so there is no first paint with the
  * wrong one. Lifted out of ScoreCard because the row of controls above the card
  * toggles it too, and two controls over one thing have to be looking at one value. */
-const [breakdownOpen, setBreakdownOpen] = useState(
+const [breakdownOpen] = useState(
     () => typeof window === 'undefined' || window.matchMedia('(min-width: 768px)').matches
 );
     const [isEditing, setIsEditing] = useState(false);
