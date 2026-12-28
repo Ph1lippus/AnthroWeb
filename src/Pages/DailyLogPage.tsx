@@ -1313,7 +1313,7 @@ const [breakdownOpen, setBreakdownOpen] = useState(
         <div className="daily-log-daynav">
             {/* The breakdown toggle, first because it is the one control here that
                 does not act on the day: everything after it picks a day or edits it. */}
-            <button
+            {/* <button
                 type="button"
                 className={`daily-log-daynav-btn${breakdownOpen ? ' daily-log-daynav-btn--on' : ''}`}
                 onClick={() => setBreakdownOpen(open => !open)}
@@ -1322,7 +1322,7 @@ const [breakdownOpen, setBreakdownOpen] = useState(
                 aria-pressed={breakdownOpen}
             >
                 <Rows3 size={14} aria-hidden="true" />
-            </button>
+            </button> */}
             <button
                 type="button"
                 className="daily-log-daynav-btn"

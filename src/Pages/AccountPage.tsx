@@ -4,7 +4,11 @@ import Title from '../Components/Title';
 
 import ConfirmModal from '../Components/ConfirmModal';
 import { getCurrentUser, signOutUser } from '../services/profileService';
+import { updateUserSettings } from '../services/profileService';
+import { useUserSettings } from '../hooks/useUserSettings';
 import LoadingSpinner from '../Components/LoadingSpinner';
+import { LocalNotifications } from '@capacitor/local-notifications';
+import { scheduleNotifications } from '../utils/notifications';
 import { LogOut, ChevronRight } from 'lucide-react';
 import { useBootHold } from '../services/bootScreen';
 import { useInlineError } from '../Components/Feedback/useNotice';
@@ -16,6 +20,22 @@ const AccountPage: React.FC = () => {
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [signingOut, setSigningOut] = useState(false);
     const [, raiseError, clearError] = useInlineError();
+    const { settings, refetch } = useUserSettings();
+
+    const patchSettings = async (patch: Record<string, unknown>) => {
+        try {
+            await updateUserSettings({ ...settings, ...patch } as any);
+            await refetch();
+            
+            if (patch.notifications_enabled) {
+                await scheduleNotifications();
+            } else if (patch.notifications_enabled === false) {
+                await LocalNotifications.cancelAll();
+            }
+        } catch (err) {
+            raiseError('Failed to update settings');
+        }
+    };
 
     useEffect(() => {
         let cancelled = false;
@@ -73,6 +93,17 @@ const AccountPage: React.FC = () => {
                         <div className="settings-item-arrow">
                             <ChevronRight />
                         </div>
+                    </button>
+                    <button className="settings-item" onClick={() => patchSettings({ notifications_enabled: !settings?.notifications_enabled })}>
+                        <div className="settings-item-content">
+                            <span className="settings-item-title">Enable Notifications</span>
+                            <span className="settings-item-description">Receive daily reminders for habits and logs</span>
+                        </div>
+                        <input
+                            type="checkbox"
+                            checked={!!settings?.notifications_enabled}
+                            readOnly
+                        />
                     </button>
                 </div>
             </div>

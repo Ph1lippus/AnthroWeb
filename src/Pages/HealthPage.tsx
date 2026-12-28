@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-    Check, ChevronLeft, ChevronRight, HeartPulse, Pill, SkipForward, Trash2, X,
+    Check, ChevronLeft, ChevronRight, Pill, SkipForward, Trash2, X,
 } from 'lucide-react';
 import Title from '../Components/Title';
 import ScoreCard from '../Components/DailyLog/ScoreCard';
@@ -356,14 +356,6 @@ const HealthPage: React.FC = () => {
             <Title title="Health" />
             <div className="daily-logs-page-wrapper">
                 <div className="dashboard-section daily-logs-section">
-                    <header className="health-page-intro">
-                        <div className="health-page-intro__icon"><HeartPulse size={19} aria-hidden="true" /></div>
-                        <div>
-                            <span className="health-page-intro__eyebrow">Your daily health</span>
-                            <h2>Health, at a glance</h2>
-                            <p>Track medication, symptoms, and the patterns that matter over time.</p>
-                        </div>
-                    </header>
                     <div className="daily-logs-card health-card">
                         {/* The breakdown is always open on this page: unlike the Daily
                             Log, there is no control above it to close it again. */}
@@ -378,9 +370,6 @@ const HealthPage: React.FC = () => {
 
                             <div className="card puzzle-card health-history-card">
                                 <div className="card-header">
-                                    <h3 className="card-title">
-                                        <HeartPulse size={14} aria-hidden="true" /> History
-                                    </h3>
                                     <div className="health-week-nav">
                                         <button
                                             type="button"
@@ -483,6 +472,77 @@ const HealthPage: React.FC = () => {
                                 Everything that reads or lists sits in the right
                                 track, so the page reads left-to-right as score,
                                 input, record. */}
+                            <div className="daily-log-habits daily-log-col">
+                                <div className="card puzzle-card">
+                                    <div className="card-header">
+                                        <h3 className="card-title">
+                                            Due today
+                                        </h3>
+                                        {adherence != null && (
+                                            <span className="text-sm opacity-70 ml-2">
+                                                {Math.round(adherence * 100)}% over {ADHERENCE_WINDOW_DAYS}d
+                                            </span>
+                                        )}
+                                    </div>
+                                    <div className="card-body">
+                                        {isLoading ? (
+                                            <p className="domain-empty">Loading…</p>
+                                        ) : doses.length === 0 ? (
+                                            <p className="domain-empty">
+                                                No scheduled doses today. Add a time to a medication
+                                                and it appears here.
+                                            </p>
+                                        ) : (
+                                            <ul className="health-doses">
+                                                {doses.map(dose => (
+                                                    <li
+                                                        key={`${dose.schedule.id}-${dose.dueIso}`}
+                                                        className={`health-dose health-dose--${dose.status}`}
+                                                    >
+                                                        <div className="health-dose-time">{clock(dose.dueAt)}</div>
+                                                        <div className="health-dose-main">
+                                                            <span>{dose.medication.name}</span>
+                                                            <span>
+                                                                {dose.medication.dose_amount != null
+                                                                    ? `${dose.medication.dose_amount} ${dose.medication.dose_unit ?? ''}`
+                                                                    : dose.medication.kind}
+                                                            </span>
+                                                        </div>
+                                                        <div className="health-dose-actions">
+                                                            {dose.status === 'taken' ? (
+                                                                <span className="domain-chip domain-chip--on">
+                                                                    <Check size={12} /> Taken
+                                                                </span>
+                                                            ) : dose.status === 'skipped' ? (
+                                                                <span className="domain-chip">Skipped</span>
+                                                            ) : (
+                                                                <>
+                                                                    <button
+                                                                        type="button"
+                                                                        className="domain-chip domain-chip--on"
+                                                                        disabled={busy}
+                                                                        onClick={() => void logDose(dose, 'taken')}
+                                                                    >
+                                                                        <Check size={12} /> Taken
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        className="domain-chip"
+                                                                        disabled={busy}
+                                                                        onClick={() => void logDose(dose, 'skipped')}
+                                                                    >
+                                                                        <SkipForward size={12} /> Skip
+                                                                    </button>
+                                                                </>
+                                                            )}
+                                                        </div>
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
                             <div className="daily-log-main">
                                 <div className="daily-log-puzzle">
                                     <div className="daily-log-col">
@@ -766,7 +826,7 @@ const HealthPage: React.FC = () => {
                                 <div className="card puzzle-card">
                                     <div className="card-header">
                                         <h3 className="card-title">
-                                            <Pill size={14} aria-hidden="true" /> Due today
+                                            Due today
                                         </h3>
                                         {adherence != null && (
                                             <span className="text-sm opacity-70 ml-2">

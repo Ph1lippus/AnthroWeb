@@ -140,6 +140,7 @@ export interface UserSettings {
      * prose, and the chart has to read them without decrypting anything.
      */
     journal_aliases?: TopicAlias[];
+    notifications_enabled?: boolean;
     created_at?: string;
     updated_at?: string;
 
@@ -284,6 +285,7 @@ export const createUserSettings = async (settings: UserSettings) => {
             ...(settings.ambient_bar_enabled !== undefined ? { ambient_bar_enabled: settings.ambient_bar_enabled } : {}),
             ...(settings.display_currency !== undefined ? { display_currency: settings.display_currency } : {}),
             ...(settings.journal_aliases !== undefined ? { journal_aliases: settings.journal_aliases } : {}),
+            ...(settings.notifications_enabled !== undefined ? { notifications_enabled: settings.notifications_enabled } : {}),
         })
         .select()
         .single();
@@ -357,6 +359,9 @@ export const updateUserSettings = async (settings: UserSettings) => {
                 : {}),
             ...(settings.journal_aliases !== undefined
                 ? { journal_aliases: settings.journal_aliases }
+                : {}),
+            ...(settings.notifications_enabled !== undefined
+                ? { notifications_enabled: settings.notifications_enabled }
                 : {}),
             updated_at: new Date().toISOString(),
         }, {

@@ -8016,7 +8016,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
    habits column, and its form still spans tracks 2 and 3 the way it used to. */
 @media (min-width: 1280px) {
   .daily-logs-card {
-    grid-template-columns: minmax(0, 20rem) minmax(0, 1fr) minmax(0, 28rem);
+    grid-template-columns: minmax(0, 18rem) minmax(0, 1fr) minmax(0, 28rem);
     grid-template-areas:
       "score main habits";
   }
@@ -8046,6 +8046,18 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
     position: sticky;
     top: 1rem;
   }
+}
+
+.card.puzzle-card.health-history-card{
+  background: #ffffff08;
+  box-shadow: none;
+  border-radius: 25px;
+  padding: 0.6rem 1rem;
+  margin-top:1rem;
+}
+
+.health-week-nav{
+  justify-self: center!important;
 }
 .daily-log-form {
   min-width: 0;
@@ -17232,7 +17244,7 @@ body.topbar-visible .ambient-bar { top: 36px; }
   display: flex;
   align-items: center;
   gap: 0.35rem;
-  margin-left: auto;
+  margin-bottom: 0.5rem;
 }
 .health-week-label {
   min-width: 7.5rem;
@@ -17254,8 +17266,8 @@ body.topbar-visible .ambient-bar { top: 36px; }
   gap: 0.15rem;
   min-width: 0;
   padding: 0.3rem 0.1rem;
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  border: none;
   background: rgba(255, 255, 255, 0.025);
 }
 .health-week-day--today {
@@ -17307,7 +17319,11 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .health-schedule-form .health-schedule-time-wrap { width: 6.5rem; margin-bottom: 0; }
 .health-days { display: flex; gap: 0.2rem; }
 .health-pain-list { list-style: none; display: flex; flex-direction: column; gap: 0.55rem; }
-.health-pain { padding: 0.55rem 0.6rem; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.06); }
+.health-pain { 
+    padding: 0.3rem 0.5rem; 
+    border-radius: 20px; 
+    border: 1px solid rgba(255, 255, 255, 0.06); 
+}
 .health-pain-head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.3rem; }
 .health-pain-date { font-size: 0.76rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .health-pain-intensity { font-size: 0.8rem; font-weight: 600; color: var(--color-danger); margin-right: auto; }
