@@ -260,6 +260,34 @@ const dailyLogCols = (await db.query(
 check('daily_logs no longer holds weight', !dailyLogCols.includes('weight'), dailyLogCols.join(','));
 check('daily_logs no longer holds body_fat', !dailyLogCols.includes('body_fat'), dailyLogCols.join(','));
 
+// Daily-log nutrition totals take up to two decimals, matching the food log.
+// On integer columns a value like 16.7 silently rounds to 17 on save.
+const nutritionCols = ['calories', 'protein', 'carbs', 'fat', 'water'];
+const { rows: dailyNutritionTypes } = await db.query(
+    `select column_name, data_type, numeric_scale from information_schema.columns
+      where table_schema='public' and table_name='daily_logs'
+        and column_name = any($1::text[])`,
+    [nutritionCols],
+);
+for (const column of nutritionCols) {
+    const col = dailyNutritionTypes.find(r => r.column_name === column);
+    check(`daily_logs.${column} holds two decimals`,
+        col?.data_type === 'numeric' && Number(col?.numeric_scale) >= 2,
+        `${col?.data_type}(${col?.numeric_scale})`);
+}
+await db.query(
+    `insert into public.daily_logs (user_id, log_date, protein)
+     values ($1, '2026-01-02', 16.7)
+     on conflict (user_id, log_date) do nothing`,
+    [USER],
+);
+const { rows: dailyProtein } = await db.query(
+    `select protein from public.daily_logs where user_id = $1 and log_date = '2026-01-02'`,
+    [USER],
+);
+check('a fractional daily-log macro round-trips through the column',
+    Number(dailyProtein[0]?.protein) === 16.7, String(dailyProtein[0]?.protein));
+
 // The method vocabulary is load-bearing: the chart and the score use it to tell
 // a reading off a scale from an estimate derived from circumferences, and an
 // unexpected word there is silently indistinguishable from a typo.

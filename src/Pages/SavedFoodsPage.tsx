@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, Star, Trash2 } from 'lucide-react';
@@ -11,7 +11,9 @@ import {
 } from '../services/nutritionService';
 import type { Food, FoodEntry, FoodMeal } from '../services/nutritionService';
 import { volumeToMl } from '../utils/nutritionHydration';
-import { NUTRIENT_FIELDS, num, withoutNulls } from '../utils/nutritionForm';
+import { foodUnitOptions } from '../utils/nutritionUnits';
+import { decimalInput, fmt, NUTRIENT_FIELDS, num, withoutNulls } from '../utils/nutritionForm';
+import type { NutrientFieldKey } from '../utils/nutritionForm';
 import { queryKeys } from '../utils/queryKeys';
 
 const MEALS: Array<{ id: FoodMeal; label: string }> = [
@@ -22,8 +24,20 @@ const MEALS: Array<{ id: FoodMeal; label: string }> = [
     { id: 'water', label: 'Hydration' },
 ];
 
-const emptyFood = (): Food => ({
-    name: '', serving_amount: 100, serving_unit: 'g', is_favorite: false,
+/** Numeric fields stay strings while typing so "16." is not coerced to "16"
+ * before the decimals are entered. They are parsed to numbers on save. */
+type FoodDraft = {
+    name: string;
+    serving_amount: string;
+    serving_unit: string;
+    hydration_ml: string;
+    is_favorite: boolean;
+} & Record<NutrientFieldKey, string>;
+
+const emptyFood = (): FoodDraft => ({
+    name: '', serving_amount: '100', serving_unit: 'g', hydration_ml: '',
+    calories: '', protein: '', carbs: '', fat: '', fiber: '', sugar: '', sodium: '',
+    is_favorite: false,
 });
 
 const SavedFoodsPage: React.FC = () => {
@@ -42,10 +56,20 @@ const SavedFoodsPage: React.FC = () => {
         staleTime: 60_000,
     });
 
-    const [foodDraft, setFoodDraft] = useState<Food>(emptyFood);
+    const [foodDraft, setFoodDraft] = useState<FoodDraft>(emptyFood);
     const [busy, setBusy] = useState(false);
 
     useBootHold(isLoading);
+
+    const unitOptions = useMemo(
+        () => foodUnitOptions(foods.map(food => food.serving_unit)),
+        [foods],
+    );
+
+    const updateDecimal = (key: keyof FoodDraft, value: string) => {
+        const next = decimalInput(value);
+        if (next != null) setFoodDraft(current => ({ ...current, [key]: next }));
+    };
 
     const invalidate = useCallback(async () => {
         await queryClient.invalidateQueries({ queryKey: queryKeys.foods });
@@ -84,11 +108,26 @@ const SavedFoodsPage: React.FC = () => {
         }
     };
 
+    const servingAmount = num(foodDraft.serving_amount);
+
     const submitFood = async () => {
-        if (!foodDraft.name.trim() || busy) return;
+        if (!foodDraft.name.trim() || !servingAmount || servingAmount <= 0 || busy) return;
         setBusy(true);
         try {
-            await saveFood({ ...foodDraft, name: foodDraft.name.trim() });
+            await saveFood(withoutNulls({
+                name: foodDraft.name.trim(),
+                serving_amount: servingAmount,
+                serving_unit: foodDraft.serving_unit,
+                hydration_ml: num(foodDraft.hydration_ml),
+                calories: num(foodDraft.calories),
+                protein: num(foodDraft.protein),
+                carbs: num(foodDraft.carbs),
+                fat: num(foodDraft.fat),
+                fiber: num(foodDraft.fiber),
+                sugar: num(foodDraft.sugar),
+                sodium: num(foodDraft.sodium),
+                is_favorite: foodDraft.is_favorite,
+            }));
             setFoodDraft(emptyFood());
             await queryClient.invalidateQueries({ queryKey: queryKeys.foods });
         } finally {
@@ -150,8 +189,8 @@ const SavedFoodsPage: React.FC = () => {
                                                         {food.is_favorite && <Star size={12} aria-label="Favourite" />} {food.name}
                                                     </span>
                                                     <span className="nutrition-lib-meta">
-                                                        {food.serving_amount} {food.serving_unit} · {Math.round(food.calories ?? 0)} kcal ·
-                                                        P {Math.round(food.protein ?? 0)} · C {Math.round(food.carbs ?? 0)} · F {Math.round(food.fat ?? 0)}
+                                                        {fmt(Number(food.serving_amount), 2)} {food.serving_unit} · {fmt(Number(food.calories ?? 0), 2)} kcal ·
+                                                        P {fmt(Number(food.protein ?? 0), 2)} · C {fmt(Number(food.carbs ?? 0), 2)} · F {fmt(Number(food.fat ?? 0), 2)}
                                                     </span>
                                                 </div>
                                                 <div className="nutrition-lib-actions">
@@ -203,26 +242,30 @@ const SavedFoodsPage: React.FC = () => {
                                                 className="scored-input"
                                                 inputMode="decimal"
                                                 value={foodDraft.serving_amount}
-                                                onChange={event => setFoodDraft({ ...foodDraft, serving_amount: Number(event.target.value) || 0 })}
+                                                onChange={event => updateDecimal('serving_amount', event.target.value)}
                                                 placeholder=" "
                                             />
                                             <label className="scored-input-label">Serving</label>
                                         </div>
                                         <div className="scored-input-wrap">
-                                            <input
+                                            <select
+                                                id="saved-food-unit"
                                                 className="scored-input"
                                                 value={foodDraft.serving_unit}
                                                 onChange={event => setFoodDraft({ ...foodDraft, serving_unit: event.target.value })}
-                                                placeholder=" "
-                                            />
-                                            <label className="scored-input-label">Unit</label>
+                                            >
+                                                {unitOptions.map(option => (
+                                                    <option key={option.value} value={option.value}>{option.label}</option>
+                                                ))}
+                                            </select>
+                                            <label className="scored-input-label" htmlFor="saved-food-unit">Unit</label>
                                         </div>
                                         <div className="scored-input-wrap">
                                             <input
                                                 className="scored-input"
                                                 inputMode="decimal"
-                                                value={foodDraft.hydration_ml == null ? '' : String(foodDraft.hydration_ml)}
-                                                onChange={event => setFoodDraft({ ...foodDraft, hydration_ml: num(event.target.value) })}
+                                                value={foodDraft.hydration_ml}
+                                                onChange={event => updateDecimal('hydration_ml', event.target.value)}
                                                 placeholder=" "
                                             />
                                             <label className="scored-input-label">Hydration <span className="scored-input-goal-inline">ml · auto (optional)</span></label>
@@ -232,8 +275,8 @@ const SavedFoodsPage: React.FC = () => {
                                                 <input
                                                     className="scored-input"
                                                     inputMode="decimal"
-                                                    value={foodDraft[field.key] == null ? '' : String(foodDraft[field.key])}
-                                                    onChange={event => setFoodDraft({ ...foodDraft, [field.key]: num(event.target.value) })}
+                                                    value={foodDraft[field.key]}
+                                                    onChange={event => updateDecimal(field.key, event.target.value)}
                                                     placeholder=" "
                                                 />
                                                 <label className="scored-input-label">
@@ -256,7 +299,7 @@ const SavedFoodsPage: React.FC = () => {
                                             type="button"
                                             className="btn-primary"
                                             onClick={() => void submitFood()}
-                                            disabled={busy || !foodDraft.name.trim()}
+                                            disabled={busy || !foodDraft.name.trim() || !servingAmount || servingAmount <= 0}
                                         >
                                             Save food
                                         </button>

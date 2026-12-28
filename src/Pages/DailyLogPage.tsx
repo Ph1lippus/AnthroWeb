@@ -36,6 +36,7 @@ import { hasJournalContent } from '../utils/journalHabit';
 import { addDays, formatDayLabel, isDateString, todayString } from '../utils/dates';
 import LoadingSpinner from '../Components/LoadingSpinner';
 import { useBootHold } from '../services/bootScreen';
+import { decimalInput, num as decimalNum } from '../utils/nutritionForm';
 
 const getScoreColor = (score: number): string => {
     if (score >= 80) return '#00ffa6';
@@ -845,11 +846,11 @@ const [breakdownOpen, setBreakdownOpen] = useState(
                 evening_diastolic: eveningDiastolic ? parseInt(eveningDiastolic) : null,
                 evening_bpm: eveningBpm ? parseInt(eveningBpm) : null,
                 body_temperature: bodyTemperature ? parseFloat(bodyTemperature) : null,
-                calories: calories ? parseInt(calories) : null,
-                protein: protein ? parseInt(protein) : null,
-                carbs: carbs ? parseInt(carbs) : null,
-                fat: fat ? parseInt(fat) : null,
-                water: water ? parseInt(water) : null,
+                calories: decimalNum(calories),
+                protein: decimalNum(protein),
+                carbs: decimalNum(carbs),
+                fat: decimalNum(fat),
+                water: decimalNum(water),
                 // Mood and wellbeing are absent on purpose, not null.
                 //
                 // They are written by the journal page, and this page's save is a
@@ -1463,6 +1464,13 @@ const [breakdownOpen, setBreakdownOpen] = useState(
         return true;
     };
 
+    const nutritionDecimal = (value: string): string => decimalInput(value) ?? '';
+
+    const setNutritionValue = (setter: (v: string) => void, value: string) => {
+        const next = decimalInput(value);
+        if (next != null) setter(next);
+    };
+
     const seriesHandlers = (
         setters: Array<(v: string) => void>,
         index: number,
@@ -1835,53 +1843,38 @@ const [breakdownOpen, setBreakdownOpen] = useState(
                                         </span>
                                     </label>
                                     <div className="scored-input-wrap">
-                                        <input type="number" value={calories}
-                                            {...seriesHandlers([setCalories, setProtein, setCarbs, setFat, setWater], 0)}
-                                            onChange={(e) => {
-                                                const val = parseInt(e.target.value);
-                                                if (!isNaN(val) && val >= 0) { setCalories(e.target.value); } else if (e.target.value === '') { setCalories(''); }
-                                                // else if (e.target.value === '') setCalories('');<rfl:parameter name="
-                                        }} className={"scored-input" + (calories ? '' : ' scored-input--empty')} placeholder=" " style={calories ? { borderColor: getScoreColor(scoreOf('calories')! ?? 0) } : undefined} />
+                                        <input type="text" inputMode="decimal" value={calories}
+                                            {...seriesHandlers([setCalories, setProtein, setCarbs, setFat, setWater], 0, nutritionDecimal)}
+                                            onChange={(e) => setNutritionValue(setCalories, e.target.value)}
+                                            className={"scored-input" + (calories ? '' : ' scored-input--empty')} placeholder=" " style={calories ? { borderColor: getScoreColor(scoreOf('calories')! ?? 0) } : undefined} />
                                         <label className="scored-input-label">Calories <span className="scored-input-goal-inline">{nutritionGoals?.calories || 2000}</span></label>
                                     </div>
                                     <div className="scored-input-wrap">
-                                        <input type="number" value={protein}
-                                            {...seriesHandlers([setCalories, setProtein, setCarbs, setFat, setWater], 1)}
-                                            onChange={(e) => {
-                                            const val = parseInt(e.target.value);
-                                            if (!isNaN(val) && val >= 0) setProtein(e.target.value);
-                                            else if (e.target.value === '') setProtein('');
-                                        }} className={"scored-input" + (protein ? '' : ' scored-input--empty')} placeholder=" " style={protein ? { borderColor: getScoreColor(scoreOf('protein')! ?? 0) } : undefined} />
+                                        <input type="text" inputMode="decimal" value={protein}
+                                            {...seriesHandlers([setCalories, setProtein, setCarbs, setFat, setWater], 1, nutritionDecimal)}
+                                            onChange={(e) => setNutritionValue(setProtein, e.target.value)}
+                                            className={"scored-input" + (protein ? '' : ' scored-input--empty')} placeholder=" " style={protein ? { borderColor: getScoreColor(scoreOf('protein')! ?? 0) } : undefined} />
                                         <label className="scored-input-label">Protein <span className="scored-input-goal-inline">{nutritionGoals?.protein || 150}g</span></label>
                                     </div>
                                     <div className="scored-input-wrap">
-                                        <input type="number" value={carbs}
-                                            {...seriesHandlers([setCalories, setProtein, setCarbs, setFat, setWater], 2)}
-                                            onChange={(e) => {
-                                            const val = parseInt(e.target.value);
-                                            if (!isNaN(val) && val >= 0) setCarbs(e.target.value);
-                                            else if (e.target.value === '') setCarbs('');
-                                        }} className={"scored-input" + (carbs ? '' : ' scored-input--empty')} placeholder=" " style={carbs ? { borderColor: getScoreColor(scoreOf('carbs')! ?? 0) } : undefined} />
+                                        <input type="text" inputMode="decimal" value={carbs}
+                                            {...seriesHandlers([setCalories, setProtein, setCarbs, setFat, setWater], 2, nutritionDecimal)}
+                                            onChange={(e) => setNutritionValue(setCarbs, e.target.value)}
+                                            className={"scored-input" + (carbs ? '' : ' scored-input--empty')} placeholder=" " style={carbs ? { borderColor: getScoreColor(scoreOf('carbs')! ?? 0) } : undefined} />
                                         <label className="scored-input-label">Carbs <span className="scored-input-goal-inline">{nutritionGoals?.carbs || 200}g</span></label>
                                     </div>
                                     <div className="scored-input-wrap">
-                                        <input type="number" value={fat}
-                                            {...seriesHandlers([setCalories, setProtein, setCarbs, setFat, setWater], 3)}
-                                            onChange={(e) => {
-                                            const val = parseInt(e.target.value);
-                                            if (!isNaN(val) && val >= 0) setFat(e.target.value);
-                                            else if (e.target.value === '') setFat('');
-                                        }} className={"scored-input" + (fat ? '' : ' scored-input--empty')} placeholder=" " style={fat ? { borderColor: getScoreColor(scoreOf('fat')! ?? 0) } : undefined} />
+                                        <input type="text" inputMode="decimal" value={fat}
+                                            {...seriesHandlers([setCalories, setProtein, setCarbs, setFat, setWater], 3, nutritionDecimal)}
+                                            onChange={(e) => setNutritionValue(setFat, e.target.value)}
+                                            className={"scored-input" + (fat ? '' : ' scored-input--empty')} placeholder=" " style={fat ? { borderColor: getScoreColor(scoreOf('fat')! ?? 0) } : undefined} />
                                         <label className="scored-input-label">Fat <span className="scored-input-goal-inline">{nutritionGoals?.fat || 65}g</span></label>
                                     </div>
                                     <div className="scored-input-wrap">
-                                        <input type="number" value={water}
-                                            {...seriesHandlers([setCalories, setProtein, setCarbs, setFat, setWater], 4)}
-                                            onChange={(e) => {
-                                            const val = parseInt(e.target.value);
-                                            if (!isNaN(val) && val >= 0) setWater(e.target.value);
-                                            else if (e.target.value === '') setWater('');
-                                        }} className={"scored-input" + (water ? '' : ' scored-input--empty')} placeholder=" " style={water ? { borderColor: getScoreColor(scoreOf('water')! ?? 0) } : undefined} />
+                                        <input type="text" inputMode="decimal" value={water}
+                                            {...seriesHandlers([setCalories, setProtein, setCarbs, setFat, setWater], 4, nutritionDecimal)}
+                                            onChange={(e) => setNutritionValue(setWater, e.target.value)}
+                                            className={"scored-input" + (water ? '' : ' scored-input--empty')} placeholder=" " style={water ? { borderColor: getScoreColor(scoreOf('water')! ?? 0) } : undefined} />
                                         <label className="scored-input-label">Water <span className="scored-input-goal-inline">{nutritionGoals?.water || 2500}ml</span></label>
                                     </div>
                                 </div>

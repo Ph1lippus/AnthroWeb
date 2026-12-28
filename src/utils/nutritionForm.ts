@@ -29,10 +29,25 @@ export const NUTRIENT_FIELDS: Array<{ key: NutrientFieldKey; label: string; hint
     { key: 'sodium', label: 'Sodium', hint: 'mg · optional' },
 ];
 
+/** Numbers in the nutrition tables are numeric(10,2), so two decimals is the
+ * precision every form can actually store. */
+export const round2 = (value: number): number => Math.round(value * 100) / 100;
+
+/**
+ * Validate a decimal input while the user is still typing. A trailing "." is
+ * kept so "16." can become "16.7" instead of being coerced back to "16" and
+ * swallowing the dot. Commas are accepted as a decimal separator and normalised
+ * to a dot. Returns null for anything else so callers keep the last valid text.
+ */
+export const decimalInput = (value: string): string | null => {
+    const normalized = value.replace(',', '.');
+    return /^\d*(?:\.\d{0,2})?$/.test(normalized) ? normalized : null;
+};
+
 export const num = (value: string): number | null => {
     if (!value.trim()) return null;
     const parsed = Number(value.replace(',', '.'));
-    return Number.isFinite(parsed) ? parsed : null;
+    return Number.isFinite(parsed) ? round2(parsed) : null;
 };
 
 export const str = (value: number | null | undefined): string =>

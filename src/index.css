@@ -55,20 +55,12 @@ body.topbar-visible { padding-top: 36px; }
     color: #fff;
 }
 
-header {
-  /* Positions your header exactly where the old title bar used to be */
-  position: fixed;
-  left: env(titlebar-area-x, 0);
-  top: env(titlebar-area-y, 0);
-  width: env(titlebar-area-width, 100%);
-  height: env(titlebar-area-height, 50px);
-  
-  /* Makes the custom header draggable so users can move the window */
-  -webkit-app-region: drag;
-  app-region: drag;
-}
+/* The draggable title bar is .app-top-bar (see its rule above), which already
+   sets position: fixed and app-region: drag. A bare `header` selector here used
+   to pin EVERY semantic <header> on the site (card headers, page intros, panel
+   heads, the Reading editor header) to top: 0 over the ambient bar. */
 
-header button, header input {
+.app-top-bar button, .app-top-bar input {
   /* Crucial: Keeps your buttons/search inputs clickable inside the draggable header */
   -webkit-app-region: no-drag;
   app-region: no-drag;
@@ -16715,15 +16707,23 @@ textarea.workout-session-notes {
 /* ============================================
    AMBIENT TOP BAR
    ============================================ */
+/* One definition shared by the bar itself and the space reserved on body.
+   Measuring it from JS instead read 0px while #root was display: none during
+   the boot splash, leaving --ambient-bar-height stuck at 0 until a resize. */
+:root {
+  --ambient-bar-height: calc(34px + env(safe-area-inset-top, 0px));
+}
 body.ambient-bar-visible {
-  --ambient-offset: var(--ambient-bar-height, 34px);
+  --ambient-offset: var(--ambient-bar-height);
   padding-top: var(--ambient-offset);
 }
 body.topbar-visible.ambient-bar-visible {
-  --ambient-offset: calc(36px + var(--ambient-bar-height, 34px));
+  --ambient-offset: calc(36px + var(--ambient-bar-height));
   padding-top: var(--ambient-offset);
 }
-/* Ensure page wrappers that set their own top padding still clear the fixed bar. */
+/* body already reserves the full bar strip with padding-top, so wrappers only
+   add ordinary breathing room here. Adding var(--ambient-offset) a second time
+   left a whole bar's height of empty space below the bar. */
 body.ambient-bar-visible .page-main,
 body.ambient-bar-visible .page-main-with-secondary,
 body.ambient-bar-visible .screen-height,
@@ -16736,8 +16736,46 @@ body.ambient-bar-visible .journal-page-wrapper,
 body.ambient-bar-visible .notes-page,
 body.ambient-bar-visible .timer-page-wrapper,
 body.ambient-bar-visible .mind-charts-wrapper,
-body.ambient-bar-visible .academic-page-wrapper {
-  padding-top: calc(2rem + var(--ambient-offset));
+body.ambient-bar-visible .academic-page-wrapper,
+body.ambient-bar-visible .settings-shell,
+body.ambient-bar-visible .legal-page {
+  padding-top: 1rem;
+}
+/* On phones, older rules near the top of this file set 2.5rem or
+   1rem + safe-area-inset-top with !important. Without these overrides they win
+   and count safe-area-inset-top a second time (the bar already sits below the
+   status bar), or keep 40px of gap under it. Top padding only -- left/right and
+   the bottom navbar clearance stay untouched. */
+@media (max-width: 768px) {
+  body.ambient-bar-visible .page-main,
+  body.ambient-bar-visible .page-main-with-secondary,
+  body.ambient-bar-visible .screen-height,
+  body.ambient-bar-visible .books-page-wrapper,
+  body.ambient-bar-visible .daily-logs-page-wrapper,
+  body.ambient-bar-visible .profile-page-wrapper,
+  body.ambient-bar-visible .projects-page-wrapper,
+  body.ambient-bar-visible .abstinence-page-wrapper,
+  body.ambient-bar-visible .journal-page-wrapper,
+  body.ambient-bar-visible .notes-page,
+  body.ambient-bar-visible .timer-page-wrapper,
+  body.ambient-bar-visible .settings-shell {
+    padding-top: 0.75rem !important;
+  }
+}
+/* Sticky rails/cards and fixed prompts position against the viewport rather
+   than the padded body, so without this they ride up under the fixed bar. */
+body.ambient-bar-visible .daily-log-score-col,
+body.ambient-bar-visible .money-hero-card,
+body.ambient-bar-visible .settings-rail,
+body.ambient-bar-visible .timer-col--clock,
+body.ambient-bar-visible .timer-stage {
+  top: calc(var(--ambient-offset) + 1rem);
+}
+body.ambient-bar-visible .notice-stack {
+  top: calc(var(--ambient-offset) + 0.75rem);
+}
+body.ambient-bar-visible .timer-focus-exit {
+  top: calc(var(--ambient-offset) + 0.75rem);
 }
 /* Several workspaces fill the viewport and clip their own overflow rather than
    growing the document (Books, Reading, Projects, Notes, Journal, Profile,
@@ -16754,13 +16792,25 @@ body.ambient-bar-visible .notes-page {
   height: calc(100svh - var(--ambient-offset));
   height: calc(100dvh - var(--ambient-offset));
 }
+/* Same accounting for min-height on #root and the page wrappers: a full-height
+   child inside a body that also has padding-top: var(--ambient-offset) makes the
+   document taller than the screen by exactly the bar's height, letting short
+   pages scroll up underneath the bar for no reason. */
+body.ambient-bar-visible #root,
+body.ambient-bar-visible .page-main,
+body.ambient-bar-visible .page-main-with-secondary,
+body.ambient-bar-visible .screen-height,
+body.ambient-bar-visible .timer-page-wrapper {
+  min-height: calc(100vh - var(--ambient-offset));
+  min-height: calc(100svh - var(--ambient-offset));
+}
 
 .ambient-bar {
   position: fixed;
   top: 0;
   left: 0;
   right: 0;
-  height: calc(34px + env(safe-area-inset-top, 0px));
+  height: var(--ambient-bar-height);
   z-index: 106;
   display: flex;
   align-items: center;

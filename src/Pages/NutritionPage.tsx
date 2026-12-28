@@ -24,7 +24,7 @@ import {
     NUTRITION_CORE_KEYS, NUTRITION_QUALITY_KEYS, nutritionMetricsFor, nutritionScoreFor,
 } from '../utils/nutritionScore';
 import type { NutritionMetric } from '../utils/nutritionScore';
-import { NUTRIENT_FIELDS, fmt, num, str, withoutNulls } from '../utils/nutritionForm';
+import { decimalInput, NUTRIENT_FIELDS, fmt, num, str, withoutNulls } from '../utils/nutritionForm';
 import type { EntryDraft, NutrientFieldKey } from '../utils/nutritionForm';
 import { getScoreColor } from '../utils/dailyScoring';
 import type { ActiveGoals } from '../utils/dailyScoring';
@@ -198,6 +198,12 @@ const NutritionPage: React.FC = () => {
         setSelectedFoodId(null);
         setSearchFocused(false);
         setDraft(emptyDraft());
+    };
+
+    /** Same 2-decimal guard as the saved-food form, including a trailing ".". */
+    const updateDecimal = (key: keyof EntryDraft, value: string) => {
+        const next = decimalInput(value);
+        if (next != null) setDraft(current => ({ ...current, [key]: next }));
     };
 
     const openNew = (meal: FoodMeal) => {
@@ -423,7 +429,7 @@ const NutritionPage: React.FC = () => {
                     className="scored-input"
                     inputMode="decimal"
                     value={draft[key]}
-                    onChange={event => setDraft({ ...draft, [key]: event.target.value })}
+                    onChange={event => updateDecimal(key, event.target.value)}
                     placeholder=" "
                 />
                 <label className="scored-input-label">{field.label}</label>
@@ -580,7 +586,7 @@ const NutritionPage: React.FC = () => {
                                                                     {food.is_favorite && <span aria-label="Favourite">★</span>} {food.name}
                                                                 </span>
                                                                 <span className="nutrition-food-result-meta">
-                                                                    {food.serving_amount} {food.serving_unit} · {Math.round(food.calories ?? 0)} kcal
+                                                                    {fmt(Number(food.serving_amount), 2)} {food.serving_unit} · {fmt(Number(food.calories ?? 0), 2)} kcal
                                                                 </span>
                                                             </button>
                                                         ))}
@@ -592,7 +598,7 @@ const NutritionPage: React.FC = () => {
                                                     className="scored-input"
                                                     inputMode="decimal"
                                                     value={draft.quantity}
-                                                    onChange={event => setDraft({ ...draft, quantity: event.target.value })}
+                                                    onChange={event => updateDecimal('quantity', event.target.value)}
                                                     placeholder=" "
                                                     aria-label="Quantity"
                                                 />
@@ -646,7 +652,7 @@ const NutritionPage: React.FC = () => {
                                                     className="scored-input"
                                                     inputMode="decimal"
                                                     value={draft.hydration_ml}
-                                                    onChange={event => setDraft({ ...draft, hydration_ml: event.target.value })}
+                                                    onChange={event => updateDecimal('hydration_ml', event.target.value)}
                                                     placeholder=" "
                                                 />
                                                 <label className="scored-input-label">Hydration (ml)</label>

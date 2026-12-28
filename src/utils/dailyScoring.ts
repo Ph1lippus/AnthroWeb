@@ -105,7 +105,7 @@ export const calculateMetricScore = (
 
         // === USER-DEFINED GOALS (Linear Tolerance) ===
         case 'calories': {
-            const cal = parseInt(value as string);
+            const cal = parseFloat(value as string);
             if (isNaN(cal)) return { score: 0, logged: false };
             const targetCal = activeGoals?.nutrition?.calories;
             if (!targetCal) return { score: 0, logged: true };
@@ -406,7 +406,7 @@ export const computeDailyScore = (input: DailyScoringInput): DailyScoreResult =>
     // day scores 0 and counts; a non-exempt cheat day scores calories normally.
     // One metric's failure never zeros another.
     const scoreCheatDayCalories = (): MetricScore => {
-        const cal = parseInt(input.calories as string);
+        const cal = parseFloat(input.calories as string);
         if (isNaN(cal)) {
             // Not measured: on a cheat day this counts as 0 and is logged.
             if (cheatDay) return { score: 0, logged: true };
