@@ -57,7 +57,6 @@
     "verify:nutrition-hydration": "node --experimental-strip-types --no-warnings scripts/verify-nutrition-hydration.mjs"
   },
   "dependencies": {
-    "@capacitor-community/barcode-scanner": "git+https://github.com/capacitor-community/barcode-scanner.git",
     "@capacitor/android": "^8.5.0",
     "@capacitor/app": "^8.1.1",
     "@capacitor/barcode-scanner": "^3.1.5",
