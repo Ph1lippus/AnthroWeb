@@ -95,7 +95,7 @@ const MobileNavbar: React.FC = () => {
                         aria-label="Pages"
                         style={{ right: menuPos.right, bottom: menuPos.bottom }}
                     >
-                        <div className="mobile-more-title">Pages</div>
+                        <div className="mobile-more-title">Menu</div>
                         {navItems.filter(item => !item.external && !PRIMARY_PATHS.includes(item.to)).map(item => {
                             const active = isNavItemActive(location.pathname, item.to);
                             const Icon = item.icon;
@@ -109,11 +109,26 @@ const MobileNavbar: React.FC = () => {
                                     onFocus={() => preloadRoute(item.to, queryClient)}
                                     onClick={() => goTo(item.to)}
                                 >
-                                    <Icon size={15} strokeWidth={1.8} className="mobile-more-link-icon" aria-hidden="true" />
                                     <span>{item.label}</span>
                                 </button>
                             );
                         })}
+                        <button
+                            type="button"
+                            role="menuitem"
+                            className="mobile-more-link"
+                            onClick={() => goTo('/Settings')}
+                        >
+                            <span>Settings</span>
+                        </button>
+                        <button
+                            type="button"
+                            role="menuitem"
+                            className="mobile-more-link mobile-more-link--danger"
+                            onClick={() => { /* Handle logout */ }}
+                        >
+                            <span>Logout</span>
+                        </button>
                     </div>
                 </>
             )}
