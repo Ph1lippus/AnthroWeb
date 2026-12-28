@@ -6,10 +6,10 @@ import {
     ClipboardPaste, Minus, Plus, Trash2, X, Camera,
 } from 'lucide-react';
 import jsQR from 'jsqr';
-import type { BarcodeScannerPlugin } from '@capacitor-community/barcode-scanner';
-import { BarcodeScanner } from '@capacitor-community/barcode-scanner';
-
-const Scanner = BarcodeScanner as BarcodeScannerPlugin;
+// import type { BarcodeScannerPlugin } from '@capacitor-community/barcode-scanner';
+// import { BarcodeScanner } from '@capacitor-community/barcode-scanner';
+//
+// const Scanner = BarcodeScanner as BarcodeScannerPlugin;
 import Title from '../Components/Title';
 import ConfirmModal from '../Components/ConfirmModal';
 import ScoreCard from '../Components/DailyLog/ScoreCard';
@@ -190,21 +190,7 @@ const NutritionPage: React.FC = () => {
     }, [foods, draft.name, selectedFoodId]);
 
     const startBarcodeScan = async () => {
-        try {
-            const status = await Scanner.checkPermission({ force: true });
-            if (!status.granted) return;
-
-            Scanner.hideBackground();
-            const result = await Scanner.startScan();
-            if (result.hasContent) {
-                await handleBarcode(result.content);
-            }
-        } catch (e) {
-            console.error(e);
-        } finally {
-            Scanner.showBackground();
-            Scanner.stopScan();
-        }
+        alert('Barcode scanner is currently disabled.');
     };
 
     const handleFileUpload = async (event: ChangeEvent<HTMLInputElement>) => {
