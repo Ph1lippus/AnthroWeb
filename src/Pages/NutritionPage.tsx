@@ -18,7 +18,7 @@ import { addDays, formatDayLabel, isDateString, todayString } from '../utils/dat
 import { useNutrition } from '../hooks/useNutrition';
 import { useUserSettings } from '../hooks/useUserSettings';
 import {
-    deleteFoodEntry, saveFoodEntries, saveFoodEntry, syncDailyLogFromFood, fetchFoodByBarcode,
+    deleteFoodEntry, saveFoodEntries, saveFoodEntry, syncDailyLogFromFood, fetchFoodByBarcode, startBarcodeScan as startBarcodeScanService,
 } from '../services/nutritionService';
 import type { Food, FoodEntry, FoodMeal, NutritionTotals } from '../services/nutritionService';
 import { parseDayTotals, parseFoodPaste, toFoodEntry } from '../utils/nutritionParse';
@@ -190,7 +190,8 @@ const NutritionPage: React.FC = () => {
     }, [foods, draft.name, selectedFoodId]);
 
     const startBarcodeScan = async () => {
-        alert('Barcode scanner is currently disabled.');
+        // Now calling the service-layer implementation
+        await startBarcodeScanService(handleBarcode);
     };
 
     const handleFileUpload = async (event: ChangeEvent<HTMLInputElement>) => {

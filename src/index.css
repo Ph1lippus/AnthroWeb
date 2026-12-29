@@ -783,10 +783,7 @@ input[type='number']::-webkit-inner-spin-button {
   width: 12rem;
   z-index: 110;
   display: none;
-  /* Neutral greys, deliberately not the accent: the rail is furniture, not a
-     call to action, and a full-height strip of green tint made the whole left
-     edge glow. The surface sits a shade above the page black so the rail still
-     reads as its own plane. */
+  border-top-left-radius: 25px;
   background:
     linear-gradient(
       180deg,
@@ -794,19 +791,18 @@ input[type='number']::-webkit-inner-spin-button {
       rgba(255, 255, 255, 0.012) 35%,
       rgba(255, 255, 255, 0.03)
     ),
-    #111113f2;
+    var(--ambient-bar-color, #111113f2);
   backdrop-filter: blur(14px);
   padding: 0.75rem 0 calc(0.75rem + env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
-
 .sidebar-nav-list {
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  justify-content: flex-start;
+  align-items: center;
+  justify-content: center;
   flex: 1;
   min-height: 0;
   gap: 0.25rem;
