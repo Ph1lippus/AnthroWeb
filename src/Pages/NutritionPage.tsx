@@ -855,19 +855,19 @@ const NutritionPage: React.FC = () => {
                                             <div className="nutrition-macros">
                                                 <div className="nutrition-macro">
                                                     <span className="nutrition-macro-label">Calories</span>
-                                                    <span className="nutrition-macro-value">{Math.round(totals.calories)} kcal</span>
+                                                    <span className="nutrition-macro-value">{Math.round(totals.calories)} / {Math.round(goals?.nutrition?.calories ?? 0)} kcal</span>
                                                 </div>
                                                 <div className="nutrition-macro">
                                                     <span className="nutrition-macro-label">Protein</span>
-                                                    <span className="nutrition-macro-value">{Math.round(totals.protein)} g</span>
+                                                    <span className="nutrition-macro-value">{Math.round(totals.protein)} / {Math.round(goals?.nutrition?.protein ?? 0)} g</span>
                                                 </div>
                                                 <div className="nutrition-macro">
                                                     <span className="nutrition-macro-label">Carbs</span>
-                                                    <span className="nutrition-macro-value">{Math.round(totals.carbs)} g</span>
+                                                    <span className="nutrition-macro-value">{Math.round(totals.carbs)} / {Math.round(goals?.nutrition?.carbs ?? 0)} g</span>
                                                 </div>
                                                 <div className="nutrition-macro">
                                                     <span className="nutrition-macro-label">Fat</span>
-                                                    <span className="nutrition-macro-value">{Math.round(totals.fat)} g</span>
+                                                    <span className="nutrition-macro-value">{Math.round(totals.fat)} / {Math.round(goals?.nutrition?.fat ?? 0)} g</span>
                                                 </div>
                                                 <div className="nutrition-macro">
                                                     <span className="nutrition-macro-label">Fibre</span>
@@ -883,7 +883,7 @@ const NutritionPage: React.FC = () => {
                                                 </div>
                                                 <div className="nutrition-macro">
                                                     <span className="nutrition-macro-label">Hydration</span>
-                                                    <span className="nutrition-macro-value">{Math.round(totals.hydration)} ml</span>
+                                                    <span className="nutrition-macro-value">{Math.round(totals.hydration)} / {Math.round(goals?.nutrition?.water ?? 0)} ml</span>
                                                 </div>
                                             </div>
                                         </div>
