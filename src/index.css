@@ -1092,6 +1092,11 @@ input[type='number']::-webkit-inner-spin-button {
   color: #ff6b70 !important;
 }
 
+.mobile-more-link--danger {
+  background: #ff6b7020 !important;
+  color: #ff6b70 !important;
+}
+
 /* The mobile deadline dot, on More. */
 .mobile-navbar-link {
   position: relative;
@@ -1100,9 +1105,6 @@ input[type='number']::-webkit-inner-spin-button {
   justify-content: center;
   flex: 1;
   text-decoration: none;
-}
-.mobile-navbar-icon {
-  display: none;
 }
 .mobile-navbar-dot {
   position: absolute;
@@ -12994,12 +12996,13 @@ select.form-control option {
   right: 0;
   z-index: 120;
   display: none;
-  background: #000;
+  background: #121c12;
   border: none;
-  padding: 0.7rem 0.75rem calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom, 0px));
   justify-content: space-around;
   align-items: center;
   box-shadow: none;
+  border-radius: 0;
 }
 .mobile-navbar-link {
   display: flex;
@@ -13010,26 +13013,36 @@ select.form-control option {
   text-decoration: none;
   min-width: 0;
   flex: 1 1 0;
-  /* The "More" trigger is a <button>; drop the UA chrome. */
   appearance: none;
-  background: #000;
   border: none;
   cursor: pointer;
   box-shadow: none;
   -webkit-tap-highlight-color: transparent;
+  transition: color 0.2s ease;
 }
 .mobile-navbar-link:hover,
 .mobile-navbar-link:focus-visible,
 .mobile-navbar-link.active {
   color: var(--color-primary);
-  background: #000;
   outline: none;
   box-shadow: none;
 }
 .mobile-navbar-icon {
-  display: none;
+  /* Explicit px beats the global `.lucide { width: 1em; height: 1em }`, so the
+     icons stay 20px with a 2.5 stroke regardless of inherited font-size. */
+  width: 20px;
+  height: 20px;
+  flex: 0 0 auto;
+  transition: transform 0.2s ease, stroke-width 0.2s ease;
 }
-
+.mobile-navbar-link:hover .mobile-navbar-icon,
+.mobile-navbar-link:focus-visible .mobile-navbar-icon {
+  transform: scale(1.1);
+}
+.mobile-navbar-link.active .mobile-navbar-icon {
+  stroke-width: 2.75;
+  transform: scale(1.06);
+}
 /* ============================================
    MOBILE "MORE" SHEET - the pages without a tab
    ============================================ */
@@ -13046,11 +13059,11 @@ select.form-control option {
   display: flex;
   flex-direction: column;
   padding: 0.3rem;
-  background: #171718f8;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 10px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+  background: black;
+  border: none;
+  border-radius: 25px;
   animation: mobile-more-in 120ms ease-out;
+  text-align-last: center;
 }
 @keyframes mobile-more-in {
   from { opacity: 0; transform: translateY(6px) scale(0.98); }
@@ -13062,7 +13075,7 @@ select.form-control option {
   padding: 0.6rem 0.8rem;
   background: transparent;
   border: none;
-  border-radius: 7px;
+  border-radius: 25px;
   color: rgba(255,255,255,0.86);
   font-family: var(--font-mono);
   font-size: 0.85rem;
@@ -17944,7 +17957,7 @@ body.topbar-visible .ambient-bar { top: 36px; }
   .ambient-checkins-panel,
   .ambient-weather-panel { max-width: calc(100vw - 1rem); }
   .mobile-navbar { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
-  .mobile-navbar-link { min-height: 3rem; border-radius: 14px; }
+  .mobile-navbar-link { min-height: auto; border-radius: 0; }
 }
 @media (max-width: 767px) {
   .daily-log-form .card{

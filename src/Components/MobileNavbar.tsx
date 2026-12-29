@@ -68,7 +68,7 @@ const MobileNavbar: React.FC = () => {
                             aria-label={item.label}
                             aria-current={active ? 'page' : undefined}
                         >
-                            <Icon className="mobile-navbar-icon" size={28} strokeWidth={2} />
+                            <Icon className="mobile-navbar-icon" size={20} strokeWidth={2.5} />
                         </NavLink>
                     );
                 })}
@@ -81,7 +81,7 @@ const MobileNavbar: React.FC = () => {
                     aria-expanded={moreOpen}
                     aria-haspopup="menu"
                 >
-                    <Menu className="mobile-navbar-icon" size={28} strokeWidth={2} />
+                    <Menu className="mobile-navbar-icon" size={20} strokeWidth={2.5} />
                     {hasUrgentDeadline && <span className="mobile-navbar-dot" aria-hidden="true" />}
                 </button>
             </nav>
@@ -95,10 +95,9 @@ const MobileNavbar: React.FC = () => {
                         aria-label="Pages"
                         style={{ right: menuPos.right, bottom: menuPos.bottom }}
                     >
-                        <div className="mobile-more-title">Menu</div>
                         {navItems.filter(item => !item.external && !PRIMARY_PATHS.includes(item.to)).map(item => {
                             const active = isNavItemActive(location.pathname, item.to);
-                            const Icon = item.icon;
+                            // const Icon = item.icon;
                             return (
                                 <button
                                     key={item.to}
@@ -109,7 +108,7 @@ const MobileNavbar: React.FC = () => {
                                     onFocus={() => preloadRoute(item.to, queryClient)}
                                     onClick={() => goTo(item.to)}
                                 >
-                                    <Icon size={20} strokeWidth={2} className="mr-2" />
+                                    
                                     <span>{item.label}</span>
                                 </button>
                             );
