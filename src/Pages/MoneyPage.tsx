@@ -70,6 +70,7 @@ const MoneyPage: React.FC = () => {
     const { accounts, categories, transactions, budgets, recurring, holdings, prices } = useFinance();
     const currency = settings?.display_currency ?? 'EUR';
     const [tab, setTab] = useState<MoneyTab>('overview');
+    const lastInvestmentsRefresh = React.useRef<number>(0);
     const [busy, setBusy] = useState(false);
 
     const [accountDraft, setAccountDraft] = useState<FinanceAccount>({ ...blankAccount(), name: 'Cash' });
@@ -186,6 +187,15 @@ const MoneyPage: React.FC = () => {
             setSearchError(err instanceof Error ? err.message : 'Symbol search failed.');
         } finally {
             setSearching(false);
+        }
+    };
+
+    const refreshInvestmentsIfStale = async () => {
+        const now = Date.now();
+        const COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes
+        if (now - lastInvestmentsRefresh.current > COOLDOWN_MS) {
+            await runPriceRefresh();
+            lastInvestmentsRefresh.current = now;
         }
     };
 
@@ -445,7 +455,12 @@ const MoneyPage: React.FC = () => {
                                                 role="tab"
                                                 aria-selected={tab === id}
                                                 className={`tab${tab === id ? ' tab--active' : ''}`}
-                                                onClick={() => setTab(id)}
+                                                onClick={() => {
+                                                    setTab(id);
+                                                    if (id === 'investments') {
+                                                        void refreshInvestmentsIfStale();
+                                                    }
+                                                }}
                                             >
                                                 {label}
                                             </button>
@@ -521,6 +536,7 @@ const MoneyPage: React.FC = () => {
                                                         style={{ marginLeft: 'auto' }}
                                                         onClick={() => {
                                                             setTab('investments');
+                                                            void refreshInvestmentsIfStale();
                                                         }}
                                                     >
                                                         Manage
