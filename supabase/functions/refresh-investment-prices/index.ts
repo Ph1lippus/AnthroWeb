@@ -100,8 +100,7 @@ Deno.serve(async (req: Request) => {
         const { data: inserted, error } = await admin
             .from('investment_prices')
             .upsert([...unique.values()], {
-                onConflict: 'user_id,symbol,price_date',
-                ignoreDuplicates: true,
+                onConflict: 'user_id,symbol,price_date'
             })
             .select('id');
         if (error) return json({ error: error.message }, 500);

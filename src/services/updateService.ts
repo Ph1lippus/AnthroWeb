@@ -199,7 +199,7 @@ export const downloadAndInstall = async (url: string): Promise<void> => {
         throw new Error('Download failed');
     }
 
-    const data = typeof response.data === 'string' ? response.data : '';
+    const data = response.data;
     await Filesystem.writeFile({
         path: fileName,
         data,

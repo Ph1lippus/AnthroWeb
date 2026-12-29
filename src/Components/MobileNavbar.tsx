@@ -98,7 +98,7 @@ const MobileNavbar: React.FC = () => {
                         <div className="mobile-more-title">Menu</div>
                         {navItems.filter(item => !item.external && !PRIMARY_PATHS.includes(item.to)).map(item => {
                             const active = isNavItemActive(location.pathname, item.to);
-                            // const Icon = item.icon;
+                            const Icon = item.icon;
                             return (
                                 <button
                                     key={item.to}
@@ -109,6 +109,7 @@ const MobileNavbar: React.FC = () => {
                                     onFocus={() => preloadRoute(item.to, queryClient)}
                                     onClick={() => goTo(item.to)}
                                 >
+                                    <Icon size={20} strokeWidth={2} className="mr-2" />
                                     <span>{item.label}</span>
                                 </button>
                             );
