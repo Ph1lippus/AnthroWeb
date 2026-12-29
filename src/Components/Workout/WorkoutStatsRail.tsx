@@ -1,8 +1,10 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
     Activity,
     CalendarCheck,
     CalendarRange,
+    ChevronDown,
+    ChevronUp,
     Dumbbell,
     Flame,
     HeartPulse,
@@ -37,7 +39,13 @@ interface WorkoutStatsRailProps {
     /** Per-exercise rollups, already computed for the template-exercises table. */
     rollups: ExerciseRollup[];
     weightUnit: WeightUnit;
+    /** Shows a short curated set first with a "More stats" toggle for the rest. */
+    collapsible?: boolean;
+    /** Tile keys shown in the collapsed summary (in order). */
+    featuredKeys?: string[];
 }
+
+const DEFAULT_FEATURED_KEYS = ['sessions', 'week-volume', 'streak', 'month-volume', 'heaviest', 'pr-count'];
 
 type Tone = 'good' | 'warn' | 'flat';
 
@@ -75,8 +83,11 @@ const WorkoutStatsRail: React.FC<WorkoutStatsRailProps> = ({
     streak,
     rollups,
     weightUnit,
+    collapsible = false,
+    featuredKeys = DEFAULT_FEATURED_KEYS,
 }) => {
     const today = todayString();
+    const [showAll, setShowAll] = useState(false);
 
     const { data: entries = [] } = usePREntries();
     const { data: history = [] } = usePRHistory();
@@ -181,7 +192,7 @@ const WorkoutStatsRail: React.FC<WorkoutStatsRailProps> = ({
         {
             key: 'week-volume',
             icon: Weight,
-            label: 'Volume',
+            label: 'Volume 7d',
             value: last7.volumeKg > 0 ? kgs(last7.volumeKg) : '—',
             hint: last7.volumeKg > 0 ? 'moved this week' : 'nothing yet',
             tone: 'flat',
@@ -377,21 +388,48 @@ const WorkoutStatsRail: React.FC<WorkoutStatsRailProps> = ({
         },
     ];
 
+    const byKey = new Map(tiles.map(tile => [tile.key, tile]));
+    const featured = featuredKeys
+        .map(key => byKey.get(key))
+        .filter((tile): tile is Tile => Boolean(tile));
+    const featuredSet = new Set(featured.map(tile => tile.key));
+    const ordered = collapsible
+        ? [...featured, ...tiles.filter(tile => !featuredSet.has(tile.key))]
+        : tiles;
+
+    const featuredCount = featuredKeys.length;
+    const visible = collapsible && !showAll
+        ? ordered.slice(0, featuredCount)
+        : ordered;
+
     return (
-        <div className="stats-rail">
-            {tiles.map(tile => {
-                const Icon = tile.icon;
-                return (
-                    <div key={tile.key} className={`analysis-card analysis-card--${tile.tone}`}>
-                        <div className="analysis-card-head">
-                            <Icon className="analysis-card-icon" size={15} aria-hidden="true" />
-                            <span className="analysis-card-label">{tile.label}</span>
+        <div className="stats-rail-wrap">
+            <div className="stats-rail">
+                {visible.map(tile => {
+                    const Icon = tile.icon;
+                    return (
+                        <div key={tile.key} className={`analysis-card analysis-card--${tile.tone}`}>
+                            <div className="analysis-card-head">
+                                <Icon className="analysis-card-icon" size={15} aria-hidden="true" />
+                                <span className="analysis-card-label">{tile.label}</span>
+                            </div>
+                            <div className="analysis-card-value">{tile.value}</div>
+                            <div className="analysis-card-hint">{tile.hint}</div>
                         </div>
-                        <div className="analysis-card-value">{tile.value}</div>
-                        <div className="analysis-card-hint">{tile.hint}</div>
-                    </div>
-                );
-            })}
+                    );
+                })}
+            </div>
+            {collapsible && ordered.length > featuredCount && (
+                <button
+                    type="button"
+                    className="stats-rail-more"
+                    onClick={() => setShowAll(current => !current)}
+                    aria-expanded={showAll}
+                >
+                    {showAll ? <ChevronUp size={13} aria-hidden="true" /> : <ChevronDown size={13} aria-hidden="true" />}
+                    {showAll ? 'Fewer stats' : 'More stats'}
+                </button>
+            )}
         </div>
     );
 };

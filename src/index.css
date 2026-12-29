@@ -114,7 +114,6 @@ body.topbar-visible { padding-top: 36px; }
   }
   .daily-logs-page-wrapper {
     padding: 0rem !important;
-    padding-top: calc(1rem + env(safe-area-inset-top, 0px)) !important;
   }
   /* .daily-log-form .card {
     padding: 0.5rem !important;
@@ -203,29 +202,8 @@ body.topbar-visible { padding-top: 36px; }
 }
 
 
-html.night {
-  --color-primary: #f43f5e;
-  --color-primary-dark: #9f1239;
-  --accent: #f43f5e;
-  --accent-bg: rgba(244, 63, 94, 0.1);
-  --accent-border: rgba(244, 63, 94, 0.5);
-  --chart-primary: #f43f5e;
-}
-
-html.night body::before {
-  background-image: url('/background-night.svg');
-  background-size: cover;
-  background-repeat: no-repeat;
-  background-position: center;
-}
-
-html.night .loader-screen {
-  background-color: #1a0f12;
-  background-image: url('/background-night.svg');
-  background-size: cover;
-  background-repeat: no-repeat;
-  background-position: center;
-}
+/* Night mode keeps the same app background; the old day/night image swap was removed
+   in favor of one consistent background across the whole site. */
 
 @media (max-width: 1024px) {
   :root { font-size: 16px; }
@@ -290,6 +268,7 @@ hr {
 }
 html {
   height: 100%;
+  background-color: #172118;
 }
 html,
 body {
@@ -297,10 +276,9 @@ body {
   margin: 0;
 }
 body {
-  /* Graphite, not pitch black: pure #000 under a glossy screen in a bright
-     room turns into a mirror. Matches the SVG layer's darkest stop, so this
-     only shows through before that layer paints (and if it ever fails). */
-  background-color: #191920;
+  /* Muted forest slate: lighter than the #121c12 navbar and sidebar, still dark
+     enough for light text and frosted cards to read crisply. */
+  background-color: #172118;
   color: var(--color-light);
   font-family: var(--font-mono);
   /* `svh`, matching `#root` and the page wrappers below. These three used to
@@ -322,7 +300,10 @@ body::before {
   position: fixed;
   inset: 0;
   z-index: -1;
-  background-image: url('/background.svg');
+  background-color: #172118;
+  /* Desktop: gentle gradient, mostly the lighter base with only a small darker
+     band at the very bottom edge. Replaced by flat colour on mobile below. */
+  background-image: linear-gradient(180deg, #1c261c 0%, #172118 58%, #131b14 86%, #0f1610 100%);
   background-size: cover;
   background-repeat: no-repeat;
   background-position: center;
@@ -10593,7 +10574,7 @@ select.form-control option {
 }
 .workout-rails {
     display: grid!important;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 40rem)!important;
+    grid-template-columns: minmax(0, 1fr)!important;
     grid-auto-rows: minmax(0, 1fr)!important;
     gap: 1rem!important;
     flex: 1!important;
@@ -14977,6 +14958,221 @@ body {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
 }
+@media (min-width: 1280px) {
+  /* Single-column workspace on desktop: comfortable centred reading width and
+     the 6 headline stats in one clean KPI row. */
+  .workout-rail--main {
+    justify-self: center;
+    width: min(100%, 72rem);
+  }
+  .stats-rail {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+.workout-tabs-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 0.85rem;
+}
+/* Track stays clean (no 2px frame around it); the active tab is marked by a
+   single crisp 2px white underline right beneath its label. The legacy
+   max-width:768px rule gives .tab--active a 1px border-bottom, which we clear
+   here so active and inactive tabs keep identical heights and there is never
+   a double underline. */
+.workout-rail--main .tab {
+  position: relative;
+  padding-bottom: 0.3rem;
+  border-bottom: 0;
+}
+.workout-rail--main .tab--active,
+.workout-rail--main .tab--active:hover {
+  background: transparent;
+  color: var(--color-primary);
+  border-bottom: 0;
+  opacity: 1;
+}
+.workout-rail--main .tab--active::after {
+  content: '';
+  position: absolute;
+  left: 0.75rem;
+  right: 0.75rem;
+  bottom: 0.1rem;
+  height: 2px;
+  border-radius: 2px;
+  background: #ffffff;
+  pointer-events: none;
+}
+
+.workout-plan-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0 0.1rem;
+}
+.workout-plan-toolbar__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.workout-today-done {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.6rem;
+  color: var(--color-primary);
+  font-size: 0.7rem;
+}
+.workout-today-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.65rem;
+}
+.workout-today-summary span {
+  padding: 0.2rem 0.55rem;
+  border-radius: 25px;
+  background: #ffffff0c;
+  color: var(--color-light);
+  font-size: 0.62rem;
+  opacity: 0.85;
+}
+.plan-preview__actions { margin-top: 0.65rem; }
+
+.stats-rail-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.stats-rail-more {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.85rem;
+  border-radius: 25px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--color-light);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  opacity: 0.8;
+  transition: opacity 0.15s ease, background 0.15s ease;
+}
+.stats-rail-more:hover {
+  opacity: 1;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+/* Right-edge mobile action sidebar: flush with the phone's right border, one
+   solid #121c12 piece (same tone as the bottom navbar), rounded ONLY on the
+   left corners that face into the screen, and completely shadow-free. */
+.workout-mobile-actions {
+  position: fixed;
+  right: 0;
+  bottom: calc(5.25rem + env(safe-area-inset-bottom, 0px));
+  z-index: 125;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.workout-mobile-actions--open {
+  align-items: stretch;
+  background: #121c12;
+  border-radius: 18px 0 0 18px;
+  border-left: 1px solid rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+.workout-mobile-actions__rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  padding: 0.4rem 0.25rem 0.15rem;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+.workout-mobile-actions__btn,
+.workout-mobile-actions__close,
+.workout-mobile-actions__handle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+  background: transparent;
+  color: rgba(233, 233, 233, 0.88);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+.workout-mobile-actions__btn {
+  width: 2.85rem;
+  height: 2.85rem;
+  border-radius: 12px;
+}
+.workout-mobile-actions__close {
+  width: 100%;
+  height: 2.6rem;
+  border-radius: 0;
+  color: var(--color-primary);
+  background: rgba(255, 255, 255, 0.03);
+}
+.workout-mobile-actions__divider {
+  height: 1px;
+  margin: 0.2rem 0.7rem;
+  background: rgba(255, 255, 255, 0.12);
+}
+.workout-mobile-actions__handle {
+  width: 2.15rem;
+  height: 3.9rem;
+  border-radius: 16px 0 0 16px;
+  background: #121c12;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-right: none;
+  color: rgba(233, 233, 233, 0.85);
+}
+.workout-mobile-actions__btn:hover,
+.workout-mobile-actions__btn:focus-visible,
+.workout-mobile-actions__close:hover,
+.workout-mobile-actions__close:focus-visible,
+.workout-mobile-actions__handle:hover,
+.workout-mobile-actions__handle:focus-visible {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--color-primary);
+  outline: none;
+  box-shadow: none;
+}
+.workout-mobile-actions__btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+.workout-mobile-actions__btn:active,
+.workout-mobile-actions__close:active,
+.workout-mobile-actions__handle:active {
+  background: rgba(255, 255, 255, 0.12);
+}
+@media (max-width: 1023px) {
+  .books-page-wrapper:has(.workout-section) {
+    padding-bottom: calc(7rem + env(safe-area-inset-bottom, 0px)) !important;
+  }
+}
+@media (min-width: 1024px) {
+  .workout-mobile-actions { display: none; }
+}
 
 /* ============================================
    WORKOUTS — GOING VERTICAL
@@ -15020,6 +15216,7 @@ body {
     width: 100%;
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+  .stats-rail .analysis-card { padding: 0.7rem 0.6rem; min-height: 5.5rem; }
   /* Stacked content is taller than the viewport, so the height-locked wrapper
      has to let go for the page to scroll. Scoped with :has so only the
      workouts pages move up to this boundary -- Books, Measurements and
@@ -15198,9 +15395,11 @@ body {
 
 .workout-heat__cell {
   display: block;
+  box-sizing: border-box;
   width: var(--heat-cell, 10px);
   height: var(--heat-cell, 10px);
   min-width: 0;
+  border: 1px solid transparent;
   border-radius: clamp(1px, 0.2vw, 2px);
   background: #ffffff0f;
   transition: transform 0.12s ease, border-color 0.12s ease;
@@ -15213,8 +15412,69 @@ body {
   z-index: 1;
   cursor: pointer;
 }
-.workout-heat__cell--future { background: transparent; border-color: #ffffff0a; }
-.workout-heat__cell--today { border-color: var(--color-light); }
+.workout-heat__cell--future { background: transparent; border-color: #ffffff12; }
+.workout-heat__cell--today { border-color: rgba(255, 255, 255, 0.85); }
+/* Days from neighbouring months keep their slot so Mon-Sun rows stay aligned,
+   but are hidden so the phone view shows strictly one calendar month. */
+.workout-heat .workout-heat__cell--outside {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* One-month phone layout: large squares on an even rhythm, weekday labels in
+   step, month switcher above and compact legend below. */
+.workout-heat__monthnav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-bottom: 0.7rem;
+}
+.workout-heat__monthnav-label {
+  min-width: 8.5rem;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--color-light);
+}
+.workout-heat--month {
+  --heat-gap: 9px;
+}
+.workout-heat--month .workout-heat__scroll { overflow-x: hidden; }
+.workout-heat--month .workout-heat__body {
+  grid-template-columns: auto auto;
+  justify-content: center;
+  gap: 0.7rem;
+  min-width: 0;
+}
+.workout-heat--month .workout-heat__days {
+  grid-template-rows: repeat(7, var(--heat-cell, 26px));
+  gap: 9px;
+  width: auto;
+}
+.workout-heat--month .workout-heat__day {
+  font-size: 0.62rem;
+  opacity: 0.65;
+}
+.workout-heat--month .workout-heat__weeks {
+  justify-content: center;
+  gap: 9px;
+}
+.workout-heat--month .workout-heat__week { gap: 9px; }
+.workout-heat--month .workout-heat__cell { border-radius: 6px; }
+.workout-heat--month .workout-heat__cell:hover { scale: 1.08; }
+.workout-heat__legend--month { justify-content: space-between; }
+.workout-heat__legend-scale {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.workout-heat--month .workout-heat__legend-cell {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
 
 .workout-heat__cell--l1 { background: color-mix(in srgb, var(--color-primary) 22%, transparent); }
 .workout-heat__cell--l2 { background: color-mix(in srgb, var(--color-primary) 42%, transparent); }
@@ -15270,10 +15530,11 @@ body {
 
 .workout-heat__tip {
   position: fixed;
-  z-index: 80;
+  z-index: 130;
   display: flex;
   flex-direction: column;
-  gap: 0.1rem;
+  gap: 0.15rem;
+  width: max-content;
   max-width: 15rem;
   padding: 0.45rem 0.65rem;
   border-radius: 10px;
@@ -15294,8 +15555,10 @@ body {
 .workout-heat__tip-rest { opacity: 0.65; font-style: italic; }
 .workout-heat__tip-facts {
   display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 0.05rem 0.5rem;
+  max-width: 13.5rem;
 }
 .stats-rail .analysis-card-label,
 .stats-rail .analysis-card-hint {
@@ -16273,6 +16536,14 @@ textarea.workout-session-notes {
 
 @media (max-width: 767px) {
   .workout-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .stats-rail .analysis-card { padding: 0.6rem 0.45rem; min-height: 5.5rem; }
+  .stats-rail .analysis-card-label { font-size: 0.58rem; }
+  .stats-rail .analysis-card-hint { font-size: 0.58rem; }
+  .workout-rail--main .tabs { max-width: 100%; gap: 0.1rem; }
+  .workout-rail--main .tab { padding: 0.4rem 0.6rem 0.3rem; font-size: 0.62rem; }
+  .workout-rail--main .tab--active::after { left: 0.6rem; right: 0.6rem; }
+  .workout-card .card-header:has(> .semester-meta) { flex-wrap: wrap; row-gap: 0.25rem; }
 
   /* The heatmap keeps its weekday column at every width, phone included. This
      block used to collapse it to one column, which put the Sun-Sat labels in a
@@ -16285,6 +16556,10 @@ textarea.workout-session-notes {
   .workout-card input,
   .workout-card select,
   .workout-card textarea { font-size: 16px; }
+}
+
+@media (max-width: 420px) {
+  .stats-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -16324,8 +16599,8 @@ textarea.workout-session-notes {
     position: fixed;
     inset: 0;
     z-index: 9998;
-    background-color: #191920;
-    background-image: url('/background.svg');
+    background-color: #172118;
+    background-image: linear-gradient(180deg, #243225 0%, #1f2b20 58%, #1b261d 86%, #162019 100%);
     background-size: cover;
     background-position: center;
     background-repeat: no-repeat;
@@ -16336,6 +16611,20 @@ textarea.workout-session-notes {
     .loader-screen {
         left:  12rem;
     }
+}
+
+/* Phones/tablets: completely flat #1f2b20 background, no gradient anywhere,
+   including loading overlays and Android overscroll. */
+@media (max-width: 1023px) {
+  html,
+  body {
+    background-color: #1f2b20 !important;
+  }
+  body::before,
+  .loader-screen {
+    background-color: #1f2b20 !important;
+    background-image: none !important;
+  }
 }
 
 /* ---------------------------------------------------------------------------

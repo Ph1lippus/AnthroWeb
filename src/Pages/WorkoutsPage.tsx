@@ -1,6 +1,17 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Copy, Dumbbell, Layers, Plus, Trophy } from 'lucide-react';
+import {
+    Check,
+    ChevronLeft,
+    ChevronRight,
+    Copy,
+    Dumbbell,
+    Layers,
+    PanelRightClose,
+    PanelRightOpen,
+    Plus,
+    Trophy,
+} from 'lucide-react';
 import Title from '../Components/Title';
 import Tabs, { TabPanel, type TabDefinition } from '../Components/Tabs';
 import WorkoutYearHeatmap from '../Components/Workout/WorkoutYearHeatmap';
@@ -35,16 +46,16 @@ import {
 import type { SessionWithExercises } from '../services/workoutService';
 import { useUserSettings } from '../hooks/useUserSettings';
 import { isDateString, startOfWeek, todayString, weekRangeLabel, addDays } from '../utils/dates';
+import { formatWeight } from '../utils/units';
 
 /**
- * Four tabs. Records used to be a permanent panel in the left rail, which put
- * two unrelated lists side by side and left the tabs a third of the page. It is
- * a tab now: read when you want it, and gone when you want the room.
+ * Four short tabs sized for a phone screen and left/right swipe navigation.
+ * IDs stay stable (`templates`, `records`) so existing `?tab=` links keep working.
  */
 const TABS: TabDefinition[] = [
     { id: 'today', label: 'Today' },
-    { id: 'templates', label: 'Templates' },
-    { id: 'records', label: 'Records' },
+    { id: 'templates', label: 'Plan' },
+    { id: 'records', label: 'Progress' },
     { id: 'exercises', label: 'Exercises' },
 ];
 
@@ -69,6 +80,28 @@ const WorkoutsPage: React.FC = () => {
     const [params, setParams] = useSearchParams();
     const weightUnit = useUserSettings().settings?.weight_unit ?? 'kg';
     const [notice, setNotice] = useState<string | null>(null);
+    const [mobileActionsOpen, setMobileActionsOpen] = useState(false);
+    const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+    const mobileActionsRef = useRef<HTMLDivElement | null>(null);
+
+    /* Tap outside or Escape closes the right-edge action sidebar. */
+    useEffect(() => {
+        if (!mobileActionsOpen) return;
+        const onPointerDown = (event: PointerEvent) => {
+            if (!mobileActionsRef.current?.contains(event.target as Node)) {
+                setMobileActionsOpen(false);
+            }
+        };
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === 'Escape') setMobileActionsOpen(false);
+        };
+        document.addEventListener('pointerdown', onPointerDown);
+        document.addEventListener('keydown', onKeyDown);
+        return () => {
+            document.removeEventListener('pointerdown', onPointerDown);
+            document.removeEventListener('keydown', onKeyDown);
+        };
+    }, [mobileActionsOpen]);
 
     // ---- The URL, read first ----
     //
@@ -113,6 +146,7 @@ const WorkoutsPage: React.FC = () => {
         }
         setParams(merged, { replace: false });
         setNotice(null);
+        setMobileActionsOpen(false);
     }, [params, setParams]);
 
     // ---- Data ----
@@ -147,34 +181,27 @@ const WorkoutsPage: React.FC = () => {
        on the right, including the muscle groups. */
     const todayRecord = overview.days.get(today);
 
-    const editingTemplate = useMemo(
-        () => templates.find(t => t.id === openTemplateId) ?? null,
-        [templates, openTemplateId],
-    );
+    const editingTemplate = templates.find(t => t.id === openTemplateId) ?? null;
 
-    const editingSession = useMemo(() => {
+    const editingSession = (() => {
         if (!sessionBundle?.template) return null;
         const found = sessionBundle.sessions.find(s => s.id === sessionId);
         return { template: sessionBundle.template, session: found ?? null };
-    }, [sessionBundle, sessionId]);
+    })();
 
     const { data: todaySessions = [] } = useTodaysPlanSessions(todayIndex);
-    const completedTodaySessions = useMemo(
-        () => overview.sessions.filter(session => session.workout_date === today && session.completed),
-        [overview.sessions, today],
+    const completedTodaySessions = overview.sessions.filter(
+        session => session.workout_date === today && session.completed,
     );
-    const completedTodayPlanSessionIds = useMemo(
-        () => new Set(
-            completedTodaySessions
-                .filter(session => session.plan_session_id)
-                .map(session => session.plan_session_id!),
-        ),
-        [completedTodaySessions],
+    const completedTodayPlanSessionIds = new Set(
+        completedTodaySessions
+            .filter(session => session.plan_session_id)
+            .map(session => session.plan_session_id!),
     );
-    const availableTodaySessions = useMemo(
-        () => todaySessions.filter(session => !completedTodayPlanSessionIds.has(session.id!)),
-        [todaySessions, completedTodayPlanSessionIds],
+    const availableTodaySessions = todaySessions.filter(
+        session => !completedTodayPlanSessionIds.has(session.id!),
     );
+    const sortedTemplates = [...templates].sort((a, b) => Number(b.is_active) - Number(a.is_active));
 
     const loading = overview.isLoading && overview.sessions.length === 0;
     const completedSessions = overview.sessions.filter(s => s.completed);
@@ -227,6 +254,74 @@ const WorkoutsPage: React.FC = () => {
             : t
     ));
 
+    /** Tab switch via URL; swipe switches replace so Back doesn't walk every swipe. */
+    const changeTab = (id: string, replace = false) => {
+        const merged = new URLSearchParams(params);
+        if (id === 'today') merged.delete('tab');
+        else merged.set('tab', id);
+        setParams(merged, { replace });
+        setNotice(null);
+        setMobileActionsOpen(false);
+    };
+
+    const onPanelsTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+        if (event.touches.length !== 1) { touchStartRef.current = null; return; }
+        const target = event.target as HTMLElement | null;
+        if (target?.closest('[data-swipe-ignore], [role="dialog"], .import-modal-overlay')) {
+            touchStartRef.current = null;
+            return;
+        }
+        // Leave horizontal swipes to any element that scrolls sideways itself.
+        let node: HTMLElement | null = target;
+        while (node && node !== event.currentTarget) {
+            if (node.scrollWidth > node.clientWidth + 4) {
+                const overflowX = window.getComputedStyle(node).overflowX;
+                if (overflowX === 'auto' || overflowX === 'scroll') {
+                    touchStartRef.current = null;
+                    return;
+                }
+            }
+            node = node.parentElement;
+        }
+        const t = event.touches[0];
+        touchStartRef.current = { x: t.clientX, y: t.clientY };
+    };
+
+    const onPanelsTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+        if (event.touches.length > 0) return;
+        const start = touchStartRef.current;
+        touchStartRef.current = null;
+        const t = event.changedTouches[0];
+        if (!start || !t) return;
+        const dx = t.clientX - start.x;
+        const dy = t.clientY - start.y;
+        if (Math.abs(dx) < 48 || Math.abs(dx) < Math.abs(dy) * 1.4) return;
+
+        const index = TABS.findIndex(item => item.id === tab);
+        if (index < 0) return;
+        const nextIndex = dx < 0
+            ? Math.min(TABS.length - 1, index + 1)
+            : Math.max(0, index - 1);
+        if (nextIndex !== index) changeTab(TABS[nextIndex].id, true);
+    };
+
+    const handleCopyTemplate = async () => {
+        if (!activeTemplateBundle) return;
+        const text = JSON.stringify({
+            template: {
+                name: activeTemplateBundle.template.name,
+                description: activeTemplateBundle.template.description,
+            },
+            sessions: activeTemplateBundle.sessions,
+            exercises: activeTemplateBundle.exercises,
+        }, null, 2);
+        const copied = await copyTextToClipboard(text);
+        setNotice(copied
+            ? `${activeTemplateBundle.template.name} copied to clipboard.`
+            : 'Could not copy the template to the clipboard.');
+        setMobileActionsOpen(false);
+    };
+
     return (
         <>
             <Title title="Workouts" />
@@ -254,67 +349,25 @@ const WorkoutsPage: React.FC = () => {
                             <div className="workout-rails">
                                 {/* ---- Left: the work ---- */}
                                 <div className="workout-rail workout-rail--main">
-                                    <div className="books-top-bar">
-                                        {/* Only "Add template". "Edit template" and
-                                            "Log workout" used to sit here as well, and
-                                            both had a better home: edit is on the card
-                                            that owns it, and starting a session belongs
-                                            to today rather than to the page chrome.
-                                            This now matches the academic page, whose top
-                                            bar carries only "Add semester". */}
-                                        <div className="flex gap-2 flex-wrap">
-                                            <button
-                                                type="button"
-                                                className="btn-action"
-                                                onClick={() => go({ tpl: 'new' })}
-                                            >
-                                                <Plus size={13} /> Add template
-                                            </button>
-                                            <button
-                                                type="button"
-                                                className="btn-action"
-                                                onClick={async () => {
-                                                    if (!activeTemplateBundle) return;
-                                                    const text = JSON.stringify({
-                                                        template: {
-                                                            name: activeTemplateBundle.template.name,
-                                                            description: activeTemplateBundle.template.description,
-                                                        },
-                                                        sessions: activeTemplateBundle.sessions,
-                                                        exercises: activeTemplateBundle.exercises,
-                                                    }, null, 2);
-                                                    const copied = await copyTextToClipboard(text);
-                                                    setNotice(copied
-                                                        ? `${activeTemplateBundle.template.name} copied to clipboard.`
-                                                        : 'Could not copy the template to the clipboard.');
-                                                }}
-                                                disabled={!activeTemplateBundle || activeTemplateBundleLoading}
-                                                data-tip={activeTemplate
-                                                    ? `Copy ${activeTemplate.name}`
-                                                    : 'Create a template before copying it'}
-                                            >
-                                                <Copy size={13} /> Copy template data
-                                            </button>
-                                        </div>
+                                    <div className="workout-tabs-row">
+                                        <Tabs
+                                            tabs={tabList}
+                                            active={tab}
+                                            onChange={id => changeTab(id)}
+                                            label="Workouts"
+                                        />
                                     </div>
 
-                                    <Tabs
-                                        tabs={tabList}
-                                        active={tab}
-                                        onChange={id => go({ tab: id === 'today' ? undefined : id })}
-                                        label="Workouts"
-                                    />
-
-                                    {/* The panels scroll; the year sits at the end of
-                                        them rather than pinned below. Pinning it
-                                        cost a fixed band of height on every screen
-                                        to save a scroll, which is the wrong trade
-                                        when the thing is a summary and not a
-                                        control. */}
-                                    <div className="workout-panels">
+                                    <div
+                                        className="workout-panels"
+                                        onTouchStart={onPanelsTouchStart}
+                                        onTouchEnd={onPanelsTouchEnd}
+                                        onTouchCancel={() => { touchStartRef.current = null; }}
+                                    >
                                         <TabPanel id="today" hidden={tab !== 'today'}>
                                             <div className="card">
                                                 <div className="card-header">
+                                                    <h3 className="card-title">Today's plan</h3>
                                                     <span className="semester-meta" style={{ marginLeft: 'auto' }}>
                                                         {new Date().toLocaleDateString(undefined, {
                                                             weekday: 'long',
@@ -353,43 +406,73 @@ const WorkoutsPage: React.FC = () => {
                                                                 </button>
                                                             </div>
                                                         </div>
-                                                    ) : availableTodaySessions.length === 0 ? (
-                                                        <p className="form-label">
-                                                            Rest day. You can still log a session.
-                                                        </p>
+                                                    ) : todaySessions.length === 0 ? (
+                                                        <div className="plan-preview">
+                                                            <p className="form-label" style={{ margin: 0 }}>
+                                                                Rest day today.
+                                                            </p>
+                                                            <p className="workout-empty__text" style={{ marginTop: '0.3rem' }}>
+                                                                Recover, or log an unplanned session if you trained anyway.
+                                                            </p>
+                                                            <div className="plan-preview__actions">
+                                                                <button
+                                                                    className="btn-action btn-action--primary"
+                                                                    onClick={() => go({ day: today })}
+                                                                >
+                                                                    <Dumbbell size={11} className="mr-1" />Log a session
+                                                                </button>
+                                                            </div>
+                                                        </div>
                                                     ) : (
                                                         <>
-                                                            <div className="workout-rows">
-                                                                {availableTodaySessions.map(session => (
-                                                                    <SessionCard
-                                                                        key={session.id ?? `today-${session.day_of_week}-${session.position}`}
-                                                                        session={session}
-                                                                        exercises={activeTemplate?.days.filter(
-                                                                            row => row.session_id === session.id,
-                                                                        ) ?? []}
-                                                                        templateId={activeTemplate?.id ?? ''}
-                                                                        isToday={true}
-                                                                        onEdit={() => {}}
-                                                                    />
-                                                                ))}
-                                                            </div>
-                                                            {availableTodaySessions.length === 0 ? (
-                                                                <div className="workout-empty">
-                                                                    <p className="workout-empty__title" style={{ margin: 0 }}>
-                                                                        No session for today
-                                                                    </p>
-                                                                    <p className="workout-empty__text" style={{ marginTop: '0.3rem' }}>
-                                                                        {activeTemplate ? 'This is a rest day. You can still log a session.' : 'No active template set.'}
-                                                                    </p>
+                                                            {availableTodaySessions.length > 0 ? (
+                                                                <div className="workout-rows">
+                                                                    {availableTodaySessions.map(session => (
+                                                                        <SessionCard
+                                                                            key={session.id ?? `today-${session.day_of_week}-${session.position}`}
+                                                                            session={session}
+                                                                            exercises={activeTemplate.days.filter(
+                                                                                row => row.session_id === session.id,
+                                                                            )}
+                                                                            templateId={activeTemplate.id ?? ''}
+                                                                            isToday={true}
+                                                                            onEdit={() => session.id && go({
+                                                                                sess: `${activeTemplate.id}:${session.id}`,
+                                                                            })}
+                                                                        />
+                                                                    ))}
                                                                 </div>
-                                                            ) : null}
+                                                            ) : (
+                                                                <p className="workout-today-done">
+                                                                    <Check size={14} aria-hidden="true" />
+                                                                    All planned sessions for today are done.
+                                                                </p>
+                                                            )}
+
+                                                            {todayRecord && todayRecord.completed && (
+                                                                <div className="workout-today-summary">
+                                                                    <span>{todayRecord.exerciseCount} exercises</span>
+                                                                    <span>{todayRecord.sets ?? 0} sets</span>
+                                                                    {todayRecord.volumeKg > 0 && (
+                                                                        <span>{formatWeight(todayRecord.volumeKg, weightUnit, 0)} volume</span>
+                                                                    )}
+                                                                    {todayRecord.durationMinutes ? (
+                                                                        <span>{todayRecord.durationMinutes} min</span>
+                                                                    ) : null}
+                                                                </div>
+                                                            )}
+
                                                             <div className="plan-preview__actions">
                                                                 <button
                                                                     className="btn-action btn-action--primary"
                                                                     onClick={() => go({ day: today })}
                                                                 >
                                                                     <Dumbbell size={11} className="mr-1" />
-                                                                    {todayRecord?.completed ? 'Review session' : 'Start session'}
+                                                                    {todayRecord?.completed
+                                                                        ? 'Review session'
+                                                                        : availableTodaySessions.length > 0
+                                                                            ? 'Start session'
+                                                                            : 'Open workout log'}
                                                                 </button>
                                                             </div>
                                                         </>
@@ -462,6 +545,30 @@ const WorkoutsPage: React.FC = () => {
                                         </TabPanel>
 
                                         <TabPanel id="templates" hidden={tab !== 'templates'}>
+                                            <div className="workout-plan-toolbar">
+                                                <span className="semester-meta">
+                                                    {activeTemplate ? `Active: ${activeTemplate.name}` : 'Weekly templates'}
+                                                </span>
+                                                <div className="workout-plan-toolbar__actions">
+                                                    <button
+                                                        type="button"
+                                                        className="btn-action"
+                                                        aria-label="Copy active template data"
+                                                        title="Copy active template data"
+                                                        disabled={!activeTemplateBundle || activeTemplateBundleLoading}
+                                                        onClick={handleCopyTemplate}
+                                                    >
+                                                        <Copy size={12} /> Copy
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className="btn-action btn-action--primary"
+                                                        onClick={() => go({ tpl: 'new' })}
+                                                    >
+                                                        <Plus size={12} /> Add template
+                                                    </button>
+                                                </div>
+                                            </div>
                                             {templates.length === 0 ? (
                                                 <div className="card">
                                                     <div className="card-body">
@@ -485,13 +592,13 @@ const WorkoutsPage: React.FC = () => {
                                                     </div>
                                                 </div>
                                             ) : (
-                                                templates.map(template => (
+                                                sortedTemplates.map(template => (
                                                     <TemplateCard
                                                         key={template.id}
                                                         templateId={template.id!}
                                                         /* Only the routine you actually use opens.
                                                             Sessions inside it all start closed, so
-                                                            the Templates tab opens to one routine
+                                                            the Plan tab opens to one routine
                                                             at a time rather than every card at once. */
                                                         defaultOpen={template.is_active}
                                                         todayIndex={todayIndex}
@@ -510,42 +617,37 @@ const WorkoutsPage: React.FC = () => {
                                         </TabPanel>
 
                                         <TabPanel id="records" hidden={tab !== 'records'}>
+                                            <WorkoutStatsRail
+                                                days={overview.days}
+                                                last7={overview.last7}
+                                                last30={overview.last30}
+                                                year={overview.year}
+                                                streak={overview.streak}
+                                                rollups={stats}
+                                                weightUnit={weightUnit}
+                                                collapsible
+                                            />
+                                            <div className="card workout-year">
+                                                <div className="card-header">
+                                                    <h3 className="card-title">Activity</h3>
+                                                    <span className="semester-meta" style={{ marginLeft: 'auto' }}>
+                                                        tap or hover a square
+                                                    </span>
+                                                </div>
+                                                <div className="card-body">
+                                                    <WorkoutYearHeatmap
+                                                        weeks={overview.weeks}
+                                                        isLoading={overview.isLoading}
+                                                        weightUnit={weightUnit}
+                                                    />
+                                                </div>
+                                            </div>
                                             <RecordsPanel />
                                         </TabPanel>
                                         <TabPanel id="exercises" hidden={tab !== 'exercises'}>
                                             <ExerciseLibraryPanel />
                                         </TabPanel>
-
-                                        {/* The year closes the column: always
-                                            last, so the tabs' own content is what
-                                            you land on. */}
-                                        <div className="card workout-year">
-                                            <div className="card-header">
-                                                <h3 className="card-title">The last year</h3>
-                                                <span className="semester-meta" style={{ marginLeft: 'auto' }}>
-                                                    hover a square for that day's log
-                                                </span>
-                                            </div>
-                                            <div className="card-body">
-                                                <WorkoutYearHeatmap
-                                                    weeks={overview.weeks}
-                                                    isLoading={overview.isLoading}
-                                                    weightUnit={weightUnit}
-                                                />
-                                            </div>
-                                        </div>
                                     </div>
-                                </div>
-                                <div className="workout-rail workout-rail--stats">
-                                    <WorkoutStatsRail
-                                        days={overview.days}
-                                        last7={overview.last7}
-                                        last30={overview.last30}
-                                        year={overview.year}
-                                        streak={overview.streak}
-                                        rollups={stats}
-                                        weightUnit={weightUnit}
-                                    />
                                 </div>
                             </div>
                         )}
@@ -642,6 +744,62 @@ const WorkoutsPage: React.FC = () => {
                     )}
                 </div>
             </div>
+            <div
+                ref={mobileActionsRef}
+                className={`workout-mobile-actions${mobileActionsOpen ? ' workout-mobile-actions--open' : ''}`}
+            >
+                {mobileActionsOpen ? (
+                    <>
+                        <div className="workout-mobile-actions__rail" role="group" aria-label="Workout actions">
+                            <button
+                                type="button"
+                                className="workout-mobile-actions__btn"
+                                aria-label="Add template"
+                                title="Add template"
+                                onClick={() => {
+                                    setMobileActionsOpen(false);
+                                    go({ tpl: 'new' });
+                                }}
+                            >
+                                <Plus size={20} aria-hidden="true" />
+                            </button>
+                            <button
+                                type="button"
+                                className="workout-mobile-actions__btn"
+                                aria-label={activeTemplate ? `Copy ${activeTemplate.name} template data` : 'Copy template data'}
+                                title={activeTemplate ? `Copy ${activeTemplate.name}` : 'Create a template before copying it'}
+                                disabled={!activeTemplateBundle || activeTemplateBundleLoading}
+                                onClick={handleCopyTemplate}
+                            >
+                                <Copy size={20} aria-hidden="true" />
+                            </button>
+                        </div>
+                        <div className="workout-mobile-actions__divider" aria-hidden="true" />
+                        <button
+                            type="button"
+                            className="workout-mobile-actions__close"
+                            aria-label="Close workout actions"
+                            aria-expanded={true}
+                            title="Close sidebar"
+                            onClick={() => setMobileActionsOpen(false)}
+                        >
+                            <PanelRightClose size={19} aria-hidden="true" />
+                        </button>
+                    </>
+                ) : (
+                    <button
+                        type="button"
+                        className="workout-mobile-actions__handle"
+                        aria-label="Open workout actions"
+                        aria-expanded={false}
+                        title="Workout actions"
+                        onClick={() => setMobileActionsOpen(true)}
+                    >
+                        <PanelRightOpen size={18} aria-hidden="true" />
+                    </button>
+                )}
+            </div>
+
             <ConfirmModal
                 open={deletingLogged !== null}
                 title="Delete logged session?"

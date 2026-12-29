@@ -1,4 +1,6 @@
 import React, { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { LEVEL_FOR } from '../../utils/workoutSets';
 import type { HeatCell, HeatWeek } from '../../utils/workoutStats';
 import { formatWeight, type WeightUnit } from '../../utils/units';
@@ -30,6 +32,10 @@ const CELL_MAX = 12;
 const DAY_COL_PX = 36;
 /** `--heat-gap`. The tightest the row can be; `space-between` only widens it. */
 const GAP_PX = 2;
+/** Below this container width the phone month view replaces the tiny year grid. */
+const COMPACT_BREAKPOINT = 640;
+/** Square size in the one-month phone view -- big enough to read and tap. */
+const MONTH_CELL_PX = 28;
 
 /**
  * A year of training as a git-contribution grid.
@@ -67,20 +73,23 @@ const dayFacts = (cell: HeatCell, weightUnit: WeightUnit): string[] => {
     return facts;
 };
 
-/** The tooltip, in viewport coordinates so no ancestor can clip it. */
+/** The tooltip, placed from the square's rect once mounted so its real width is used. */
 interface TipState {
     cell: HeatCell;
-    left: number;
-    top: number;
+    rect: { left: number; right: number; top: number; bottom: number; width: number; height: number };
+    mode: 'hover' | 'press';
     maxWidth: number;
 }
 
 interface HeatCellViewProps {
     cell: HeatCell;
-    onHover: (cell: HeatCell, event: React.MouseEvent<HTMLElement>) => void;
+    onHover: (cell: HeatCell, element: HTMLElement) => void;
+    onLeave: (cell: HeatCell) => void;
+    onPress: (cell: HeatCell, element: HTMLElement) => void;
+    dimmed?: boolean;
 }
 
-const HeatCellView = memo<HeatCellViewProps>(({ cell, onHover }) => (
+const HeatCellView = memo<HeatCellViewProps>(({ cell, onHover, onLeave, onPress, dimmed = false }) => (
     <span
         role="gridcell"
         className={[
@@ -88,6 +97,7 @@ const HeatCellView = memo<HeatCellViewProps>(({ cell, onHover }) => (
             `workout-heat__cell--${LEVEL_FOR(cell.level)}`,
             cell.isToday ? 'workout-heat__cell--today' : '',
             cell.isFuture ? 'workout-heat__cell--future' : '',
+            dimmed ? 'workout-heat__cell--outside' : '',
         ].filter(Boolean).join(' ')}
         style={cell.record?.activityTypes?.length
             ? {
@@ -100,7 +110,16 @@ const HeatCellView = memo<HeatCellViewProps>(({ cell, onHover }) => (
                     }).join(', ')})`,
             } as CSSProperties
             : undefined}
-        onMouseEnter={event => onHover(cell, event)}
+        /* Pointer events, not mouse events: tapping on touch screens fires
+           synthetic mouseenter right before click, which would otherwise open
+           a hover tip and immediately toggle it shut on click. */
+        onPointerEnter={event => {
+            if (event.pointerType === 'mouse') onHover(cell, event.currentTarget);
+        }}
+        onPointerLeave={event => {
+            if (event.pointerType === 'mouse') onLeave(cell);
+        }}
+        onClick={event => onPress(cell, event.currentTarget)}
         aria-label={`${formatDayLabel(cell.date)}, ${cell.level > 0
             ? `trained at intensity ${cell.record?.intensity ?? 'unknown'}`
             : 'rest day'}`}
@@ -119,11 +138,39 @@ const WorkoutYearHeatmap: React.FC<WorkoutYearHeatmapProps> = ({
 
     const [tip, setTip] = useState<TipState | null>(null);
     const scrollRef = useRef<HTMLDivElement | null>(null);
-    /* How many weeks to draw and how big each square is. Solved together, because
-       whether the full year fits is a question about the cell size: a 53-column
-       row can be drawn at any size, so "does it fit" only has an answer once a
-       size is chosen. All 53 whenever they fit at the minimum; on a phone that is
-       not possible, so the most recent weeks win and the row scrolls sideways. */
+    const [isCompact, setIsCompact] = useState(
+        () => typeof window !== 'undefined' && window.innerWidth < COMPACT_BREAKPOINT,
+    );
+    const [monthIndex, setMonthIndex] = useState(0);
+    const touchRef = useRef<{ x: number; y: number } | null>(null);
+
+    /* Available calendar months in the loaded year, newest first (`YYYY-MM`).
+       Only months with at least one day that has already arrived -- otherwise
+       the trailing week of December, which runs into early January, would make
+       "next month" open January 1 before January has even happened. */
+    const monthKeys = useMemo(() => {
+        const keys = new Set<string>();
+        for (const week of weeks) {
+            for (const cell of week.cells) {
+                if (!cell.isFuture) keys.add(cell.date.slice(0, 7));
+            }
+        }
+        return [...keys].sort().reverse();
+    }, [weeks]);
+
+    const maxMonthIndex = Math.max(0, monthKeys.length - 1);
+    const activeMonthIndex = Math.min(monthIndex, maxMonthIndex);
+    const activeMonthKey = monthKeys[activeMonthIndex] ?? '';
+
+    const monthLabel = useMemo(() => {
+        if (!activeMonthKey) return '';
+        const [year, month] = activeMonthKey.split('-').map(Number);
+        return new Date(year, month - 1, 1).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    }, [activeMonthKey]);
+
+    /* How many weeks to draw and how big each square is on desktop/tablet. On a
+       narrow screen we show a single calendar month at large, fixed size instead
+       of packing a whole year into 5px dots. */
     const [layout, setLayout] = useState(() => ({ weeks: weeks.length, cell: CELL_MIN }));
 
     useEffect(() => {
@@ -132,21 +179,18 @@ const WorkoutYearHeatmap: React.FC<WorkoutYearHeatmapProps> = ({
 
         const solve = () => {
             const width = element.clientWidth;
+            const compact = width < COMPACT_BREAKPOINT;
+            setIsCompact(compact);
+            if (compact) return;
+
             const usable = Math.max(0, width - DAY_COL_PX);
             const count = weeks.length;
-
-            /* Whether the year fits is a question about the square, not a count to
-               be picked first: 53 columns can be drawn at any size. So the smallest
-               square is fixed, the tightest gap is charged against the width, and
-               whatever is left after that is air the grid spreads on its own. */
             const fitAll = Math.floor((usable - GAP_PX * (count - 1)) / count);
             if (fitAll >= CELL_MIN) {
                 setLayout({ weeks: count, cell: Math.min(CELL_MAX, fitAll) });
                 return;
             }
 
-            // Not enough room for the year at a legible size. Keep the newest weeks
-            // -- the ones being asked about -- at the floor.
             const shownWeeks = Math.max(1, Math.min(count, Math.floor((usable + GAP_PX) / (CELL_MIN + GAP_PX))));
             setLayout({ weeks: shownWeeks, cell: CELL_MIN });
         };
@@ -157,43 +201,187 @@ const WorkoutYearHeatmap: React.FC<WorkoutYearHeatmapProps> = ({
         return () => observer.disconnect();
     }, [weeks.length]);
 
-    const shown = useMemo(() => weeks.slice(-layout.weeks), [weeks, layout.weeks]);
+    const compactWeeks = useMemo(
+        () => (activeMonthKey
+            ? weeks.filter(week => week.cells.some(cell => cell.date.startsWith(activeMonthKey)))
+            : []),
+        [weeks, activeMonthKey],
+    );
+
+    const shown = useMemo(
+        () => (isCompact ? compactWeeks : weeks.slice(-layout.weeks)),
+        [isCompact, compactWeeks, weeks, layout.weeks],
+    );
+
+    const shownTrained = useMemo(
+        () => shown.reduce(
+            (total, week) => total + week.cells.reduce(
+                (n, cell) => n + (!isCompact || !activeMonthKey || cell.date.startsWith(activeMonthKey)
+                    ? (cell.level > 0 ? 1 : 0)
+                    : 0),
+                0,
+            ),
+            0,
+        ),
+        [shown, isCompact, activeMonthKey],
+    );
+
+    const goOlder = useCallback(() => {
+        setMonthIndex(current => Math.min(maxMonthIndex, current + 1));
+        setTip(null);
+    }, [maxMonthIndex]);
+
+    const goNewer = useCallback(() => {
+        setMonthIndex(current => Math.max(0, current - 1));
+        setTip(null);
+    }, []);
+
+    const onChartTouchStart = (event: React.TouchEvent<HTMLDivElement>) => {
+        if (!isCompact) return;
+        event.stopPropagation();
+        if (event.touches.length !== 1) { touchRef.current = null; return; }
+        const t = event.touches[0];
+        touchRef.current = { x: t.clientX, y: t.clientY };
+    };
+
+    const onChartTouchEnd = (event: React.TouchEvent<HTMLDivElement>) => {
+        if (!isCompact) return;
+        event.stopPropagation();
+        const start = touchRef.current;
+        touchRef.current = null;
+        const t = event.changedTouches[0];
+        if (!start || !t) return;
+        const dx = t.clientX - start.x;
+        const dy = t.clientY - start.y;
+        if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.3) return;
+        if (dx < 0) goNewer();
+        else goOlder();
+    };
 
     /* One shared tooltip and memoized cells keep hovering local: changing the
-       tooltip must not rerender the entire grid. */
-    const showTip = useCallback((cell: HeatCell, event: React.MouseEvent<HTMLElement>) => {
-        const rect = event.currentTarget.getBoundingClientRect();
-        const nextTip = {
+       tooltip must not rerender the entire grid. Tapped squares get the tooltip
+       above (or below, near the top) centred on the square and clamped inside
+       the viewport; hovered squares get it beside them as before. */
+    const buildTip = (cell: HeatCell, element: HTMLElement, mode: TipState['mode']): TipState => {
+        const { left, right, top, bottom, width, height } = element.getBoundingClientRect();
+        return {
             cell,
-            left: rect.right + 8,
-            top: rect.top + rect.height / 2,
-            maxWidth: Math.max(140, window.innerWidth - rect.right - 16),
+            rect: { left, right, top, bottom, width, height },
+            mode,
+            maxWidth: Math.min(240, window.innerWidth - 20),
         };
-        setTip(previous => previous?.cell.date === cell.date ? previous : nextTip);
+    };
+
+    const placeTip = (node: HTMLDivElement | null) => {
+        if (!node || !tip) return;
+        const w = node.offsetWidth;
+        const h = node.offsetHeight;
+        const vw = window.innerWidth;
+        const vh = window.innerHeight;
+        const { rect, mode } = tip;
+        let left: number;
+        let top: number;
+        let transform: string;
+        if (mode === 'press') {
+            left = Math.max(10, Math.min(rect.left + rect.width / 2 - w / 2, vw - w - 10));
+            if (rect.top - 8 - h >= 76) {
+                top = rect.top - 8;
+                transform = 'translateY(-100%)';
+            } else {
+                top = Math.min(rect.bottom + 8, vh - h - 76);
+                transform = 'translateY(0)';
+            }
+        } else {
+            const fitsRight = rect.right + 8 + w <= vw - 10;
+            left = fitsRight ? rect.right + 8 : Math.max(10, rect.left - 8 - w);
+            top = Math.min(Math.max(rect.top + rect.height / 2, 90), vh - 90);
+            transform = 'translateY(-50%)';
+        }
+        node.style.left = `${Math.round(left)}px`;
+        node.style.top = `${Math.round(top)}px`;
+        node.style.transform = transform;
+    };
+
+    const showTip = useCallback((cell: HeatCell, element: HTMLElement) => {
+        const nextTip = buildTip(cell, element, 'hover');
+        setTip(previous => previous?.cell.date === cell.date && previous.mode === 'hover' ? previous : nextTip);
+    }, []);
+
+    const leaveTip = useCallback((cell: HeatCell) => {
+        setTip(previous => previous?.mode === 'hover' && previous.cell.date === cell.date ? null : previous);
+    }, []);
+
+    const pressTip = useCallback((cell: HeatCell, element: HTMLElement) => {
+        const nextTip = buildTip(cell, element, 'press');
+        setTip(previous => previous?.mode === 'press' && previous.cell.date === cell.date ? null : nextTip);
     }, []);
 
     const hideTip = useCallback(() => setTip(null), []);
 
+    /* A tooltip is anchored to one square's screen position, so it closes as
+       soon as the page scrolls or resizes instead of floating loose. Tapping
+       outside the chart dismisses a tapped-open tooltip too. */
+    useEffect(() => {
+        if (!tip) return;
+        const onScroll = () => setTip(null);
+        const onPointerDown = (event: PointerEvent) => {
+            if ((event.target as Element | null)?.closest?.('.workout-heat')) return;
+            setTip(null);
+        };
+        window.addEventListener('scroll', onScroll, { passive: true, capture: true });
+        window.addEventListener('resize', onScroll, { passive: true });
+        document.addEventListener('pointerdown', onPointerDown);
+        return () => {
+            window.removeEventListener('scroll', onScroll, { capture: true });
+            window.removeEventListener('resize', onScroll);
+            document.removeEventListener('pointerdown', onPointerDown);
+        };
+    }, [tip]);
+
     return (
         <div
-            className="workout-heat"
+            className={`workout-heat${isCompact ? ' workout-heat--month' : ''}`}
+            data-swipe-ignore=""
             style={{
-                '--heat-cell': `${layout.cell}px`,
-                '--heat-week-count': layout.weeks,
+                '--heat-cell': `${isCompact ? MONTH_CELL_PX : layout.cell}px`,
+                '--heat-week-count': isCompact ? shown.length : layout.weeks,
             } as CSSProperties}
+            onTouchStart={onChartTouchStart}
+            onTouchEnd={onChartTouchEnd}
         >
-            <div className="workout-heat__scroll" ref={scrollRef}>
-                {/* `buildHeatGrid` marks the week a month begins on and nothing ever
-                    drew it, so there was no way to tell where the year starts from
-                    where it ends. Pinned to the same column pitch as the squares
-                    below, so a label sits over the column it belongs to. */}
-                <div className="workout-heat__months" aria-hidden="true">
-                    {shown.map((week, index) => (
-                        <span className="workout-heat__month" key={week.cells[0]?.date ?? index}>
-                            {week.label ?? ''}
-                        </span>
-                    ))}
+            {isCompact && (
+                <div className="workout-heat__monthnav">
+                    <button
+                        type="button"
+                        className="workout-weeknav-btn"
+                        onClick={goOlder}
+                        disabled={activeMonthIndex >= maxMonthIndex || !activeMonthKey}
+                        aria-label="Previous month"
+                    >
+                        <ChevronLeft size={15} aria-hidden="true" />
+                    </button>
+                    <span className="workout-heat__monthnav-label">{monthLabel}</span>
+                    <button
+                        type="button"
+                        className="workout-weeknav-btn"
+                        onClick={goNewer}
+                        disabled={activeMonthIndex <= 0 || !activeMonthKey}
+                        aria-label="Next month"
+                    >
+                        <ChevronRight size={15} aria-hidden="true" />
+                    </button>
                 </div>
+            )}
+            <div className="workout-heat__scroll" ref={scrollRef}>
+                {!isCompact && (
+                    <div className="workout-heat__months" aria-hidden="true">
+                        {shown.map((week, index) => (
+                            <span className="workout-heat__month" key={week.cells[0]?.date ?? index}>
+                                {week.label ?? ''}
+                            </span>
+                        ))}
+                    </div>
+                )}
 
                 <div className="workout-heat__body">
                     <div className="workout-heat__days" aria-hidden="true">
@@ -219,6 +407,9 @@ const WorkoutYearHeatmap: React.FC<WorkoutYearHeatmapProps> = ({
                                         key={cell.date}
                                         cell={cell}
                                         onHover={showTip}
+                                        onLeave={leaveTip}
+                                        onPress={pressTip}
+                                        dimmed={Boolean(isCompact && activeMonthKey && !cell.date.startsWith(activeMonthKey))}
                                     />
                                 ))}
                             </div>
@@ -227,15 +418,17 @@ const WorkoutYearHeatmap: React.FC<WorkoutYearHeatmapProps> = ({
                 </div>
             </div>
 
-            <div className="workout-heat__legend">
-                <span>{trained} trained · less</span>
-                {[0, 1, 2, 3, 4, 5].map(level => (
-                    <span
-                        key={level}
-                        className={`workout-heat__legend-cell workout-heat__cell--${LEVEL_FOR(level)}`}
-                    />
-                ))}
-                <span>more</span>
+            <div className={`workout-heat__legend${isCompact ? ' workout-heat__legend--month' : ''}`}>
+                <span>{isCompact ? `${shownTrained} trained` : `${trained} trained · less`}</span>
+                <span className="workout-heat__legend-scale">
+                    {[0, 1, 2, 3, 4, 5].map(level => (
+                        <span
+                            key={level}
+                            className={`workout-heat__legend-cell workout-heat__cell--${LEVEL_FOR(level)}`}
+                        />
+                    ))}
+                    <span>more</span>
+                </span>
             </div>
             <div className="workout-heat__type-legend" aria-label="Workout type colors">
                 {[
@@ -250,10 +443,14 @@ const WorkoutYearHeatmap: React.FC<WorkoutYearHeatmapProps> = ({
                 ))}
             </div>
 
-            {tip && (
+            {/* Portalled to body: .workout-card's backdrop-filter would otherwise
+                turn position:fixed into card-relative coordinates and offset
+                the tooltip away from the square that opened it. */}
+            {tip && createPortal(
                 <div
+                    ref={placeTip}
                     className="workout-heat__tip"
-                    style={{ left: tip.left, top: tip.top, maxWidth: tip.maxWidth }}
+                    style={{ left: -9999, top: 0, maxWidth: tip.maxWidth }}
                     aria-hidden="true"
                 >
                     <span className="workout-heat__tip-date">{formatDayLabel(tip.cell.date)}</span>
@@ -271,7 +468,8 @@ const WorkoutYearHeatmap: React.FC<WorkoutYearHeatmapProps> = ({
                             </span>
                         </>
                     )}
-                </div>
+                </div>,
+                document.body,
             )}
         </div>
     );
