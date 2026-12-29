@@ -33,6 +33,10 @@ const AmbientBar: React.FC = () => {
     const [checkinsHovered, setCheckinsHovered] = useState(false);
     const [checkinsFocused, setCheckinsFocused] = useState(false);
     const [checkinsTouchOpen, setCheckinsTouchOpen] = useState(false);
+    const [isPhone, setIsPhone] = useState(() => {
+        if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+        return window.matchMedia('(max-width: 1023px)').matches;
+    });
     const checkinsRef = useRef<HTMLDivElement>(null);
     const checkinsOpen = checkinsHovered || checkinsFocused || checkinsTouchOpen;
     const today = todayString();
@@ -48,14 +52,30 @@ const AmbientBar: React.FC = () => {
         return () => window.clearInterval(timer);
     }, []);
 
-    const ambientEnabled = !!user && settings?.ambient_bar_enabled !== false;
+    useEffect(() => {
+        if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+        const media = window.matchMedia('(max-width: 1023px)');
+        const update = () => setIsPhone(media.matches);
+        update();
+        if (typeof media.addEventListener === 'function') {
+            media.addEventListener('change', update);
+            return () => media.removeEventListener('change', update);
+        }
+        media.addListener(update);
+        return () => media.removeListener(update);
+    }, []);
+
+    const ambientEnabled = !!user && settings?.ambient_bar_enabled !== false && !isPhone;
 
     // Reserving the strip from the body rather than each page keeps the offset
     // in one place. A page that forgets to add it would have its first row under
     // the bar, and there are too many page wrappers to trust every one of them
     // to remember.
     useEffect(() => {
-        if (!ambientEnabled) return;
+        if (!ambientEnabled) {
+            document.body.classList.remove('ambient-bar-visible');
+            return;
+        }
         document.body.classList.add('ambient-bar-visible');
         return () => document.body.classList.remove('ambient-bar-visible');
     }, [ambientEnabled]);

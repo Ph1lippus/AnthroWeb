@@ -136,9 +136,11 @@ body.topbar-visible { padding-top: 36px; }
   }
 }
 
-html {
-  scrollbar-gutter: stable;
-  overflow-y: scroll;
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  html {
+    scrollbar-gutter: stable;
+    overflow-y: scroll;
+  }
 }
 
 :root {
@@ -227,13 +229,6 @@ html.night .loader-screen {
 
 @media (max-width: 1024px) {
   :root { font-size: 16px; }
-}
-/* The scrollbar's width is reserved whether or not it is there. Locking the
-   body while a modal is open hides it, and without this gutter the page content
-   would get 15px wider and narrower again on every open and close -- which
-   re-measures every chart in the dashboard behind the dialog. */
-html {
-  scrollbar-gutter: stable;
 }
 * {
   margin: 0;
@@ -8435,8 +8430,31 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 }
 /* Responsive adjustments for daily log page */
 @media (max-width: 768px) {
+  .money-hero-card {
+    border-radius: 0px !important;
+    border: none !important;
+  }
   .daily-logs-card {
-    padding: 1.5rem 0rem;
+    gap:0px;
+  }
+  .tab{
+    border-radius:0px!important;
+    padding: 0.8rem 0.8rem;
+  }
+  .tabs{
+    border-radius:0px!important;
+    display: inline-flex;
+    gap: 0.15rem;
+    max-width: 100%;
+    padding: 0rem;
+    background: transparent;
+    border: none;
+  }
+  .tab--active{
+    background: transparent;
+    color: var(--color-primary);
+    opacity: 1;
+    border-bottom: 1px solid white;
   }
   .daily-log-form .grid {
     grid-template-columns: 1fr !important;
@@ -17946,7 +17964,12 @@ body.topbar-visible .ambient-bar { top: 36px; }
 
 /* ---------- Phone polish: ambient bar, mobile nav modal, key pages ---------- */
 @media (max-width: 1023px) {
+  body.ambient-bar-visible {
+    --ambient-offset: 0px;
+    padding-top: 0;
+  }
   .ambient-bar {
+    display: none !important;
     gap: 0.5rem;
     padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
     padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
@@ -17968,7 +17991,6 @@ body.topbar-visible .ambient-bar { top: 36px; }
   .ambient-checkins-trigger { padding: 0.18rem 0.42rem; }
 
   .daily-logs-page-wrapper { padding: 0.75rem 0.6rem; }
-  .daily-logs-card { gap: 0.75rem; }
   .daily-log-main { gap: 0.75rem; }
   .daily-log-form .card, .nutrition-card .card.puzzle-card { border-radius: 20px; }
   .nutrition-totals { gap: 0.55rem; }
