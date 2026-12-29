@@ -13,7 +13,7 @@ jobs:
     steps:
       - name: Fetch latest closes
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
           curl --fail --show-error --silent --max-time 120 \
