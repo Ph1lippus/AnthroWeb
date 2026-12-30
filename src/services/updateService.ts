@@ -1,4 +1,4 @@
-import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { Capacitor, type PluginListenerHandle } from '@capacitor/core';
 import { App } from '@capacitor/app';
 import { Filesystem, Directory } from '@capacitor/filesystem';
 import { FileOpener } from '@capawesome-team/capacitor-file-opener';
@@ -136,7 +136,9 @@ export const checkForUpdate = async (): Promise<{ update: UpdateInfo; current: s
     const current = await getCurrentVersion();
     const latest = await fetchLatestUpdate();
     if (!latest) return null;
-    if (!isNewer(current, latest.version)) return null;
+    // An unreadable native version is not proof that the app is up to date;
+    // offer the published APK rather than silently claiming there is no update.
+    if (current && !isNewer(current, latest.version)) return null;
     return { update: latest, current };
 };
 
@@ -180,7 +182,21 @@ export const checkForDesktopUpdate = async (): Promise<DesktopUpdate | null> => 
     };
 };
 
-export const downloadAndInstall = async (url: string): Promise<void> => {
+/**
+ * Stream the APK straight to disk and hand it to the Android installer.
+ *
+ * The previous implementation fetched the whole APK with `CapacitorHttp` at
+ * `responseType: 'blob'`. On native that base64-encodes the entire ~38 MB file
+ * and pushes the resulting ~51 MB string across the WebView bridge in one
+ * plugin call before writing it back out -- slow enough to look like a hung
+ * "Downloading..." button, and prone to failing outright on memory-limited
+ * devices. `Filesystem.downloadFile` streams chunk by chunk on a background
+ * thread and reports real progress, so the file never lives in JS memory.
+ */
+export const downloadAndInstall = async (
+    url: string,
+    onProgress?: (percent: number) => void,
+): Promise<void> => {
     const fileName = 'anthroweb-update.apk';
 
     try {
@@ -189,27 +205,51 @@ export const downloadAndInstall = async (url: string): Promise<void> => {
         // No stale file to clean up
     }
 
-    const response = await CapacitorHttp.get({
-        url,
-        responseType: 'blob',
-        connectTimeout: 60000,
-        readTimeout: 120000,
-    });
-    if (response.status < 200 || response.status >= 300) {
-        throw new Error('Download failed');
+    let progressListener: PluginListenerHandle | null = null;
+    try {
+        progressListener = await Filesystem.addListener('progress', (event) => {
+            if (event.url !== url || event.contentLength <= 0) return;
+            onProgress?.(Math.min(99, Math.round((event.bytes / event.contentLength) * 100)));
+        });
+
+        const downloaded = await Filesystem.downloadFile({
+            url,
+            path: fileName,
+            directory: Directory.Cache,
+            recursive: true,
+            progress: true,
+            connectTimeout: 30000,
+            readTimeout: 120000,
+        });
+        onProgress?.(100);
+
+        // On Android, downloadFile returns the absolute path of the saved file;
+        // FileOpener wraps it in the app's FileProvider content URI (cache-path
+        // is exposed in android/app/src/main/res/xml/file_paths.xml).
+        const path = downloaded.path
+            || (await Filesystem.getUri({ path: fileName, directory: Directory.Cache })).uri;
+        if (!path) throw new Error('Downloaded APK could not be located.');
+
+        try {
+            await FileOpener.openFile({
+                path,
+                mimeType: 'application/vnd.android.package-archive',
+            });
+        } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            if (/cannot be opened|not exist/i.test(message)) {
+                throw new Error(
+                    'Could not open the Android installer. Allow installs from this app in Android settings, then try again.',
+                    { cause: err },
+                );
+            }
+            throw err;
+        }
+    } finally {
+        try {
+            await progressListener?.remove();
+        } catch {
+            // Listener already detached; nothing to clean up.
+        }
     }
-
-    const data = response.data;
-    await Filesystem.writeFile({
-        path: fileName,
-        data,
-        directory: Directory.Cache,
-        recursive: true,
-    });
-
-    const uri = await Filesystem.getUri({ path: fileName, directory: Directory.Cache });
-    await FileOpener.openFile({
-        path: uri.uri,
-        mimeType: 'application/vnd.android.package-archive',
-    });
 };

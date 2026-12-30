@@ -123,6 +123,8 @@ const NutritionPage: React.FC = () => {
     const [selectedFoodId, setSelectedFoodId] = useState<string | null>(null);
     const [searchFocused, setSearchFocused] = useState(false);
     const [busy, setBusy] = useState(false);
+    const [isLocked, setIsLocked] = useState(false);
+    const [lockBase, setLockBase] = useState<{ quantity: number; values: EntryDraft } | null>(null);
     const searchRef = useRef<HTMLDivElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -191,7 +193,7 @@ const NutritionPage: React.FC = () => {
 
     const startBarcodeScan = async () => {
         // Now calling the service-layer implementation
-        await startBarcodeScanService(handleBarcode);
+        await startBarcodeScanService();
     };
 
     const handleFileUpload = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -262,60 +264,82 @@ const NutritionPage: React.FC = () => {
         setEditingId(null);
         setSelectedFoodId(null);
         setSearchFocused(false);
+        setIsLocked(false);
+        setLockBase(null);
         setDraft(emptyDraft());
     };
 
     /** Same 2-decimal guard as the saved-food form, including a trailing ".". */
     const updateDecimal = (key: keyof EntryDraft, value: string) => {
         const next = decimalInput(value);
-        if (next != null) setDraft(current => ({ ...current, [key]: next }));
+        if (next == null) return;
+        const updated = { ...draft, [key]: next };
+        setDraft(updated);
+        // While locked, manual edits re-baseline the snapshot at the current
+        // quantity so later quantity changes stay proportional to what the
+        // user just typed instead of snapping back to stale numbers.
+        if (isLocked) {
+            const qty = num(updated.quantity);
+            if (qty != null && qty > 0) {
+                setLockBase({ quantity: qty, values: updated });
+            }
+        }
     };
 
     /** Manual quantity edits for a linked saved food should scale its nutrient
      * values from the saved serving, so typing "180" for a 100 ml food gives
      * 1.8x the values instead of leaving them stale. Custom (unlinked) items
-     * keep their hand-entered values. */
+     * keep their hand-entered values unless Lock is on: with Lock enabled the
+     * current values are treated as the base and changing the quantity scales
+     * every number proportionally, exactly like the saved-food behavior. */
     const handleQuantityChange = (value: string) => {
         const next = decimalInput(value);
         if (next == null) return;
         const newQty = num(next);
         setDraft(current => {
             const updated = { ...current, quantity: next };
-            if (!selectedFoodId || newQty == null || newQty <= 0) return updated;
+            if (newQty == null || newQty <= 0) return updated;
 
-            const linked = foods.find(food => food.id === selectedFoodId);
-            const oldQty = num(current.quantity);
-            const sameUnit = !!linked && normalizeUnit(linked.serving_unit) === normalizeUnit(current.unit);
+            // Linked saved food: scale from its saved serving (existing behavior).
+            if (selectedFoodId) {
+                const linked = foods.find(food => food.id === selectedFoodId);
+                const sameUnit = !!linked && normalizeUnit(linked.serving_unit) === normalizeUnit(current.unit);
 
-            if (linked && linked.serving_amount > 0 && sameUnit) {
-                const factor = newQty / linked.serving_amount;
-                const scaleFrom = (base: number | null | undefined): string => {
-                    if (base == null) return '';
-                    return String(roundScaled(base * factor));
+                if (linked && linked.serving_amount > 0 && sameUnit) {
+                    const factor = newQty / linked.serving_amount;
+                    const scaleFrom = (base: number | null | undefined): string => {
+                        if (base == null) return '';
+                        return String(roundScaled(base * factor));
+                    };
+                    updated.hydration_ml = scaleFrom(linked.hydration_ml ?? volumeToMl(linked.serving_amount, linked.serving_unit));
+                    updated.calories = scaleFrom(linked.calories);
+                    updated.protein = scaleFrom(linked.protein);
+                    updated.carbs = scaleFrom(linked.carbs);
+                    updated.fat = scaleFrom(linked.fat);
+                    updated.fiber = scaleFrom(linked.fiber);
+                    updated.sugar = scaleFrom(linked.sugar);
+                    updated.sodium = scaleFrom(linked.sodium);
+                    return updated;
+                }
+            }
+
+            // Locked custom entry: scale every number from the snapshot taken
+            // when Lock was clicked, so typing "180" for a 100 g food always
+            // gives exactly 1.8x regardless of what's typed in between.
+            if (isLocked && lockBase && lockBase.quantity > 0) {
+                const factor = newQty / lockBase.quantity;
+                const scaleFromBase = (base: string): string => {
+                    if (!base.trim()) return base;
+                    const parsed = num(base);
+                    return parsed == null ? base : String(roundScaled(parsed * factor));
                 };
-                updated.hydration_ml = scaleFrom(linked.hydration_ml ?? volumeToMl(linked.serving_amount, linked.serving_unit));
-                updated.calories = scaleFrom(linked.calories);
-                updated.protein = scaleFrom(linked.protein);
-                updated.carbs = scaleFrom(linked.carbs);
-                updated.fat = scaleFrom(linked.fat);
-                updated.fiber = scaleFrom(linked.fiber);
-                updated.sugar = scaleFrom(linked.sugar);
-                updated.sodium = scaleFrom(linked.sodium);
+                updated.hydration_ml = scaleFromBase(lockBase.values.hydration_ml);
+                for (const field of NUTRIENT_FIELDS) {
+                    updated[field.key] = scaleFromBase(lockBase.values[field.key]);
+                }
                 return updated;
             }
 
-            // No matching base serving (or units differ): scale proportionally from the current values.
-            if (oldQty == null || oldQty <= 0) return updated;
-            const factor = newQty / oldQty;
-            const scale = (fieldValue: string): string => {
-                if (!fieldValue.trim()) return fieldValue;
-                const parsed = num(fieldValue);
-                return parsed == null ? fieldValue : String(roundScaled(parsed * factor));
-            };
-            updated.hydration_ml = scale(current.hydration_ml);
-            for (const field of NUTRIENT_FIELDS) {
-                updated[field.key] = scale(current[field.key]);
-            }
             return updated;
         });
     };
@@ -324,6 +348,8 @@ const NutritionPage: React.FC = () => {
         setEditingId(null);
         setSelectedFoodId(null);
         setSearchFocused(false);
+        setIsLocked(false);
+        setLockBase(null);
         setDraft({
             ...emptyDraft(meal),
             name: meal === 'water' ? 'Water' : '',
@@ -338,12 +364,16 @@ const NutritionPage: React.FC = () => {
         setEditingId(entry.id);
         setSelectedFoodId(entry.food_id ?? null);
         setSearchFocused(false);
+        setIsLocked(false);
+        setLockBase(null);
         setDraft(draftFromEntry(entry));
     };
 
     const applySavedFood = (food: Food) => {
         setSelectedFoodId(food.id ?? null);
         setSearchFocused(false);
+        setIsLocked(false);
+        setLockBase(null);
         setDraft(current => ({
             ...current,
             name: food.name,
@@ -358,6 +388,21 @@ const NutritionPage: React.FC = () => {
             sugar: str(food.sugar),
             sodium: str(food.sodium),
         }));
+    };
+
+    /** Locks the current draft as the base: from now on, quantity changes
+     * scale every nutrient and hydration proportionally from the values
+     * present when Lock was clicked. Works for custom (unlinked) foods. */
+    const toggleLock = () => {
+        if (isLocked) {
+            setIsLocked(false);
+            setLockBase(null);
+            return;
+        }
+        const qty = num(draft.quantity);
+        if (qty == null || qty <= 0) return;
+        setIsLocked(true);
+        setLockBase({ quantity: qty, values: { ...draft } });
     };
 
     const payloadFor = (source: EntryDraft, id: string | null, preserveMeta = false): FoodEntry => {
@@ -415,7 +460,8 @@ const NutritionPage: React.FC = () => {
     /** A linked saved food has per-serving values, so stepping its quantity
      * scales the nutrients and hydration with it. A custom item's values were
      * typed by hand, so stepping only changes the quantity and leaves them as
-     * entered -- the user can still adjust any value manually. */
+     * entered -- UNLESS Lock is on, in which case the values are scaled
+     * proportionally from the Lock snapshot. */
     const stepQuantity = async (delta: number) => {
         if (busy) return;
         const currentQty = num(draft.quantity) ?? 1;
@@ -435,6 +481,19 @@ const NutritionPage: React.FC = () => {
             next.hydration_ml = scale(draft.hydration_ml);
             for (const field of NUTRIENT_FIELDS) {
                 next[field.key] = scale(draft[field.key]);
+            }
+        } else if (isLocked && lockBase && lockBase.quantity > 0) {
+            // Scale from the Lock snapshot so that stepping always respects
+            // the base quantity set when Lock was clicked.
+            const factor = nextQty / lockBase.quantity;
+            const scale = (value: string): string => {
+                if (!value.trim()) return value;
+                const parsed = num(value);
+                return parsed == null ? value : String(roundScaled(parsed * factor));
+            };
+            next.hydration_ml = scale(lockBase.values.hydration_ml);
+            for (const field of NUTRIENT_FIELDS) {
+                next[field.key] = scale(lockBase.values[field.key]);
             }
         }
         setDraft(next);
@@ -823,6 +882,17 @@ const NutritionPage: React.FC = () => {
                                         )}
 
                                         <div className="domain-actions">
+                                            <button
+                                                type="button"
+                                                className="btn-secondary"
+                                                onClick={toggleLock}
+                                                disabled={!isLocked && (num(draft.quantity) == null || num(draft.quantity)! <= 0)}
+                                                data-tip={isLocked
+                                                    ? 'Stop scaling values with quantity'
+                                                    : 'Lock these values as the base: quantity changes will scale them'}
+                                            >
+                                                {isLocked ? 'Unlock' : 'Lock'}
+                                            </button>
                                             <button type="button" className="btn-secondary" onClick={resetDraft}>Clear</button>
                                             <button
                                                 type="button"

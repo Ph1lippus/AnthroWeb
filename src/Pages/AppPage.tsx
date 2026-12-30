@@ -166,7 +166,7 @@ const AppPage: React.FC = () => {
         setInstalling(true);
         clearInstallError();
         try {
-            await downloadAndInstall(target.url);
+            await downloadAndInstall(target.url, setInstallProgress);
         } catch (err) {
             raiseInstallError(err instanceof Error ? err.message : 'Update failed. Please try again.');
         } finally {
@@ -362,7 +362,9 @@ const AppPage: React.FC = () => {
                                 {installing
                                     ? isTauriApp()
                                         ? `Installing ${installProgress}%`
-                                        : 'Downloading...'
+                                        : installProgress > 0
+                                            ? `Downloading ${installProgress}%`
+                                            : 'Downloading...'
                                     : isTauriApp() || isCapacitorApp()
                                         ? 'Update & Install'
                                         : 'Download APK'}
