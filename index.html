@@ -7,18 +7,28 @@
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
     <link rel="icon" type="image/x-icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
     <title>AnthroWeb</title>
-    <meta name="description" content="A comprehensive daily tracking application for health, habits, goals, and more." />
+    <meta
+      name="description"
+      content="A comprehensive daily tracking application for health, habits, goals, and more."
+    />
     <meta name="theme-color" content="#000000" />
     <script>
       (function () {
         var night = false;
         try {
-          var override = localStorage.getItem('nightThemeOverride');
-          var expiry = Number(localStorage.getItem('nightThemeOverrideExpiry'));
-          if ((override === 'day' || override === 'night') && expiry && Date.now() < expiry) {
-            night = override === 'night';
+          var override = localStorage.getItem("nightThemeOverride");
+          var expiry = Number(localStorage.getItem("nightThemeOverrideExpiry"));
+          if (
+            (override === "day" || override === "night") &&
+            expiry &&
+            Date.now() < expiry
+          ) {
+            night = override === "night";
           } else {
             var h = new Date().getHours();
             night = h >= 18 || h < 9;
@@ -27,16 +37,19 @@
           var h = new Date().getHours();
           night = h >= 18 || h < 9;
         }
-        if (night) document.documentElement.classList.add('night');
+        if (night) document.documentElement.classList.add("night");
       })();
     </script>
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
     <meta name="apple-mobile-web-app-title" content="AnthroWeb" />
-    <link rel="preconnect" href="https://googleapis.com">
-    <link rel="preconnect" href="https://gstatic.com" crossorigin>
-    <link href="https://googleapis.com" rel="stylesheet">
+    <link rel="preconnect" href="https://googleapis.com" />
+    <link rel="preconnect" href="https://gstatic.com" crossorigin />
+    <link href="https://googleapis.com" rel="stylesheet" />
     <style>
       .boot {
         position: fixed;
@@ -45,7 +58,8 @@
         display: grid;
         place-items: center;
         background: #000;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+        font-family:
+          ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
         font-size: 16px;
         font-weight: 400;
         line-height: 1;
@@ -71,7 +85,9 @@
         height: 24px;
         margin: 0;
         padding: 0;
-        font-family: 'Rubik Glitch', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+        font-family:
+          "Rubik Glitch", ui-monospace, SFMono-Regular, Menlo, Consolas,
+          monospace !important;
         font-size: 1.5rem;
         font-weight: 400;
         line-height: 24px;
@@ -93,7 +109,7 @@
         position: relative;
       }
       .boot__rule::after {
-        content: '';
+        content: "";
         position: absolute;
         inset: 0;
         border-radius: inherit;
@@ -111,10 +127,21 @@
         animation: boot-fill 1.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
       }
       @keyframes boot-fill {
-        0% { transform: scaleX(0); opacity: 0; }
-        15% { opacity: 1; }
-        70% { transform: scaleX(0.85); opacity: 1; }
-        100% { transform: scaleX(1); opacity: 1; }
+        0% {
+          transform: scaleX(0);
+          opacity: 0;
+        }
+        15% {
+          opacity: 1;
+        }
+        70% {
+          transform: scaleX(0.85);
+          opacity: 1;
+        }
+        100% {
+          transform: scaleX(1);
+          opacity: 1;
+        }
       }
       .boot__status {
         display: block;
@@ -122,14 +149,15 @@
         height: 14px;
         margin: 10px 0 0;
         padding: 0;
-        font-size: 0.68rem;
+        font-size: 0.7rem;
         font-weight: 400;
         line-height: 14px;
         letter-spacing: 0.14em;
-        text-transform: uppercase;
+        
         color: #fffbfb;
         opacity: 0.4;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
+        font-family:
+          ui-monospace, SFMono-Regular, Menlo, Consolas, monospace !important;
       }
       /* React mounts while booting, but must not participate in the initial
          document paint. Otherwise the static splash and the first app render
@@ -155,13 +183,13 @@
          boot text. Both faces are part of the same reveal so the logo and status
          cannot remeasure independently. */
       (function () {
-        var boot = document.getElementById('boot');
+        var boot = document.getElementById("boot");
         if (!boot || !document.fonts || !document.fonts.load) return;
         Promise.all([
           document.fonts.load('400 24px "Rubik Glitch"'),
-          document.fonts.load('400 16px "JetBrains Mono"')
+          document.fonts.load('400 16px "JetBrains Mono"'),
         ]).then(function () {
-          boot.classList.add('boot-font-ready');
+          boot.classList.add("boot-font-ready");
         });
       })();
     </script>
@@ -178,18 +206,27 @@
           var hasSession = false;
           for (var i = 0; i < localStorage.length; i++) {
             var k = localStorage.key(i);
-            if (k && k.lastIndexOf('sb-', 0) === 0 && k.indexOf('-auth-token') !== -1) {
+            if (
+              k &&
+              k.lastIndexOf("sb-", 0) === 0 &&
+              k.indexOf("-auth-token") !== -1
+            ) {
               var v = localStorage.getItem(k);
-              if (v && v !== 'null' && v !== '[]' && v !== '{}') { hasSession = true; break; }
+              if (v && v !== "null" && v !== "[]" && v !== "{}") {
+                hasSession = true;
+                break;
+              }
             }
           }
           if (!hasSession) {
-            var boot = document.getElementById('boot');
-            var root = document.getElementById('root');
-            if (root) root.classList.add('boot-ready');
+            var boot = document.getElementById("boot");
+            var root = document.getElementById("root");
+            if (root) root.classList.add("boot-ready");
             if (boot) boot.remove();
           }
-        } catch (e) { /* leave the splash for React to handle */ }
+        } catch (e) {
+          /* leave the splash for React to handle */
+        }
       })();
     </script>
     <script type="module" src="/src/main.tsx"></script>
@@ -198,14 +235,14 @@
       (function () {
         var HOLD_MS = 1200;
         window.setTimeout(function () {
-          var boot = document.getElementById('boot');
-          if (!boot || boot.dataset.dismissing === 'true') return;
-          boot.dataset.dismissing = 'true';
-          var status = boot.querySelector('.boot__status');
-          if (status) status.textContent = 'Reload to continue';
+          var boot = document.getElementById("boot");
+          if (!boot || boot.dataset.dismissing === "true") return;
+          boot.dataset.dismissing = "true";
+          var status = boot.querySelector(".boot__status");
+          if (status) status.textContent = "Reload to continue";
           window.setTimeout(function () {
-            var root = document.getElementById('root');
-            if (root) root.classList.add('boot-ready');
+            var root = document.getElementById("root");
+            if (root) root.classList.add("boot-ready");
             boot.remove();
           }, HOLD_MS);
         }, 15000);

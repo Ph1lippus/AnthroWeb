@@ -55,13 +55,7 @@ body.topbar-visible { padding-top: 36px; }
     color: #fff;
 }
 
-/* The draggable title bar is .app-top-bar (see its rule above), which already
-   sets position: fixed and app-region: drag. A bare `header` selector here used
-   to pin EVERY semantic <header> on the site (card headers, page intros, panel
-   heads, the Reading editor header) to top: 0 over the ambient bar. */
-
 .app-top-bar button, .app-top-bar input {
-  /* Crucial: Keeps your buttons/search inputs clickable inside the draggable header */
   -webkit-app-region: no-drag;
   app-region: no-drag;
 }
@@ -82,20 +76,10 @@ body.topbar-visible { padding-top: 36px; }
     background: black;
   }
   .chart-modal {
-    /* `100dvh`, not `100vh`: on a mobile browser `vh` includes the area behind
-       the URL bar, so a full-viewport dialog measured against it is taller than
-       the space actually visible and pushed the header and the close button off
-       the top of the screen. `dvh` is the viewport minus whatever the browser
-       is currently covering, which is the number this layout wants. */
     max-height: 100dvh!important;
     height: 100dvh!important;
     padding: 0rem !important;
   }
-
-  /* Full-bleed plots on a phone, so the panel's padding comes off -- but only
-     on the card-sized panels. Scoping it to `:not(.chart-plot--large)` stops it
-     from reaching the enlarged view's panel, which is the one that still wants
-     its room. */
   .chart-plot:not(.chart-plot--large) {
     padding: 0rem !important;
   }
@@ -113,7 +97,7 @@ body.topbar-visible { padding-top: 36px; }
     background: transparent !important; 
   }
   .daily-logs-page-wrapper {
-    padding: 0rem !important;
+    padding-top: calc(0.75rem + env(safe-area-inset-top, 0px)) !important;
   }
   /* .daily-log-form .card {
     padding: 0.5rem !important;
@@ -128,7 +112,7 @@ body.topbar-visible { padding-top: 36px; }
     font-size: 0.75rem;
   }
   .daily-log-form .scored-input:not(:placeholder-shown) + .scored-input-label {
-    font-size: 0.65rem;
+    font-size: 0.7rem5rem;
   }
   .mood-scale-btn {
     height: 2.5rem;
@@ -144,47 +128,66 @@ body.topbar-visible { padding-top: 36px; }
 
 :root {
   color-scheme: dark;
-  --color-primary: #17ec65;
-  --color-primary-dark: #31a15a;
-  --color-danger: #e63d59;
-  --color-danger-dark: #852828;
-  --color-dark: #343434;
-  --color-light: #ffffff;
 
-  --color-good: #17ec65;
-  --color-bad: #ffa2a2;
-  --chart-primary: #22c55e;
-  --chart-green: #16a34a;
+  /* Dual Primary System: Biometric Mint + Royal Iris */
+  --color-primary: #10e898;
+  --color-primary-dark: #0b9e68;
+  --color-secondary: #8b5cf6;
+  --color-secondary-dark: #6d3ce0;
+
+  /* Semantic Status */
+  --color-danger: #f43f5e;
+  --color-danger-dark: #9f1239;
+  --color-good: #10e898;
+  --color-bad: #fda4af;
+
+  /* Surfaces & Neutrals (Tuned for Purple/Emerald Aurora) */
+  --color-dark: #262235;
+  --color-light: #ffffff;
+  --bg: #1b1326;
+  --surface: rgba(24, 20, 36, 0.72);
+  --surface-elevated: rgba(34, 28, 50, 0.85);
+  --border: rgba(255, 255, 255, 0.1);
+
+  /* Typography */
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;
+  --text: #f8fafc;
+  --text-h: #ffffff;
+  --text-muted: #a8aeb9;
+  --code-bg: rgba(139, 92, 246, 0.12);
+
+
+  /* Interactive Accents */
+  --accent: #10e898;
+  --accent-bg: rgba(16, 232, 152, 0.12);
+  --accent-border: rgba(16, 232, 152, 0.4);
+  --secondary-bg: rgba(139, 92, 246, 0.14);
+  --secondary-border: rgba(139, 92, 246, 0.45);
+  --social-bg: rgba(255, 255, 255, 0.05);
+
+  /* Multi-Series Chart Palette */
+  --chart-primary: #10e898;
+  --chart-green: #059669;
   --chart-blue: #4da6ff;
   --chart-amber: #ffb84d;
   --chart-pink: #ff7ba9;
-  --chart-purple: #b48dff;
-  --chart-cyan: #4dd8e0;
+  --chart-purple: #a78bfa;
+  --chart-cyan: #22d3ee;
   --chart-red: #f43f5e;
   --chart-grid: rgba(255, 255, 255, 0.075);
   --chart-axis: rgba(255, 255, 255, 0.55);
+
+  /* Alarms & Tooltips */
   --note-alarm-accent: #ffb84d;
   --note-alarm-accent-line: rgba(255, 184, 77, 0.3);
-  --chart-tooltip-bg: #151515;
-  --chart-tooltip-border: rgba(255, 255, 255, 0.12);
+  --chart-tooltip-bg: #13101d;
+  --chart-tooltip-border: rgba(139, 92, 246, 0.28);
+
+  /* Elevation & Motion */
+  --shadow: 0 12px 28px -6px rgba(8, 5, 18, 0.55), 0 4px 10px -2px rgba(8, 5, 18, 0.35);
   --z-panel: 200;
   --z-popover: 400;
   --z-tooltip: 410;
-  --font-logo: 'Rubik Glitch', cursive;
-
-
-  
-  --text: #ffffff;
-  --text-h: #ffffff;
-  --text-muted: #a8aeb9;
-  --bg: #fffbfb;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #22c55e;
-  --accent-bg: rgba(34, 197, 94, 0.1);
-  --accent-border: rgba(34, 197, 94, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow: rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
   --shake-distance: 6px;
   --shake-overshoot: 4px;
   --shake-dur-a: 80ms;
@@ -201,10 +204,6 @@ body.topbar-visible { padding-top: 36px; }
   --tabs-ease: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-
-/* Night mode keeps the same app background; the old day/night image swap was removed
-   in favor of one consistent background across the whole site. */
-
 @media (max-width: 1024px) {
   :root { font-size: 16px; }
 }
@@ -213,26 +212,11 @@ body.topbar-visible { padding-top: 36px; }
   padding: 0;
   box-sizing: border-box;
 }
-/* Lucide icons scale with font-size like FontAwesome did; override per-context size via font-size */
 .lucide {
   width: 1em;
   height: 1em;
   flex-shrink: 0;
 }
-/* ============================================
-   GLOBAL TERMINAL TYPOGRAPHY
-   ============================================
-   Two rules carry the whole "hacker terminal" look:
-
-   1. Every font-family custom property resolves to the same mono stack, so
-      nothing anywhere in the app can fall back to the OS UI face.
-   2. Programming ligatures are switched OFF. JetBrains Mono turns =>, != and
-      <= into single glyphs, which is what makes it read as a code editor
-      rather than a terminal. A terminal has no ligatures, and killing them is
-      what makes dense numeric tables legible.
-
-   The font stack itself is declared in :root; this block just enforces it on
-   the elements browsers style on their own. */
 html,
 body,
 button,
@@ -246,7 +230,7 @@ legend,
 summary,
 h1, h2, h3, h4, h5, h6,
 p, span, div, a, li, td, th, dt, dd {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-variant-ligatures: none;
   font-feature-settings: "liga" 0, "clig" 0, "calt" 0;
 }
@@ -255,7 +239,7 @@ p, span, div, a, li, td, th, dt, dd {
    every series in MetricsCharts also passes var(--font-mono). */
 .recharts-wrapper text,
 .recharts-surface text {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
 }
 /* The CRT display face is applied at the END of this file - see
    "DISPLAY TYPE (CRT face)". It has to come after the individual heading rules
@@ -268,7 +252,6 @@ hr {
 }
 html {
   height: 100%;
-  background-color: #172118;
 }
 html,
 body {
@@ -276,34 +259,25 @@ body {
   margin: 0;
 }
 body {
-  /* Muted forest slate: lighter than the #121c12 navbar and sidebar, still dark
-     enough for light text and frosted cards to read crisply. */
-  background-color: #172118;
   color: var(--color-light);
-  font-family: var(--font-mono);
-  /* `svh`, matching `#root` and the page wrappers below. These three used to
-     disagree -- the body and the pages at `100vh`, the root at `100svh` -- and on
-     a phone `vh` is the full layout viewport, URL bar included. That made the
-     document taller than the area the user was looking at the moment the boot
-     splash lifted, so the page grew by roughly the height of the URL bar right
-     after it stopped covering everything. `vh` is kept as the declared fallback
-     for engines with no `svh` support. */
   min-height: 100vh;
   min-height: 100svh;
   display: flex;
   flex-direction: column;
   position: relative;
 }
-/* Fixed background layer that never scrolls */
+
 body::before {
   content: '';
   position: fixed;
   inset: 0;
   z-index: -1;
-  background-color: #172118;
-  /* Desktop: gentle gradient, mostly the lighter base with only a small darker
-     band at the very bottom edge. Replaced by flat colour on mobile below. */
-  background-image: linear-gradient(180deg, #1c261c 0%, #172118 58%, #131b14 86%, #0f1610 100%);
+  background-color: #1b1326;
+  background-image:
+    radial-gradient(at 0% 0%, rgba(16, 232, 152, 0.32) 0px, transparent 50%),
+    radial-gradient(at 100% 10%, rgba(27, 94, 196, 0.45) 0px, transparent 48%),
+    radial-gradient(at 45% 50%, rgba(109, 60, 224, 0.42) 0px, transparent 62%),
+    radial-gradient(at 85% 95%, rgba(139, 92, 246, 0.28) 0px, transparent 50%);
   background-size: cover;
   background-repeat: no-repeat;
   background-position: center;
@@ -323,7 +297,6 @@ body::before {
 * {
   scrollbar-width: none;
   -ms-overflow-style: none;
-  overscroll-behavior: none;
   -webkit-overflow-scrolling: touch;
 }
 *::-webkit-scrollbar {
@@ -388,7 +361,7 @@ input[type='number']::-webkit-inner-spin-button {
     justify-content: flex-start;
   }
 }
-/* Books page - full viewport, no page scroll */
+/* Books page - full viewport, scrollable */
 .books-page-wrapper {
   width: 100%;
   display: flex;
@@ -396,8 +369,8 @@ input[type='number']::-webkit-inner-spin-button {
   align-items: center;
   padding: 1rem;
   padding-top: calc(1rem + env(safe-area-inset-top, 0px));
-  height: 100vh;
-  overflow: hidden;
+  padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
+  min-height: 100svh;
   box-sizing: border-box;
 }
 /* Page with secondary navbar at bottom - needs bottom padding */
@@ -476,7 +449,7 @@ input[type='number']::-webkit-inner-spin-button {
   background: transparent;
   border: none;
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.8rem;
   cursor: pointer;
   border-radius: 25px;
@@ -527,7 +500,7 @@ input[type='number']::-webkit-inner-spin-button {
   font-size: 1.1rem;
   font-weight: 600;
   margin-bottom: 0.5rem;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
 }
 .legal-section p {
   color: var(--color-light);
@@ -577,7 +550,7 @@ input[type='number']::-webkit-inner-spin-button {
   font-size: 2rem;
   font-weight: 700;
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   margin-bottom: 0.5rem;
 }
 .dashboard-section__subtitle {
@@ -646,7 +619,7 @@ input[type='number']::-webkit-inner-spin-button {
 }
 .settings-card-title {
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 1rem;
   font-weight: 600;
   margin: 0 0 0.25rem 0;
@@ -656,7 +629,7 @@ input[type='number']::-webkit-inner-spin-button {
   opacity: 0.6;
   font-size: 0.85rem;
   margin: 0;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
 }
 .credits-grid {
   display: grid;
@@ -783,17 +756,7 @@ input[type='number']::-webkit-inner-spin-button {
   width: 12rem;
   z-index: 110;
   display: none;
-  border-top-left-radius: 25px;
-  background:
-    linear-gradient(
-      180deg,
-      rgba(255, 255, 255, 0.045),
-      rgba(255, 255, 255, 0.012) 35%,
-      rgba(255, 255, 255, 0.03)
-    ),
-    var(--ambient-bar-color, #111113f2);
   backdrop-filter: blur(14px);
-  padding: 0.75rem 0 calc(0.75rem + env(safe-area-inset-bottom, 0px));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -807,6 +770,7 @@ input[type='number']::-webkit-inner-spin-button {
   min-height: 0;
   gap: 0.25rem;
   padding: 0 0.55rem;
+  background: #161819;
 }
 .sidebar-nav-link {
   position: relative;
@@ -857,13 +821,14 @@ input[type='number']::-webkit-inner-spin-button {
   align-items: stretch;
   flex-shrink: 0;
   width: 100%;
+  background: #161819;
 }
 .sidebar-nav-top {
   /* A gap so the first page icon is never hard against the warning above it. */
   padding-bottom: 0.5rem;
 }
 .sidebar-nav-bottom {
-  padding-top: 0.5rem;
+  padding: 1rem 0.55rem;
 }
 
 /* ---------- the deadline warning ---------- */
@@ -909,8 +874,8 @@ input[type='number']::-webkit-inner-spin-button {
   border-radius: 25px;
   background: #ff2e4a;
   color: #fff;
-  font-family: var(--font-mono);
-  font-size: 0.55rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 700;
   line-height: 1;
 }
@@ -937,7 +902,7 @@ input[type='number']::-webkit-inner-spin-button {
   padding: 0.3rem 0.45rem;
   border-radius: 9px;
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.74rem;
   line-height: 1.35;
 }
@@ -965,8 +930,8 @@ input[type='number']::-webkit-inner-spin-button {
   border-top: 1px solid rgba(255, 255, 255, 0.08);
   color: var(--color-light);
   opacity: 0.4;
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;  
 }
 
 /* ---------- the settings menu ----------
@@ -1002,7 +967,7 @@ input[type='number']::-webkit-inner-spin-button {
   border-radius: 9px;
   background: transparent;
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.74rem;
   text-align: left;
   white-space: nowrap;
@@ -1161,8 +1126,8 @@ input[type='number']::-webkit-inner-spin-button {
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(10px);
   color: var(--color-light);
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 500;
   line-height: 1.35;
   letter-spacing: 0.01em;
@@ -1314,8 +1279,8 @@ input[type='number']::-webkit-inner-spin-button {
   letter-spacing: -1px;
   margin-bottom: 1.5rem;
   color: var(--color-light);
-  font-family: var(--font-mono);
-  text-transform: uppercase;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  
 }
 .showcase-text {
   color: var(--color-light);
@@ -1334,13 +1299,13 @@ input[type='number']::-webkit-inner-spin-button {
   display: inline-block;
 }
 .home-hero-copy .slogan {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-weight: 800;
   letter-spacing: -2px;
   font-size: clamp(2.5rem, 5.2vw + 1rem, 4.25rem);
   line-height: 0.98;
   color: var(--color-light);
-  text-transform: uppercase;
+  
   text-shadow: 0 0 12px rgba(0, 255, 166, 0.18);
   margin: 0;
   display: flex;
@@ -1369,10 +1334,10 @@ input[type='number']::-webkit-inner-spin-button {
 /* Small caps kicker above the slogan: gives the eye an entry point and fills
    the space the old centered layout left empty on wide screens. */
 .home-eyebrow {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 4px;
-  text-transform: uppercase;
+  
   color: var(--color-primary);
   margin: 0 0 1rem;
   display: inline-flex;
@@ -1666,7 +1631,7 @@ input[type='number']::-webkit-inner-spin-button {
 }
 .auth-title {
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 1.4rem;
   font-weight: 700;
   margin-bottom: 1.25rem;
@@ -1674,7 +1639,7 @@ input[type='number']::-webkit-inner-spin-button {
 .auth-card .form-label {
   color: var(--color-light);
   text-align: left;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 500;
   display: block;
   margin-bottom: 0.3rem;
@@ -1697,7 +1662,7 @@ input[type='number']::-webkit-inner-spin-button {
   color: var(--color-light);
   border-radius: 20px;
   padding: 0.7rem 0.9rem;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.82rem;
   outline: none;
   transition: background 0.15s ease, border-color 0.15s ease;
@@ -1713,7 +1678,7 @@ input[type='number']::-webkit-inner-spin-button {
   color: var(--color-light);
   border-radius: 20px;
   padding: 0.7rem 0.9rem;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.82rem;
   border: 1.5px solid rgba(255, 255, 255, 0.2);
   outline: none;
@@ -1742,7 +1707,7 @@ input[type='number']::-webkit-inner-spin-button {
 }
 .auth-text-muted {
   opacity: 0.55;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
 }
 .auth-card .form-control::placeholder { color: rgba(255, 255, 255, 0.4); }
 .password-input-wrap {
@@ -1786,7 +1751,7 @@ input[type='number']::-webkit-inner-spin-button {
   padding: 0.65rem 1rem;
   margin-top: 1rem;
   font-size: 0.82rem;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   cursor: pointer;
   border: 1px solid transparent;
   transition: background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
@@ -1828,7 +1793,7 @@ input[type='number']::-webkit-inner-spin-button {
   background: none;
   border: none;
   color: rgba(255, 255, 255, 0.62);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.8rem;
   cursor: pointer;
   padding: 0.5rem 0.75rem;
@@ -1853,7 +1818,7 @@ input[type='number']::-webkit-inner-spin-button {
   background: transparent;
   border: 1px solid #ff6b6b55;
   color: #ff8080;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
@@ -1990,8 +1955,8 @@ input[type='number']::-webkit-inner-spin-button {
   right: 0.9rem;
   top: 50%;
   transform: translateY(-50%);
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   color: rgba(255, 255, 255, 0.44);
   pointer-events: none;
 }
@@ -2045,7 +2010,7 @@ input[type='number']::-webkit-inner-spin-button {
 }
 .profile-name {
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 1.5rem;
   font-weight: 700;
   margin: 0 0 0.25rem 0;
@@ -2083,10 +2048,10 @@ input[type='number']::-webkit-inner-spin-button {
   align-items: center;
   gap: 0.5rem;
   color: var(--color-primary);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.9rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.5px;
   margin-bottom: 1rem;
   padding-bottom: 0.5rem;
@@ -2112,7 +2077,7 @@ input[type='number']::-webkit-inner-spin-button {
   opacity: 0.6;
   font-size: 0.7rem;
   font-weight: 500;
-  text-transform: uppercase;
+  
   letter-spacing: 0.3px;
   margin-bottom: 0.25rem;
 }
@@ -2146,7 +2111,7 @@ input[type='number']::-webkit-inner-spin-button {
 }
 .progress-text {
   color: var(--color-primary);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.85rem;
   font-weight: 600;
   min-width: 40px;
@@ -2176,7 +2141,7 @@ input[type='number']::-webkit-inner-spin-button {
   color: #ff6b70;
   padding: 0.6rem 1.5rem;
   border-radius: 25px;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.85rem;
   font-weight: 500;
   cursor: pointer;
@@ -2255,7 +2220,7 @@ input[type='number']::-webkit-inner-spin-button {
   border-radius: 50%;
   background: var(--accent-bg);
   color: var(--color-primary);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 1.75rem;
   font-weight: 700;
   display: flex;
@@ -2268,7 +2233,7 @@ input[type='number']::-webkit-inner-spin-button {
   min-width: 0;
 }
 .profile-name {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 1.25rem;
   font-weight: 600;
   color: var(--color-light);
@@ -2332,11 +2297,11 @@ input[type='number']::-webkit-inner-spin-button {
 .profile-stat-label {
   font-size: 0.7rem;
   color: rgba(255, 255, 255, 0.5);
-  text-transform: uppercase;
+  
   letter-spacing: 0.4px;
 }
 .profile-stat-value {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.9rem;
   font-weight: 600;
   color: var(--color-light);
@@ -2350,11 +2315,11 @@ input[type='number']::-webkit-inner-spin-button {
   gap: 0.75rem;
 }
 .profile-section-title {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.8rem;
   font-weight: 600;
   color: rgba(255, 255, 255, 0.6);
-  text-transform: uppercase;
+  
   letter-spacing: 0.6px;
   margin: 0;
 }
@@ -2377,11 +2342,11 @@ input[type='number']::-webkit-inner-spin-button {
 .profile-info-label {
   font-size: 0.7rem;
   color: rgba(255, 255, 255, 0.55);
-  text-transform: uppercase;
+  
   letter-spacing: 0.3px;
 }
 .profile-info-value {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.9rem;
   font-weight: 500;
   color: var(--color-light);
@@ -2410,7 +2375,7 @@ input[type='number']::-webkit-inner-spin-button {
   color: rgba(255, 255, 255, 0.7);
 }
 .profile-progress-value {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.9rem;
   font-weight: 600;
   color: var(--color-primary);
@@ -2446,7 +2411,7 @@ input[type='number']::-webkit-inner-spin-button {
   gap: 0.5rem;
   padding: 0.65rem 1.25rem;
   border-radius: 25px;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.8rem;
   font-weight: 500;
   cursor: pointer;
@@ -2498,7 +2463,7 @@ input[type='number']::-webkit-inner-spin-button {
   color: rgba(255, 255, 255, 0.6);
 }
 .profile-activity-score {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--color-primary);
@@ -2621,11 +2586,11 @@ input[type='number']::-webkit-inner-spin-button {
   border-radius: 20px;
 }
 .settings-rail-heading {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.12em;
-  text-transform: uppercase;
+  
   color: rgba(255, 255, 255, 0.4);
   padding: 0.35rem 0.6rem 0.15rem;
 }
@@ -2681,7 +2646,7 @@ input[type='number']::-webkit-inner-spin-button {
   min-width: 0;
 }
 .settings-rail-label {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.85rem;
   font-weight: 600;
   line-height: 1.25;
@@ -2715,7 +2680,7 @@ input[type='number']::-webkit-inner-spin-button {
   border: none;
 }
 .settings-panel-title {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 1.25rem;
   font-weight: 700;
   color: var(--color-light);
@@ -2782,7 +2747,7 @@ input[type='number']::-webkit-inner-spin-button {
   margin-bottom: 0.5rem;
 }
 .settings-title {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 1.75rem;
   font-weight: 700;
   color: var(--color-light);
@@ -2835,7 +2800,7 @@ input[type='number']::-webkit-inner-spin-button {
   gap: 0.15rem;
 }
 .settings-item-title {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.9rem;
   font-weight: 600;
   color: var(--color-light);
@@ -2877,7 +2842,7 @@ input[type='number']::-webkit-inner-spin-button {
   gap: 0.25rem;
 }
 .settings-update-title {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.95rem;
   font-weight: 600;
   color: var(--color-light);
@@ -2894,7 +2859,7 @@ input[type='number']::-webkit-inner-spin-button {
   border: none;
   border-radius: 25px;
   padding: 0.7rem 1.25rem;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
@@ -2929,7 +2894,7 @@ input[type='number']::-webkit-inner-spin-button {
   left: 0.8rem;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   color: rgba(255, 255, 255, 0.4);
   pointer-events: none;
   transition: all 0.15s ease;
@@ -2940,7 +2905,7 @@ input[type='number']::-webkit-inner-spin-button {
 .scored-input:not(:placeholder-shown) + .scored-input-label {
   top: -0.3rem;
   left: 0.6rem;
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   color: var(--color-primary);
   padding: 0 0.4rem;
 }
@@ -2949,7 +2914,7 @@ input[type='number']::-webkit-inner-spin-button {
   right: 0.75rem;
   top: 50%;
   transform: translateY(-50%);
-  font-size: 0.65rem;
+  font-size: 0.7rem5rem;
   color: rgba(255, 255, 255, 0.46);
   pointer-events: none;
   transition: all 0.15s ease;
@@ -2959,7 +2924,7 @@ input[type='number']::-webkit-inner-spin-button {
   top: -0.35rem;
   transform: translateY(0);
   right: 0.5rem;
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   color: rgba(255, 255, 255, 0.5);
 }
 /* ============================================
@@ -2989,10 +2954,10 @@ input[type='number']::-webkit-inner-spin-button {
   align-items: center;
   gap: 0.5rem;
   color: var(--color-primary);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.8rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.5px;
   margin-bottom: 0.5rem;
   padding-bottom: 0.4rem;
@@ -3011,7 +2976,7 @@ input[type='number']::-webkit-inner-spin-button {
   border-radius: 25px;
   background: #ffffff0a;
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.75rem;
   font-weight: 500;
   cursor: pointer;
@@ -3039,11 +3004,11 @@ input[type='number']::-webkit-inner-spin-button {
   flex-shrink: 0;
 }
 .timer-label {
-  font-size: 0.65rem;
+  font-size: 0.7rem5rem;
   color: var(--color-light);
   opacity: 0.5;
   white-space: nowrap;
-  text-transform: uppercase;
+  
   letter-spacing: 0.3px;
 }
 .timer-input {
@@ -3053,7 +3018,7 @@ input[type='number']::-webkit-inner-spin-button {
   padding: 0.25rem 0.4rem;
   font-size: 0.75rem;
   width: 50px;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   text-align: center;
 }
 .timer-input:focus {
@@ -3064,13 +3029,13 @@ input[type='number']::-webkit-inner-spin-button {
   opacity: 0.5;
 }
 .timer-unit {
-  font-size: 0.65rem;
+  font-size: 0.7rem5rem;
   color: var(--color-light);
   opacity: 0.4;
 }
 .timer-display {
   color: var(--color-primary);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 1rem;
   font-weight: 700;
   letter-spacing: 1px;
@@ -3080,7 +3045,7 @@ input[type='number']::-webkit-inner-spin-button {
 /* Chronometer display - formats as HH:MM:SS */
 .chrono-display {
   color: var(--color-primary);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 1rem;
   font-weight: 700;
   letter-spacing: 1px;
@@ -3093,7 +3058,7 @@ input[type='number']::-webkit-inner-spin-button {
   gap: 0.3rem;
   padding: 0.3rem 0.6rem;
   border-radius: 25px;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.7rem;
   font-weight: 500;
   cursor: pointer;
@@ -3158,11 +3123,11 @@ input[type='number']::-webkit-inner-spin-button {
   flex-wrap: wrap;
 }
 .book-detail-label {
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   color: var(--color-light);
   opacity: 0.5;
   white-space: nowrap;
-  text-transform: uppercase;
+  
   letter-spacing: 0.3px;
 }
 /* Compact book action buttons */
@@ -3272,7 +3237,7 @@ input[type='number']::-webkit-inner-spin-button {
   color: var(--color-light);
   border-radius: 20px;
   font-size: 0.75rem;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   height: 35px;
 }
 .search-input:focus {
@@ -3308,7 +3273,7 @@ input[type='number']::-webkit-inner-spin-button {
   padding: 0.2rem 0.3rem;
   font-size: 0.7rem;
   width: 45px;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
 }
 .book-page-input:focus {
   background: var(--accent-bg);
@@ -3331,7 +3296,7 @@ input[type='number']::-webkit-inner-spin-button {
 /* Book progress percentage */
 .book-progress-pct {
   color: var(--color-primary);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.7rem;
   font-weight: 600;
   min-width: 32px;
@@ -3361,21 +3326,21 @@ input[type='number']::-webkit-inner-spin-button {
   align-items: center;
   gap: 0.4rem;
   color: var(--color-primary);
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem5rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.4px;
   margin-bottom: 0.4rem;
   padding-bottom: 0.3rem;
   border-bottom: 1px solid #ffffff14;
 }
 .book-group-header i {
-  font-size: 0.6rem;
+  font-size: 0.7rem;
 }
 .book-group-count {
   margin-left: auto;
-  font-size: 0.55rem;
+  font-size: 0.7rem;
   opacity: 0.5;
   font-weight: 400;
 }
@@ -3431,7 +3396,7 @@ input[type='number']::-webkit-inner-spin-button {
 }
 .book-form-card h3 {
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 1.1rem;
   font-weight: 600;
   margin-bottom: 1rem;
@@ -3440,7 +3405,7 @@ input[type='number']::-webkit-inner-spin-button {
 .book-form-card .form-label {
   color: var(--color-light);
   text-align: left;
-  font-size: 0.65rem;
+  font-size: 0.7rem5rem;
   font-weight: 500;
   display: block;
   margin-bottom: 0.5rem;
@@ -3450,7 +3415,7 @@ input[type='number']::-webkit-inner-spin-button {
 .import-modal-card .form-label {
   color: var(--color-light);
   text-align: left;
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   font-weight: 500;
   display: block;
   margin-bottom: 0.3rem;
@@ -3476,8 +3441,8 @@ input[type='number']::-webkit-inner-spin-button {
   display: block;
   margin-bottom: 0.3rem;
   color: var(--color-light);
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 500;
   letter-spacing: 0.3px;
   text-align: left;
@@ -3494,7 +3459,7 @@ input[type='number']::-webkit-inner-spin-button {
   color: var(--color-light);
   border: 1px solid transparent;
   border-radius: 25px;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.85rem;
 }
 .form-control::placeholder { color: rgba(255, 255, 255, 0.46); }
@@ -3551,10 +3516,10 @@ textarea.form-control {
   border-radius: 25px;
   background: transparent;
   color: var(--color-light);
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 500;
-  text-transform: uppercase;
+  
   letter-spacing: 0.05em;
   white-space: nowrap;
   opacity: 0.6;
@@ -3580,7 +3545,7 @@ textarea.form-control {
   padding: 0.05rem 0.35rem;
   border-radius: 25px;
   background: #ffffff0f;
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   font-weight: 700;
   opacity: 0.8;
 }
@@ -3612,7 +3577,7 @@ textarea.form-control {
   padding: 0.45rem 0.7rem;
   font-size: 0.8rem;
   width: 100%;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
 }
 .book-form-card .form-control::placeholder {
   color: rgba(255, 255, 255, 0.4);
@@ -3632,7 +3597,7 @@ textarea.form-control {
   border-radius: 25px;
   background: var(--color-danger);
   color: black;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.8rem;
   font-weight: 500;
   cursor: pointer;
@@ -3650,7 +3615,7 @@ textarea.form-control {
   border-radius: 50px;
   background: var(--color-primary);
   color: black;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.8rem;
   font-weight: 750;
   cursor: pointer;
@@ -3710,7 +3675,7 @@ textarea.form-control {
 }
 .import-modal-card h3 {
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 1.1rem;
   font-weight: 600;
   margin-bottom: 0.75rem;
@@ -3722,7 +3687,7 @@ textarea.form-control {
   padding: 0.45rem 0.7rem;
   font-size: 0.8rem;
   width: 100%;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
 }
 .import-modal-card .form-control:focus {
   background: var(--accent-bg);
@@ -3742,7 +3707,7 @@ textarea.form-control {
   background-position: right 0.7rem center;
   background-size: 16px;
   padding-right: 2.5rem;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
 }
 .import-modal-card .form-select option {
   background: #202020;
@@ -3876,7 +3841,7 @@ textarea.form-control {
   display: inline-block;
   background: var(--color-primary);
   color: #000;
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   font-weight: 700;
   padding: 0.1rem 0.35rem;
   border-radius: 25px;
@@ -3983,10 +3948,10 @@ textarea.form-control {
   align-items: center;
   gap: 0.5rem;
   color: var(--color-primary);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.8rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.5px;
   flex-shrink: 0;
 }
@@ -4104,9 +4069,9 @@ textarea.form-control {
 .project-priority-badge {
   display: inline-flex;
   align-items: center;
-  font-size: 0.55rem;
+  font-size: 0.7rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.3px;
   padding: 0.1rem 0.4rem;
   border-radius: 25px;
@@ -4141,7 +4106,7 @@ textarea.form-control {
   border-radius: 50%;
   background: transparent;
   color: var(--color-primary);
-  font-size: 0.55rem;
+  font-size: 0.7rem;
   cursor: pointer;
   line-height: 1;
 }
@@ -4151,7 +4116,7 @@ textarea.form-control {
   transform: scale(1.1);
 }
 .project-deadline {
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   color: var(--color-light);
   opacity: 0.5;
   white-space: nowrap;
@@ -4201,16 +4166,16 @@ textarea.form-control {
   align-items: center;
 }
 .project-overview-label {
-  font-size: 0.65rem;
+  font-size: 0.7rem5rem;
   color: var(--color-light);
   opacity: 0.6;
-  text-transform: uppercase;
+  
   letter-spacing: 0.3px;
 }
 .project-overview-value {
   font-size: 0.85rem;
   color: var(--color-primary);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-weight: 700;
 }
 /* Empty state */
@@ -4254,7 +4219,7 @@ textarea.form-control {
 }
 .project-view-title {
     color: var(--color-light);
-    font-family: var(--font-mono);
+    font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
     font-size: 1.1rem;
     font-weight: 600;
     display: flex;
@@ -4263,7 +4228,7 @@ textarea.form-control {
     margin: 0;
 }
 .project-view-status-badge {
-    font-size: 0.65rem;
+    font-size: 0.7rem5rem;
     padding: 0.2rem 0.5rem;
     border-radius: 25px;
     font-weight: 500;
@@ -4293,7 +4258,7 @@ textarea.form-control {
     border: none;
     color: var(--color-light);
     opacity: 0.6;
-    font-family: var(--font-mono);
+    font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
     font-size: 0.8rem;
     font-weight: 500;
     padding: 0.5rem 1rem;
@@ -4330,7 +4295,7 @@ textarea.form-control {
     font-size: 0.75rem;
     font-weight: 500;
     margin-bottom: 0.5rem;
-    text-transform: uppercase;
+    
     letter-spacing: 0.5px;
 }
     .project-notes-editor {
@@ -4342,7 +4307,7 @@ textarea.form-control {
         color: var(--color-light);
         font-size: 0.85rem;
         outline: none;
-        font-family: var(--font-mono);
+        font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
         box-sizing: border-box;
     }
     .project-notes-editor:focus {
@@ -4364,7 +4329,7 @@ textarea.form-control {
         align-items: center;
         gap: 0.3rem;
         color: var(--color-primary);
-        font-family: var(--font-mono);
+        font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
         font-size: 0.75rem;
         font-weight: 500;
     }
@@ -4382,7 +4347,7 @@ textarea.form-control {
     opacity: 0.6;
     font-size: 0.75rem;
     font-weight: 500;
-    text-transform: uppercase;
+    
     letter-spacing: 0.5px;
 }
 .project-plan-input-row {
@@ -4521,10 +4486,10 @@ textarea.form-control {
   align-items: center;
   gap: 0.5rem;
   color: var(--color-primary);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.8rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.5px;
   margin-bottom: 0.5rem;
   padding-bottom: 0.4rem;
@@ -4650,9 +4615,9 @@ textarea.form-control {
 .abstinence-target-badge {
   display: inline-flex;
   align-items: center;
-  font-size: 0.55rem;
+  font-size: 0.7rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.3px;
   padding: 0.1rem 0.4rem;
   border-radius: 25px;
@@ -4680,7 +4645,7 @@ textarea.form-control {
   flex-wrap: wrap;
 }
 .abstinence-start-date {
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   color: var(--color-light);
   opacity: 0.5;
   white-space: nowrap;
@@ -4689,9 +4654,9 @@ textarea.form-control {
   gap: 0.3rem;
 }
 .abstinence-progress-pct {
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   color: var(--color-primary);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-weight: 600;
   white-space: nowrap;
 }
@@ -4776,7 +4741,7 @@ textarea.form-control {
 }
 .abstinence-view-header h3 {
     color: var(--color-light);
-    font-family: var(--font-mono);
+    font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
     font-size: 1.1rem;
     font-weight: 600;
     display: flex;
@@ -4785,7 +4750,7 @@ textarea.form-control {
     margin: 0;
 }
 .abstinence-view-day-badge {
-    font-size: 0.65rem;
+    font-size: 0.7rem5rem;
     padding: 0.2rem 0.5rem;
     border-radius: 25px;
     font-weight: 500;
@@ -4821,16 +4786,16 @@ textarea.form-control {
     gap: 0.2rem;
 }
 .abstinence-view-stat-label {
-    font-size: 0.65rem;
+    font-size: 0.7rem5rem;
     color: var(--color-light);
     opacity: 0.6;
-    text-transform: uppercase;
+    
     letter-spacing: 0.3px;
 }
 .abstinence-view-stat-value {
     font-size: 0.85rem;
     color: var(--color-primary);
-    font-family: var(--font-mono);
+    font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
     font-weight: 700;
 }
 .abstinence-view-progress-section {
@@ -4843,7 +4808,7 @@ textarea.form-control {
     font-size: 0.75rem;
     color: var(--color-light);
     opacity: 0.6;
-    text-transform: uppercase;
+    
     letter-spacing: 0.3px;
     margin-bottom: 0.5rem;
 }
@@ -4853,7 +4818,7 @@ textarea.form-control {
     border-radius: 25px;
     padding: 0.6rem;
     color: var(--color-light);
-    font-family: var(--font-mono);
+    font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
     font-size: 0.8rem;
     resize: vertical;
     min-height: 100px;
@@ -4976,7 +4941,7 @@ textarea.form-control {
   border-radius: 20px;
   background: #ffffff08;
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.75rem;
   font-weight: 600;
   cursor: pointer;
@@ -5116,7 +5081,7 @@ textarea.form-control {
   background: transparent;
   color: var(--color-light);
   opacity: 0.65;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.78rem;
   text-align: left;
   cursor: pointer;
@@ -5158,7 +5123,7 @@ textarea.form-control {
   border-radius: 10px;
   background: #ffffff08;
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.78rem;
   font-weight: 600;
   outline: none;
@@ -5222,8 +5187,8 @@ textarea.form-control {
   border-radius: 9px;
   background: transparent;
   color: var(--color-light);
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   text-align: left;
   white-space: nowrap;
   cursor: pointer;
@@ -5346,8 +5311,8 @@ textarea.form-control {
   border-radius: 25px;
   background: #ffffff05;
   color: var(--color-light);
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   cursor: pointer;
 }
 .note-back-btn:hover {
@@ -5388,8 +5353,8 @@ textarea.form-control {
 }
 .note-inline-error {
   color: #ff6b70;
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   max-width: 26ch;
   line-height: 1.3;
 }
@@ -5418,7 +5383,7 @@ textarea.form-control {
   border: none;
   background: transparent;
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 2rem;
   font-weight: 700;
   line-height: 1.25;
@@ -5451,8 +5416,8 @@ textarea.form-control {
   flex-shrink: 0;
   color: var(--color-light);
   opacity: 0.38;
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
 }
 
 /* ---------- note action buttons ---------- */
@@ -5520,8 +5485,8 @@ textarea.form-control {
   border-radius: 999px;
   background: #ffffff08;
   color: var(--color-light);
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   line-height: 1;
   white-space: nowrap;
   cursor: pointer;
@@ -5683,8 +5648,8 @@ textarea.form-control {
 }
 .note-color-tile-label {
   overflow: hidden;
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   line-height: 1;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -5768,8 +5733,8 @@ textarea.form-control {
   border: none;
   background: transparent;
   color: var(--color-light);
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   outline: none;
 }
 .note-icon-search input::placeholder {
@@ -5812,10 +5777,10 @@ textarea.form-control {
   margin-bottom: 0.35rem;
   color: var(--color-light);
   opacity: 0.38;
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.6px;
 }
 .note-icon-grid {
@@ -5850,8 +5815,8 @@ textarea.form-control {
   padding: 1.2rem 0.4rem;
   color: var(--color-light);
   opacity: 0.45;
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   text-align: center;
   line-height: 1.5;
 }
@@ -5875,8 +5840,8 @@ textarea.form-control {
   border-radius: 10px;
   background: transparent;
   color: #ff6b70;
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   cursor: pointer;
   transition: background 0.14s ease;
 }
@@ -6020,7 +5985,7 @@ textarea.form-control {
   padding: 0.8rem;
   border-radius: 18px;
   background: #ffffff0a;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.8rem;
   overflow-x: auto;
 }
@@ -6028,7 +5993,7 @@ textarea.form-control {
   padding: 0.1rem 0.32rem;
   border-radius: 25px;
   background: #ffffff0f;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.82em;
 }
 .note-prose pre code {
@@ -6228,8 +6193,8 @@ textarea.form-control {
   background: #ffffff05;
   color: var(--color-light);
   opacity: 0.6;
-  font-family: var(--font-mono);
-  font-size: 0.64rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem4rem;
   cursor: pointer;
   transition: background 0.12s ease, color 0.12s ease, opacity 0.12s ease;
 }
@@ -6269,8 +6234,8 @@ textarea.form-control {
   background: transparent;
   color: var(--color-light);
   opacity: 0.5;
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   cursor: pointer;
   transition: background 0.12s ease, opacity 0.12s ease, color 0.12s ease;
 }
@@ -6292,10 +6257,10 @@ textarea.form-control {
   border-bottom: 1px solid #ffffff0f;
   color: var(--color-light);
   opacity: 0.6;
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.6px;
 }
 .note-trash-scroll {
@@ -6351,8 +6316,8 @@ textarea.form-control {
 .note-trash-date {
   color: var(--color-light);
   opacity: 0.35;
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;  
 }
 
 /* ---------- breadcrumbs, icon, cover, page tags ---------- */
@@ -6364,8 +6329,8 @@ textarea.form-control {
   margin-bottom: 0.5rem;
   color: var(--color-light);
   opacity: 0.45;
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
 }
 .note-crumb {
   display: inline-flex;
@@ -6408,8 +6373,8 @@ textarea.form-control {
   /* At full strength. It was dimmed to 0.75, which put a tag below the opacity of
      the meta line beside it and read as a disabled control rather than as a label
      -- the removal affordance inside is what is meant to be the quiet part. */
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem6rem;
 }
 .note-tag button {
   display: grid;
@@ -6442,8 +6407,8 @@ textarea.form-control {
   border-radius: 25px;
   background: transparent;
   color: var(--color-light);
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem6rem;
   outline: none;
   transition: border-color 0.14s ease, background 0.14s ease;
 }
@@ -6490,7 +6455,7 @@ textarea.form-control {
   border: none;
   background: transparent;
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.9rem;
   outline: none;
 }
@@ -6540,8 +6505,8 @@ textarea.form-control {
 .note-switcher-item-path {
   color: var(--color-light);
   opacity: 0.4;
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem6rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -6553,8 +6518,8 @@ textarea.form-control {
   background: #ffffff12;
   color: var(--color-light);
   opacity: 0.5;
-  font-family: var(--font-mono);
-  font-size: 0.58rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
 }
 .note-switcher-empty {
   padding: 1.5rem 1rem;
@@ -6580,8 +6545,8 @@ textarea.form-control {
   border-radius: 25px;
   background: transparent;
   color: var(--color-light);
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem6rem;
   cursor: pointer;
 }
 .note-export-inline button:hover {
@@ -6629,10 +6594,10 @@ textarea.form-control {
 .note-shortcuts-grid h4 {
   margin: 0 0 0.5rem;
   color: var(--color-primary);
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;  
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.6px;
 }
 .note-shortcuts-grid dl {
@@ -6664,7 +6629,7 @@ textarea.form-control {
 .note-shortcut-plus {
   color: var(--color-light);
   opacity: 0.35;
-  font-size: 0.62rem;
+  font-size: 0.7rem;  
 }
 .note-shortcuts kbd {
   padding: 0.1rem 0.35rem;
@@ -6672,8 +6637,8 @@ textarea.form-control {
   border-radius: 6px;
   background: #ffffff0a;
   color: var(--color-light);
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem6rem;
   white-space: nowrap;
 }
 .note-block-controls-on {
@@ -6726,8 +6691,8 @@ textarea.form-control {
   border-radius: 25px;
   background: #ffffff08;
   color: var(--color-light);
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem6rem;
   cursor: pointer;
 }
 .note-code-language:focus {
@@ -6754,10 +6719,10 @@ textarea.form-control {
   border-radius: 25px;
   background: var(--callout-accent, var(--color-primary));
   color: #06210f;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.7rem;
   font-weight: 700;
-  text-transform: uppercase;
+  
 }
 .note-callout-body {
   flex: 1;
@@ -6805,7 +6770,7 @@ textarea.form-control {
 .note-prose .note-table th {
   background: rgba(255, 255, 255, 0.09);
   color: var(--color-primary);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.78rem;
   font-weight: 600;
   text-align: left;
@@ -6845,7 +6810,7 @@ textarea.form-control {
   border: 1px solid #ffffff0f;
   border-radius: 18px;
   background: #0a0a0a;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.8rem;
   line-height: 1.6;
   overflow-x: auto;
@@ -6898,7 +6863,7 @@ textarea.form-control {
   padding: 0.1rem 0.3rem;
   border-radius: 6px;
   background: #ffffff0a;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.85em;
   outline: none;
 }
@@ -7272,10 +7237,10 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 .note-toc-title {
   color: var(--color-light);
   opacity: 0.5;
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.6px;
 }
 .note-toc-close {
@@ -7375,10 +7340,10 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 .slash-menu-heading {
   padding: 0.25rem 0.5rem 0.3rem;
   color: var(--color-primary);
-  font-family: var(--font-mono);
-  font-size: 0.58rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.5px;
 }
 .slash-menu-formats {
@@ -7430,7 +7395,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   border-radius: 9px;
   background: #ffffff08;
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.7rem;
 }
 .slash-menu-input:focus {
@@ -7538,10 +7503,10 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   border-bottom: 1px solid #ffffff1a;
   background: transparent;
   color: var(--color-primary);
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;  
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.5px;
   text-align: left;
   cursor: pointer;
@@ -7637,10 +7602,10 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   padding: 0.32rem 0.5rem 0.1rem;
   color: var(--color-light);
   opacity: 0.35;
-  font-family: var(--font-mono);
-  font-size: 0.55rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.6px;
   position: sticky;
   top: 0;
@@ -7704,10 +7669,10 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   padding: 0.15rem 0.45rem 0.25rem;
   color: var(--color-light);
   opacity: 0.4;
-  font-family: var(--font-mono);
-  font-size: 0.55rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  
 }
 .topic-suggest__item {
   display: flex;
@@ -7727,8 +7692,8 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 }
 .topic-suggest__hash {
   color: var(--color-primary);
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
 }
 .topic-suggest__name {
   overflow: hidden;
@@ -7739,8 +7704,8 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 /* ---------- Journal settings: topic aliases ---------- */
 .topic-alias-intro code,
 .topic-alias-intro .settings-item-description code {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   color: var(--color-primary);
 }
 .topic-alias-form-item,
@@ -7798,7 +7763,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 }
 .topic-alias-error {
   color: var(--chart-red);
-  font-size: 0.67rem;
+  font-size: 0.7rem7rem;
 }
 .topic-alias-count {
   display: inline-flex;
@@ -7809,8 +7774,8 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   padding: 0.05rem 0.35rem;
   border-radius: 999px;
   background: #ffffff12;
-  font-family: var(--font-mono);
-  font-size: 0.58rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   color: var(--text-muted);
 }
 .topic-alias-list {
@@ -7834,8 +7799,8 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   flex: none;
 }
 .topic-alias-tag {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   color: var(--color-light);
 }
 .topic-alias-tag--target {
@@ -8065,12 +8030,14 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   margin-bottom: 0.75rem;
   padding-bottom: 0.4rem;
   border-bottom: 1px solid #ffffff14;
+  width: 100%;
+  place-content: center;
 }
 .daily-log-form .card-title {
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.85rem;
-  text-transform: uppercase;
+  
   margin: 0;
   display: flex;
   align-items: center;
@@ -8097,7 +8064,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 .daily-log-form .form-label {
   color: var(--color-light);
   text-align: left;
-  font-size: 0.65rem;
+  font-size: 0.7rem5rem;
   font-weight: 500;
   opacity: 0.7;
   letter-spacing: 0.3px;
@@ -8108,7 +8075,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   border-radius: 25px;
   padding: 0.4rem 0.6rem;
   font-size: 0.78rem;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   width: 100%;
 }
 .daily-log-form .form-control:focus {
@@ -8130,7 +8097,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
     background: #ffffff0a;
     color: var(--color-light);
     border-radius: 20px;
-    font-family: var(--font-mono);
+    font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
     font-size: 0.85rem;
     outline: none;
     transition: background 0.15s ease, border-color 0.15s ease;
@@ -8191,7 +8158,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 }
 .daily-log-form .mood-scale-btn {
   height: 1.85rem;
-  font-size: 0.65rem;
+  font-size: 0.7rem5rem;
 }
 .daily-log-form textarea.form-control {
   resize: vertical;
@@ -8224,7 +8191,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   border-radius: 50px;
   border: none;
   cursor: pointer;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.7rem;
   opacity: 0.55;
   transition: opacity 0.15s ease, background 0.15s ease, border-color 0.15s ease;
@@ -8304,7 +8271,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   border: 1.5px solid rgba(255, 255, 255, 0.2);
   background: #ffffff0a;
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.78rem;
 }
 /* Tinted on the border and the icon only. A filled badge would put two large
@@ -8329,10 +8296,10 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   opacity: 0.4;
 }
 .mood-badge__label {
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   letter-spacing: 0.4px;
   opacity: 0.55;
-  text-transform: uppercase;
+  
 }
 .mood-badge__value {
   margin-left: auto;
@@ -8361,7 +8328,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 }
 .log-history-date {
   color: var(--color-primary);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.82rem;
   font-weight: 600;
 }
@@ -8379,8 +8346,8 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   background: #ffffff08;
   border-radius: 25px;
   padding: 0.3rem 0.7rem;
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   color: var(--color-light);
 }
 .log-history-chip-label {
@@ -8391,7 +8358,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 }
 .log-history-journal-preview {
   color: var(--color-light);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-style: italic;
   opacity: 0.55;
   margin: 0.85rem 0 0;
@@ -8626,8 +8593,8 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   border-radius: 25px;
   background: var(--accent-bg);
   color: var(--color-primary);
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem6rem;
   font-weight: 600;
   line-height: 1.5;
   white-space: nowrap;
@@ -8681,8 +8648,8 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
    label is already a noun ("Bicep Flexed") and reading "Bicep Flexed (Left)"
    twice in a row is what made this worth splitting into pairs at all. */
 .measurement-pair__side {
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   opacity: 0.5;
@@ -8754,7 +8721,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   transition: opacity 0.18s ease;
 }
 .mind-network__label {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-weight: 600;
   fill: var(--color-light);
   /* The label never intercepts a pointer: it sits on top of its own bubble, and
@@ -8769,8 +8736,8 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   flex-wrap: wrap;
   padding: 0.6rem 1rem;
   border-top: 1px solid #ffffff14;
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;  
   color: var(--color-light);
   opacity: 0.65;
 }
@@ -8812,7 +8779,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   padding-top: 0.35rem;
   border-top: 1px solid #ffffff14;
   color: var(--text-muted);
-  font-size: 0.62rem;
+  font-size: 0.7rem;  
   letter-spacing: 0.01em;
 }
 
@@ -8857,7 +8824,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   min-width: 0;
 }
 .topic-detail__title h3 {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 1.05rem;
   font-weight: 700;
   overflow: hidden;
@@ -8866,13 +8833,13 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 }
 .topic-detail__hash {
   color: var(--chart-amber);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 1rem;
 }
 .topic-detail__count {
   flex-shrink: 0;
   color: var(--text-muted);
-  font-size: 0.66rem;
+  font-size: 0.7rem6rem;
 }
 .topic-detail__close {
   display: grid;
@@ -8898,8 +8865,8 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   gap: 0.35rem;
   margin-top: 0.25rem;
   color: var(--text-muted);
-  font-size: 0.66rem;
-  font-family: var(--font-mono);
+  font-size: 0.7rem6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
 }
 .topic-detail__stats {
   display: grid;
@@ -8918,19 +8885,19 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 }
 .topic-stat__label {
   color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 0.58rem;
-  text-transform: uppercase;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
+  
   letter-spacing: 0.05em;
 }
 .topic-stat__value {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 1.05rem;
   line-height: 1.1;
 }
 .topic-stat__hint {
   color: var(--text-muted);
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   line-height: 1.35;
 }
 .topic-stat__hint--good { color: var(--chart-primary); }
@@ -8951,8 +8918,8 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 }
 .topic-compare__label {
   color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 0.58rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
 }
 .topic-compare__track {
   height: 0.38rem;
@@ -8967,8 +8934,8 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   transition: width 0.3s ease;
 }
 .topic-compare__value {
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;  
   text-align: right;
   color: var(--color-light);
 }
@@ -8991,7 +8958,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   border-radius: 10px;
   background: color-mix(in srgb, var(--chart-amber) 10%, transparent);
   color: var(--text-muted);
-  font-size: 0.62rem;
+  font-size: 0.7rem;  
   line-height: 1.45;
 }
 
@@ -9009,15 +8976,15 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   margin-bottom: 0.45rem;
 }
 .topic-detail__section-head h4 {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.7rem;
-  text-transform: uppercase;
+  
   letter-spacing: 0.06em;
   color: var(--color-light);
 }
 .topic-detail__section-note {
   color: var(--text-muted);
-  font-size: 0.58rem;
+  font-size: 0.7rem;
 }
 .topic-detail__sorts {
   display: flex;
@@ -9029,8 +8996,8 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   padding: 0.18rem 0.45rem;
   background: transparent;
   color: var(--text-muted);
-  font-family: var(--font-mono);
-  font-size: 0.57rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   cursor: pointer;
 }
 .topic-detail__sort:hover { color: var(--color-light); }
@@ -9069,21 +9036,21 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   border-color: #ffffff14;
 }
 .topic-backlink__date {
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;  
   color: var(--color-light);
   white-space: nowrap;
 }
 .topic-backlink__mood {
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 700;
   white-space: nowrap;
 }
 .topic-backlink__excerpt {
   grid-column: 1 / -1;
   color: var(--text-muted);
-  font-size: 0.63rem;
+  font-size: 0.7rem3rem;
   line-height: 1.4;
   overflow: hidden;
   display: -webkit-box;
@@ -9096,8 +9063,8 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   align-items: center;
   gap: 0.2rem;
   color: var(--chart-primary);
-  font-family: var(--font-mono);
-  font-size: 0.56rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   opacity: 0;
   transition: opacity 0.15s ease;
 }
@@ -9129,8 +9096,8 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 }
 .topic-related__item:hover { background: #ffffff0d; }
 .topic-related__label {
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem5rem;
   color: var(--color-light);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -9139,12 +9106,12 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 .topic-related__meta {
   margin-left: auto;
   color: var(--text-muted);
-  font-size: 0.58rem;
+  font-size: 0.7rem;
   white-space: nowrap;
 }
 .topic-related__delta {
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 700;
 }
 .topic-related__delta--good { color: var(--chart-primary); }
@@ -9153,7 +9120,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 .topic-detail__none,
 .topic-signals__none {
   color: var(--text-muted);
-  font-size: 0.64rem;
+  font-size: 0.7rem4rem;
   line-height: 1.5;
 }
 
@@ -9195,20 +9162,20 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   gap: 0.4rem;
 }
 .topic-mention__date {
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;  
   color: var(--color-light);
   white-space: nowrap;
 }
 .topic-mention__mood {
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 700;
   white-space: nowrap;
 }
 .topic-mention__excerpt {
   color: var(--text-muted);
-  font-size: 0.63rem;
+  font-size: 0.7rem3rem;
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
@@ -9221,7 +9188,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 .topic-detail__mention-note {
   margin-top: 0.4rem;
   color: var(--text-muted);
-  font-size: 0.58rem;
+  font-size: 0.7rem;
   line-height: 1.45;
   opacity: 0.8;
 }
@@ -9247,9 +9214,9 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   align-items: center;
   gap: 0.35rem;
   margin-bottom: 0.5rem;
-  font-family: var(--font-mono);
-  font-size: 0.64rem;
-  text-transform: uppercase;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem4rem;
+  
   letter-spacing: 0.05em;
 }
 .topic-signals__column--down .topic-signals__head { color: var(--chart-red); }
@@ -9288,16 +9255,16 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   gap: 0.4rem;
 }
 .topic-signal__label {
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem6rem;
   color: var(--color-light);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .topic-signal__delta {
-  font-family: var(--font-mono);
-  font-size: 0.63rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem3rem;
   font-weight: 700;
 }
 .topic-signals__column--down .topic-signal__delta { color: var(--chart-red); }
@@ -9327,12 +9294,12 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 }
 .topic-signal__meta {
   color: var(--text-muted);
-  font-size: 0.58rem;
+  font-size: 0.7rem;
 }
 .topic-signals__empty {
   padding: 1.25rem 1rem;
   color: var(--text-muted);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   line-height: 1.6;
   text-align: center;
 }
@@ -9624,10 +9591,10 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   align-items: center;
   gap: 0.5rem;
   color: var(--color-primary);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.8rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.5px;
   margin-bottom: 0;
   padding-bottom: 0;
@@ -9666,7 +9633,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 }
 .journal-tip-title {
   color: var(--color-primary);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.75rem;
   font-weight: 600;
   margin-bottom: 0.1rem;
@@ -9697,8 +9664,8 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   padding: 0.3rem 0.55rem;
 }
 .journal-editor-tools .note-action-btn span {
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem5rem;
 }
 .journal-save-error {
   color: var(--color-danger);
@@ -9709,7 +9676,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 .journal-tip-hint {
   color: var(--color-light);
   opacity: 0.45;
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   line-height: 1.4;
   margin-top: 0.35rem;
 }
@@ -9737,8 +9704,8 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   border: none;
   border-radius: 999px;
   color: var(--color-primary);
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem5rem;
   font-weight: 500;
   cursor: pointer;
   padding: 0;
@@ -9823,7 +9790,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 .journal-breakdown-mood .journal-entry-scale .mood-scale-btn {
   min-width: 0;
   height: 1.35rem;
-  font-size: 0.62rem;
+  font-size: 0.7rem;  
 }
 /* A topic chip carries no value, so it would render as a label with an empty
    right-hand column. Tightened rather than given a placeholder, because the chip
@@ -9854,11 +9821,11 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.04em;
-  text-transform: uppercase;
+  
   opacity: 0.65;
 }
 .journal-wellbeing__score {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.76rem;
   opacity: 0.9;
 }
@@ -9883,8 +9850,8 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   background: transparent;
   color: var(--color-light);
   opacity: 0.55;
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;  
   cursor: pointer;
   transition: opacity 0.15s ease, background 0.15s ease, color 0.15s ease;
 }
@@ -9914,14 +9881,14 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   align-items: baseline;
   justify-content: space-between;
   gap: 0.5rem;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
 }
 .journal-wellbeing__factor-label {
   opacity: 0.72;
 }
 .journal-wellbeing__factor-value {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
 }
 .journal-wellbeing__factor-value.is-empty {
   opacity: 0.35;
@@ -9933,7 +9900,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   height: 1.25rem;
   min-width: 0;
   border-radius: 14px;
-  font-size: 0.56rem;
+  font-size: 0.70rem;
 }
 
 /* Journal editor section */
@@ -9949,10 +9916,10 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   align-items: center;
   gap: 0.5rem;
   color: var(--color-primary);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.8rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.5px;
   margin-bottom: 0.5rem;
   padding-bottom: 0.4rem;
@@ -9971,7 +9938,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   flex-shrink: 0;
 }
 .journal-editor-count {
-  font-size: 0.65rem;
+  font-size: 0.7rem5rem;
   color: var(--color-light);
   opacity: 0.5;
 }
@@ -9981,8 +9948,8 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   background: transparent;
   border: none;
   color: var(--color-primary);
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem5rem;
   font-weight: 500;
   cursor: pointer;
   opacity: 0.7;
@@ -10294,7 +10261,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   gap: 0.5rem;
   padding: 0.6rem 1.2rem;
   border-radius: 25px;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.78rem;
   font-weight: 500;
   backdrop-filter: blur(10px);
@@ -10464,11 +10431,11 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
   min-width: 0;
 }
 .stat-label {
-  font-size: 0.65rem;
+  font-size: 0.7rem5rem;
   color: var(--color-light);
   opacity: 0.6;
   font-weight: 500;
-  text-transform: uppercase;
+  
   letter-spacing: 0.3px;
   margin-bottom: 0.15rem;
   white-space: nowrap;
@@ -10478,7 +10445,7 @@ body:has(.note-editor-shell--focus) .sidebar-nav:hover {
 .stat-value {
   font-size: 1.1rem;
   font-weight: 700;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   line-height: 1;
 }
 /* Styled Select Dropdowns */
@@ -10605,7 +10572,7 @@ select.form-control option {
   font-size: 0.75rem;
   color: var(--color-light);
   opacity: 0.6;
-  text-transform: uppercase;
+  
   letter-spacing: 0.5px;
   margin-bottom: 0.25rem;
 }
@@ -10614,7 +10581,7 @@ select.form-control option {
   font-size: 1.5rem;
   font-weight: 700;
   color: var(--color-primary);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
 }
 /* Responsive adjustments for workout check page */
 @media (max-width: 768px) {
@@ -10757,8 +10724,8 @@ select.form-control option {
    DAILY LOG HISTORY - Row score & actions
    ============================================ */
 .log-history-score {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 700;
   border: 1px solid;
   border-radius: 25px;
@@ -10770,8 +10737,8 @@ select.form-control option {
   background: #ffffff0a;
   border: none;
   color: var(--color-light);
-  font-size: 0.68rem;
-  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   padding: 0.3rem 0.6rem;
   border-radius: 25px;
   cursor: pointer;
@@ -10826,8 +10793,8 @@ select.form-control option {
   border-radius: 25px;
   background: #ff6b701a;
   color: #ff6b70;
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;  
   line-height: 1.3;
   text-align: left;
 }
@@ -10914,7 +10881,7 @@ select.form-control option {
    truncated rather than allowed to push. */
 .daily-log-daynav-label {
   color: var(--color-light);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 500;
   letter-spacing: 0.01em;
   white-space: nowrap;
@@ -10940,32 +10907,32 @@ select.form-control option {
   gap: 0.1rem;
 }
 .score-ring-value {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 1.6rem;
   font-weight: 700;
   line-height: 1;
 }
 .score-ring-suffix {
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   color: var(--color-light);
   opacity: 0.5;
 }
 .daily-score-info-date {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.7rem;
   color: var(--color-light);
   opacity: 0.6;
-  text-transform: uppercase;
+  
   letter-spacing: 0.3px;
 }
 /* Reused on domain pages (Nutrition, Health) so the ring says which domain it
    is describing, not just the date. */
 .daily-score-eyebrow {
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;  
   color: var(--color-primary);
-  text-transform: uppercase;
+  
   letter-spacing: 0.12em;
   opacity: 0.85;
   margin-bottom: -0.45rem;
@@ -11020,16 +10987,16 @@ select.form-control option {
   margin-bottom: 0.5rem;
 }
 .daily-score-category-title {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 600;
   color: var(--color-light);
-  text-transform: uppercase;
+  
   letter-spacing: 0.3px;
 }
 .daily-score-category-count {
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   color: var(--color-light);
   opacity: 0.45;
 }
@@ -11050,7 +11017,7 @@ select.form-control option {
   background: #ffffff08;
   border-radius: 25px;
   padding: 0.25rem 0.6rem;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.8rem;
   color: var(--color-light);
 }
@@ -11134,10 +11101,10 @@ select.form-control option {
   flex-shrink: 0;
 }
 .analysis-card-label {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 500;
-  text-transform: uppercase;
+  
   letter-spacing: 0.05em;
   white-space: nowrap;
   overflow: hidden;
@@ -11146,7 +11113,7 @@ select.form-control option {
 .analysis-card-value {
   text-align: center;
   justify-content: center;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 1.35rem;
   font-weight: 700;
   line-height: 1.15;
@@ -11157,7 +11124,7 @@ select.form-control option {
   flex-wrap: wrap;
 }
 .analysis-card-unit {
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 500;
   opacity: 0.5;
 }
@@ -11206,7 +11173,7 @@ select.form-control option {
   border: 1px solid transparent;
   color: var(--color-light);
   opacity: 0.7;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.7rem;
   padding: 0.35rem 0.85rem;
   border-radius: 25px;
@@ -11334,12 +11301,12 @@ select.form-control option {
   margin-bottom: 0.75rem;
 }
 .metrics-chart-head h3 {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.78rem;
   font-weight: 600;
   margin: 0;
   color: var(--color-light);
-  text-transform: uppercase;
+  
   letter-spacing: 0.3px;
 }
 .metrics-chart-expand {
@@ -11387,7 +11354,7 @@ select.form-control option {
   align-items: center;
   justify-content: center;
   min-height: 120px;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.7rem;
   color: var(--color-light);
   opacity: 0.45;
@@ -11395,8 +11362,8 @@ select.form-control option {
 }
 .metrics-chart-caption {
   margin-top: 0.5rem;
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   color: var(--color-light);
   opacity: 0.65;
   text-align: left;
@@ -11407,7 +11374,7 @@ select.form-control option {
   border: 1px solid #ffffff1f;
   border-radius: 12px;
   padding: 0.6rem 0.85rem;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.7rem;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
 }
@@ -11415,9 +11382,9 @@ select.form-control option {
   display: block;
   color: var(--color-light);
   opacity: 0.5;
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   margin-bottom: 0.35rem;
-  text-transform: uppercase;
+  
 }
 .chart-tooltip-row {
   display: flex;
@@ -11546,10 +11513,10 @@ select.form-control option {
 }
 .chart-modal-head h3 {
   margin: 0;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.9rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.3px;
 }
 /* Which window the plot covers. Every chart on the dashboard shares one range, so
@@ -11557,10 +11524,10 @@ select.form-control option {
 .chart-modal-subtitle {
   display: block;
   margin-top: 0.15rem;
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem5rem;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  
   color: var(--color-light);
   opacity: 0.45;
 }
@@ -11631,7 +11598,7 @@ select.form-control option {
   }
   .metric-range-pill {
     padding: 0.3rem 0.7rem;
-    font-size: 0.65rem;
+    font-size: 0.7rem5rem;
   }
   .chart-modal {
     max-height: 94vh;
@@ -12001,10 +11968,10 @@ select.form-control option {
   min-width: 0;
   margin: 0;
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.75rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.4px;
 }
 /* No padding: the card already has its 1rem, and the body is where the fields
@@ -12039,7 +12006,7 @@ select.form-control option {
 .timer-ticks { transform-origin: center; }
 
 .timer-display__now {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.75rem;
   color: var(--color-light);
   opacity: 0.6;
@@ -12094,10 +12061,10 @@ select.form-control option {
 }
 
 .timer-phase {
-  font-family: var(--font-mono);
-  font-size: 0.58rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.22em;
   color: var(--color-light);
   opacity: 0.5;
@@ -12108,7 +12075,7 @@ select.form-control option {
 .timer-phase--long { color: #b48dff; opacity: 0.85; }
 
 .timer-round {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.55rem;
   color: var(--color-light);
   opacity: 0.4;
@@ -12142,10 +12109,10 @@ select.form-control option {
   gap: 0.5rem;
 }
 .timer-laps__head {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.55rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.14em;
   color: var(--color-light);
   opacity: 0.45;
@@ -12154,7 +12121,7 @@ select.form-control option {
   border-bottom: 1px solid #ffffff14;
 }
 .timer-lap {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.78rem;
   /* Every number in the column is the same width, so a digit changing does not
      move the row sideways under the finger. */
@@ -12165,7 +12132,7 @@ select.form-control option {
 }
 .timer-laps .timer-lap:last-of-type { border-bottom: none; }
 .timer-lap__index {
-  font-size: 0.65rem;
+  font-size: 0.7rem5rem;
   font-weight: 600;
   opacity: 0.4;
 }
@@ -12188,8 +12155,8 @@ select.form-control option {
 .timer-lap--slow .timer-lap__split { color: #ff5a60; }
 .timer-laps__note {
   margin: 0.6rem 0 0;
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   color: var(--color-light);
   opacity: 0.5;
   font-variant-numeric: tabular-nums;
@@ -12242,7 +12209,7 @@ select.form-control option {
   border-radius: 25px;
   background: #ffffff0a;
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.78rem;
   font-weight: 600;
   line-height: 1;
@@ -12264,7 +12231,7 @@ select.form-control option {
   min-width: 0;
   height: 1.9rem;
   padding: 0 0.7rem;
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 500;
 }
 
@@ -12311,10 +12278,10 @@ select.form-control option {
 }
 .timer-pad__input:disabled { opacity: 0.4; cursor: default; }
 .timer-pad__unit {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.55rem;
   font-weight: 500;
-  text-transform: uppercase;
+  
   letter-spacing: 0.12em;
   color: var(--color-light);
   opacity: 0.45;
@@ -12346,8 +12313,8 @@ select.form-control option {
   border-radius: 25px;
   background: #ffffff0a;
   color: var(--color-light);
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 500;
   line-height: 1;
   cursor: pointer;
@@ -12391,10 +12358,10 @@ select.form-control option {
   gap: 0.4rem;
   margin: 0;
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.7rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.4px;
   min-width: 0;
 }
@@ -12431,10 +12398,10 @@ select.form-control option {
   background: #ffffff08;
   border: 1px solid transparent;
   color: var(--color-light);
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;  
   font-weight: 600;
-  text-transform: uppercase;
+  
   line-height: 1;
   cursor: pointer;
   transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
@@ -12490,12 +12457,12 @@ select.form-control option {
 .timer-setting + .timer-setting { border-top: 1px solid #ffffff0f; }
 .timer-setting__text { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; flex: 1; }
 .timer-setting__label {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 500;
   color: var(--color-light);
 }
 .timer-setting__hint {
-  font-size: 0.62rem;
+  font-size: 0.7rem;  
   color: var(--color-light);
   opacity: 0.45;
   line-height: 1.35;
@@ -12584,7 +12551,7 @@ select.form-control option {
   align-items: center;
   gap: 0.6rem;
   margin-bottom: 0.6rem;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.75rem;
   font-weight: 600;
   color: var(--color-light);
@@ -12592,7 +12559,7 @@ select.form-control option {
 .timer-alarm-form__status {
   flex: 1;
   font-family: inherit;
-  font-size: 0.65rem;
+  font-size: 0.7rem5rem;
   font-weight: 400;
   color: var(--color-primary);
   opacity: 0.8;
@@ -12606,7 +12573,7 @@ select.form-control option {
   min-width: 0;
 }
 .timer-alarm-row__label {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 500;
   color: var(--color-light);
   overflow: hidden;
@@ -12616,8 +12583,8 @@ select.form-control option {
 /* Tabular figures on the countdown beside it. Without them the row twitches once
    a second, because the time it is counting towards never moves. */
 .timer-alarm-row__days {
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   color: var(--color-light);
   opacity: 0.5;
   overflow: hidden;
@@ -12676,8 +12643,8 @@ select.form-control option {
   min-width: 0;
 }
 .timer-row__when {
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;  
   color: var(--color-primary);
   opacity: 0.8;
   white-space: nowrap;
@@ -12720,7 +12687,7 @@ select.form-control option {
 .timer-world--local { background: var(--accent-bg); border-color: var(--accent-border); }
 .timer-world__place { display: flex; flex-direction: column; gap: 0.1rem; min-width: 0; }
 .timer-world__city {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 600;
   color: var(--color-light);
   overflow: hidden;
@@ -12746,8 +12713,8 @@ select.form-control option {
 /* The day marker. Without it "09:00" in Tokyo means nothing to somebody in
    London at 23:00, because the number that matters is which day it is on. */
 .timer-world__day {
-  font-size: 0.5rem;
-  text-transform: uppercase;
+  font-size: 0.7rem;
+  
   letter-spacing: 0.06em;
   font-weight: 600;
   color: var(--color-primary);
@@ -12845,8 +12812,8 @@ select.form-control option {
   border-radius: 25px;
   background: var(--color-primary);
   color: #000000;
-  font-family: var(--font-mono);
-  font-size: 0.5rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 700;
   line-height: 1.4;
   letter-spacing: -0.01em;
@@ -12857,7 +12824,7 @@ select.form-control option {
 /* --- empty --------------------------------------------------------------- */
 
 .timer-empty-hint {
-  font-size: 0.62rem;
+  font-size: 0.7rem;  
   color: var(--color-light);
   opacity: 0.4;
   text-align: center;
@@ -13072,7 +13039,7 @@ select.form-control option {
   border: none;
   border-radius: 25px;
   color: rgba(255,255,255,0.86);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.85rem;
   line-height: 1.15;
   text-align: left;
@@ -13123,7 +13090,7 @@ select.form-control option {
      label taking the slack between them, so a narrow screen gives the label less
      room rather than pushing a control onto a second line. Only the type tightens. */
   .daily-log-daynav-label {
-    font-size: 0.68rem;
+    font-size: 0.7rem;
   }
 
   /* Mobile: scroll the page itself instead of nested containers */
@@ -13172,8 +13139,8 @@ select.form-control option {
    ============================================ */
 /* Date and countdown beside an input's name, e.g. "21 May · in 3 days". */
 .item-row__due {
-  font-family: var(--font-mono);
-  font-size: 0.58rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   color: var(--color-light);
   opacity: 0.5;
   white-space: nowrap;
@@ -13315,14 +13282,14 @@ select.form-control option {
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.08em;
-  text-transform: uppercase;
+  
   opacity: 0.55;
 }
 .update-modal-notes-body {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.78rem;
   line-height: 1.5;
   opacity: 0.85;
@@ -13346,7 +13313,7 @@ select.form-control option {
   transition: width 0.2s ease;
 }
 .update-modal-progress-label {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   opacity: 0.65;
   text-align: right;
 }
@@ -13381,7 +13348,7 @@ select.form-control option {
   padding: 0.65rem 0.75rem;
   border-radius: 25px;
   border: none;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
@@ -13601,10 +13568,10 @@ body {
   gap: 1.25rem;
 }
 .measurement-group__title {
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.6px;
   color: var(--color-light);
   opacity: 0.6;
@@ -13630,7 +13597,7 @@ body {
   min-width: 0;
 }
 .measurement-field__label {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   opacity: 0.8;
   white-space: nowrap;
   overflow: hidden;
@@ -13647,7 +13614,7 @@ body {
   /* Taller and larger than the rest of the app's inputs: this is the one form
      where you are typing twenty numbers in a sitting. */
   padding: 0.55rem 0.7rem;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.95rem;
   width: 100%;
   transition: border-color 0.15s ease, background 0.15s ease;
@@ -13677,7 +13644,7 @@ body {
   justify-content: space-between;
   align-items: baseline;
   gap: 0.5rem;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   padding: 0.22rem 0;
   border-bottom: 1px dashed rgba(255, 255, 255, 0.07);
 }
@@ -13713,7 +13680,7 @@ body {
 }
 .measurement-chart-section__title {
   font-size: 0.85rem;
-  text-transform: uppercase;
+  
   letter-spacing: 0.05em;
   opacity: 0.6;
   margin: 0 0 0.75rem;
@@ -13740,7 +13707,7 @@ body {
   font-weight: 600;
 }
 .measurement-chart-card__unit {
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   opacity: 0.55;
 }
 
@@ -13868,7 +13835,7 @@ body {
 .settings-title { font-size: 1.3rem; }
 .auth-title,
 .profile-name {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
 }
 .auth-title { font-size: 1.1rem; }
 .profile-name { font-size: 1rem; }
@@ -13964,16 +13931,16 @@ body {
   opacity: 0.6;
 }
 .academic-upcoming__title {
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.6px;
 }
 .academic-upcoming__count {
   margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   padding: 0.05rem 0.4rem;
   border-radius: 25px;
   background: #ffffff0f;
@@ -13993,7 +13960,7 @@ body {
   border: 1px solid #ffffff0f;
   background: #ffffff06;
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
@@ -14013,13 +13980,13 @@ body {
   border-right: 1px solid #ffffff12;
 }
 .upcoming-row__weekday {
-  font-size: 0.5rem;
-  text-transform: uppercase;
+  font-size: 0.7rem;
+  
   letter-spacing: 0.5px;
   opacity: 0.5;
 }
 .upcoming-row__daynum {
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 600;
   line-height: 1.2;
 }
@@ -14030,7 +13997,7 @@ body {
   min-width: 0;
 }
 .upcoming-row__name {
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -14068,16 +14035,16 @@ body {
   padding-bottom: 0.15rem;
 }
 .academic-upcoming__title {
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.6px;
 }
 .academic-upcoming__count {
   margin-left: auto;
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   padding: 0.05rem 0.4rem;
   border-radius: 25px;
   background: #ffffff0f;
@@ -14100,7 +14067,7 @@ body {
   border: 1px solid #ffffff0f;
   background: #ffffff06;
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   cursor: pointer;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
@@ -14120,13 +14087,13 @@ body {
   border-right: 1px solid #ffffff12;
 }
 .upcoming-row__day {
-  font-size: 0.5rem;
-  text-transform: uppercase;
+  font-size: 0.7rem;
+  
   letter-spacing: 0.5px;
   opacity: 0.5;
 }
 .upcoming-row__num {
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 600;
   line-height: 1.2;
 }
@@ -14137,7 +14104,7 @@ body {
   min-width: 0;
 }
 .upcoming-row__name {
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -14261,10 +14228,10 @@ body {
 .academic-kicker {
   color: var(--color-light);
   opacity: 0.45;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.55rem;
   font-weight: 500;
-  text-transform: uppercase;
+  
   letter-spacing: 0.5px;
   line-height: 1;
 }
@@ -14301,9 +14268,9 @@ body {
 }
 .form-label__optional {
   margin-left: 0.3rem;
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   font-weight: 400;
-  text-transform: uppercase;
+  
   letter-spacing: 0.04em;
   opacity: 0.55;
 }
@@ -14325,7 +14292,7 @@ body {
   border: none;
   cursor: pointer;
   text-align: left;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   color: var(--color-light);
 }
 .collapse-head:hover { background: var(--accent-bg); }
@@ -14344,11 +14311,11 @@ body {
   line-height: 1.25;
 }
 .semester-meta {
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   color: var(--color-light);
   opacity: 0.5;
   letter-spacing: 0.3px;
-  text-transform: uppercase;
+  
 }
 .collapse-head__right {
   display: flex;
@@ -14363,7 +14330,7 @@ body {
   color: var(--color-primary);
   border-radius: 25px;
   padding: 0.2rem 0.5rem;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.7rem;
   font-weight: 700;
   white-space: nowrap;
@@ -14372,8 +14339,8 @@ body {
   background: #ffffff0a;
   border-radius: 25px;
   padding: 0.2rem 0.5rem;
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   opacity: 0.6;
   white-space: nowrap;
 }
@@ -14430,7 +14397,7 @@ body {
   border: none;
   cursor: pointer;
   text-align: left;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   color: var(--color-light);
   padding: 0;
 }
@@ -14454,7 +14421,7 @@ body {
   flex: 1;
 }
 .course-title {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.8rem;
   font-weight: 600;
   color: var(--color-light);
@@ -14466,11 +14433,11 @@ body {
   align-items: center;
   gap: 0.35rem;
   flex-wrap: wrap;
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   color: var(--color-light);
   opacity: 0.5;
   letter-spacing: 0.3px;
-  text-transform: uppercase;
+  
 }
 .course-scores {
   display: flex;
@@ -14489,7 +14456,7 @@ body {
   gap: 0.2rem;
 }
 .score-block__value {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.95rem;
   font-weight: 700;
   line-height: 1.1;
@@ -14501,7 +14468,7 @@ body {
 .score-block--provisional .academic-kicker { color: #ffb84d; opacity: 0.8; }
 .score-block--muted .score-block__value { opacity: 0.35; }
 .score-block__delta {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.55rem;
   letter-spacing: 0.3px;
   white-space: nowrap;
@@ -14509,13 +14476,13 @@ body {
 .score-block__delta--good { color: var(--color-good); }
 .score-block__delta--warn { color: var(--color-bad); }
 .score-block__letter {
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   opacity: 0.55;
 }
 /* The continuous span that still reports as the same whole grade. */
 .score-block__range {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.55rem;
   letter-spacing: 0.2px;
   color: var(--color-light);
@@ -14543,7 +14510,7 @@ body {
 .course-bar__fill--muted { background: rgba(255, 255, 255, 0.18); }
 .course-empty-note {
   margin-top: 0.4rem;
-  font-size: 0.65rem;
+  font-size: 0.7rem5rem;
   color: var(--color-light);
   opacity: 0.4;
 }
@@ -14583,8 +14550,8 @@ body {
 /* A parent (a homework that owns sub-works) is tinted so the tree reads at a glance. */
 .item-row--parent { background: var(--accent-bg); }
 .item-row__name {
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   color: var(--color-light);
   min-width: 0;
   flex: 1;
@@ -14644,8 +14611,8 @@ body {
   opacity: 0.4;
 }
 .item-row__cat {
-  font-size: 0.5rem;
-  text-transform: uppercase;
+  font-size: 0.7rem;
+  
   letter-spacing: 0.4px;
   color: var(--color-primary);
   opacity: 0.7;
@@ -14670,10 +14637,10 @@ body {
   gap: 0.15rem;
   flex-shrink: 0;
 }
-.item-score__sep { opacity: 0.35; font-size: 0.65rem; }
+.item-score__sep { opacity: 0.35; font-size: 0.7rem5rem; }
 .item-score__pct {
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   opacity: 0.55;
   min-width: 2.6rem;
   text-align: right;
@@ -14688,8 +14655,8 @@ body {
   border-color: rgba(255, 176, 32, 0.35);
 }
 .item-rebase {
-  font-family: var(--font-mono);
-  font-size: 0.58rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   line-height: 1;
   padding: 0.18rem 0.34rem;
   border-radius: 25px;
@@ -14703,8 +14670,8 @@ body {
 
 /* "≈ 12.40–15.60 / 20" - the range a known final grade implies for one input. */
 .item-inferred {
-  font-family: var(--font-mono);
-  font-size: 0.58rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   padding: 0.16rem 0.42rem;
   border-radius: 25px;
   background: rgba(94, 214, 255, 0.1);
@@ -14726,8 +14693,8 @@ body {
   flex-wrap: wrap;
 }
 .item-denominator-pick {
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem5rem;
   padding: 0.16rem 0.45rem;
   border-radius: 25px;
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -14754,12 +14721,12 @@ body {
   border-radius: 25px;
   background: #ffffff06;
   border: 1px solid rgba(255, 255, 255, 0.07);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   color: var(--color-light);
 }
 .academic-scale-preview strong {
   color: var(--color-primary);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
 }
 
 /* Compact numeric inputs: score, max score and weight all use this. */
@@ -14769,7 +14736,7 @@ body {
   color: var(--color-light);
   border-radius: 25px;
   padding: 0.15rem 0.3rem;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.7rem;
   width: 3.6rem;
   text-align: center;
@@ -14795,8 +14762,8 @@ body {
   gap: 0.3rem;
   border-radius: 25px;
   padding: 0.12rem 0.45rem;
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.3px;
   white-space: nowrap;
@@ -14825,12 +14792,12 @@ body {
   color: #ffb84d;
   border-radius: 25px;
   padding: 0.1rem 0.4rem;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.55rem;
   font-weight: 600;
   letter-spacing: 0.3px;
   cursor: pointer;
-  text-transform: uppercase;
+  
 }
 .weight-fix:hover { background: rgba(255, 184, 77, 0.18); }
 .weight-fix:disabled { opacity: 0.4; cursor: not-allowed; }
@@ -14849,7 +14816,7 @@ body {
   margin-bottom: 0.5rem;
 }
 .academic-empty__title {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.85rem;
   font-weight: 600;
   color: var(--color-light);
@@ -14887,7 +14854,7 @@ body {
   color: var(--color-light);
   border-radius: 20px;
   padding: 0.35rem 0.7rem 0.35rem 0.7rem;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.7rem;
   font-weight: 500;
   appearance: none;
@@ -14924,7 +14891,7 @@ body {
   border: 1px solid transparent;
   border-radius: 25px;
   padding: 0.35rem 1.6rem 0.35rem 0.7rem;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.7rem;
   appearance: none;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6,9 12,15 18,9'/%3E%3C/svg%3E");
@@ -14975,10 +14942,10 @@ body {
   gap: 0.4rem;
   margin: 0;
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.75rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.4px;
 }
 .workout-card .card-body {
@@ -15164,7 +15131,7 @@ body {
   border-radius: 25px;
   background: #ffffff0c;
   color: var(--color-light);
-  font-size: 0.62rem;
+  font-size: 0.7rem;  
   opacity: 0.85;
 }
 .plan-preview__actions { margin-top: 0.65rem; }
@@ -15184,9 +15151,9 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(255, 255, 255, 0.04);
   color: var(--color-light);
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
-  text-transform: uppercase;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
+  
   letter-spacing: 0.04em;
   cursor: pointer;
   opacity: 0.8;
@@ -15394,10 +15361,10 @@ body {
   font-size: 1.05rem;
 }
 .workout-stats .analysis-card-label {
-  font-size: 0.6rem;
+  font-size: 0.7rem;
 }
 .workout-stats .analysis-card-hint {
-  font-size: 0.62rem;
+  font-size: 0.7rem;  
 }
 
 .workout-chip {
@@ -15409,8 +15376,8 @@ body {
   background: var(--accent-bg);
   border: 1px solid var(--accent-border);
   color: var(--color-primary);
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -15424,8 +15391,8 @@ body {
   padding: 0.4rem 0.55rem;
   border-radius: 12px;
   background: #ffffff08;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
 }
 .workout-row__name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .workout-row__name > .semester-meta {
@@ -15433,7 +15400,7 @@ body {
   margin-top: 0.25rem;
   white-space: normal;
 }
-.workout-row__value { opacity: 0.6; white-space: nowrap; font-size: 0.68rem; }
+.workout-row__value { opacity: 0.6; white-space: nowrap; font-size: 0.7rem; }
 
 .workout-heat {
   /* One gap for the whole grid. It was `clamp(1px, 0.32vw, 3px)`, and at 53
@@ -15462,7 +15429,7 @@ body {
   width: auto;
 }
 .workout-heat__month {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.55rem;
   line-height: 1;
   white-space: nowrap;
@@ -15488,7 +15455,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.55rem;
   line-height: 1;
   opacity: 0.45;
@@ -15561,7 +15528,7 @@ body {
 .workout-heat__monthnav-label {
   min-width: 8.5rem;
   text-align: center;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.74rem;
   font-weight: 600;
   color: var(--color-light);
@@ -15582,7 +15549,7 @@ body {
   width: auto;
 }
 .workout-heat--month .workout-heat__day {
-  font-size: 0.62rem;
+  font-size: 0.7rem;  
   opacity: 0.65;
 }
 .workout-heat--month .workout-heat__weeks {
@@ -15629,7 +15596,7 @@ body {
   flex-wrap: wrap;
   gap: 0.7rem;
   margin-top: 0.45rem;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.56rem;
   opacity: 0.65;
 }
@@ -15645,7 +15612,7 @@ body {
   justify-content: flex-end;
   gap: 0.25rem;
   margin-top: 0.5rem;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.55rem;
   opacity: 0.5;
 }
@@ -15669,8 +15636,8 @@ body {
   background: #1a1a1a;
   border: 1px solid #ffffff1f;
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;  
   line-height: 1.5;
   color: var(--color-light);
   white-space: normal;
@@ -15724,17 +15691,17 @@ body {
   justify-content: flex-end;
 }
 .workout-set-table__head-cell {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.55rem;
   font-weight: 500;
-  text-transform: uppercase;
+  
   letter-spacing: 0.3px;
   opacity: 0.55;
   text-align: center;
 }
 .workout-set-table__num {
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem5rem;
   text-align: center;
   opacity: 0.45;
 }
@@ -15744,7 +15711,7 @@ body {
   border: 1px solid transparent;
   border-radius: 10px;
   padding: 0.3rem 0.4rem;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.75rem;
   text-align: center;
   width: 100%;
@@ -15801,8 +15768,8 @@ body {
   margin-top: 0.15rem;
   padding: 0.08rem 0.3rem;
   border-radius: 999px;
-  font-family: var(--font-mono);
-  font-size: 0.58rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   line-height: 1.3;
 }
 .workout-hrr--low { color: #f0a3a3; background: #8f2d2d33; }
@@ -15840,9 +15807,9 @@ body {
 .workout-set-counter__value {
   min-width: 3rem;
   text-align: center;
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  text-transform: uppercase;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem5rem;
+  
   letter-spacing: 0.3px;
   opacity: 0.7;
 }
@@ -15888,8 +15855,8 @@ body {
 }
 .workout-ex__field { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
 .workout-ex__field > label {
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 500;
   letter-spacing: 0.3px;
   opacity: 0.7;
@@ -15901,7 +15868,7 @@ button.workout-ex__empty {
   align-items: center;
   justify-content: center;
   width: 100%;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   color: var(--color-light);
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
@@ -15925,8 +15892,8 @@ textarea.workout-session-notes {
 
 .workout-ex__error {
   margin: 0.5rem 0 0;
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   line-height: 1.45;
   color: #ff9d9d;
 }
@@ -15973,8 +15940,8 @@ textarea.workout-session-notes {
   gap: 0.4rem;
   padding: 0.4rem 0.5rem;
   border-radius: 12px;
-  font-family: var(--font-mono);
-  font-size: 0.72rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   color: var(--color-light);
   cursor: pointer;
   transition: background 0.12s ease;
@@ -15995,9 +15962,9 @@ textarea.workout-session-notes {
   padding: 0.45rem 0.5rem 0.2rem;
   background: #1a1a1ae6;
   backdrop-filter: blur(16px);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.55rem;
-  text-transform: uppercase;
+  
   letter-spacing: 0.3px;
   opacity: 0.45;
 }
@@ -16011,20 +15978,20 @@ textarea.workout-session-notes {
   align-items: flex-start;
   gap: 0.45rem;
   padding: 0.6rem 0.5rem;
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem5rem;
   opacity: 0.6;
   line-height: 1.5;
 }
 
 
-.workout-table { width: 100%; border-collapse: collapse; font-family: var(--font-mono); font-size: 0.7rem; }
+.workout-table { width: 100%; border-collapse: collapse; font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;   font-size: 0.7rem; }
 .workout-table th,
 .workout-table td { padding: 0.35rem 0.4rem; text-align: left; }
 .workout-table thead th {
   font-size: 0.55rem;
   font-weight: 500;
-  text-transform: uppercase;
+  
   letter-spacing: 0.3px;
   opacity: 0.55;
   border-bottom: 1px solid #ffffff14;
@@ -16054,9 +16021,9 @@ textarea.workout-session-notes {
   align-items: center;
   gap: 0.4rem;
   margin: 0 0 0.45rem;
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
-  text-transform: uppercase;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem5rem;
+  
   letter-spacing: 0.08em;
   color: var(--color-light);
 }
@@ -16076,18 +16043,18 @@ textarea.workout-session-notes {
 .daily-log-habit--optional { opacity: 0.45; }
 .daily-log-habit__optional {
   margin-left: 0.4rem;
-  font-family: var(--font-mono);
-  font-size: 0.58rem;
-  text-transform: uppercase;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
+  
   opacity: 0.7;
 }
 .daily-log-habit__link {
-  font-family: var(--font-mono);
-  font-size: 0.58rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   color: var(--color-primary);
 }
 .session-day-options { display: flex; flex-wrap: wrap; gap: 0.65rem; }
-.session-day-options .checkbox-label { font-family: var(--font-mono); font-size: 0.62rem; }
+.session-day-options .checkbox-label { font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;   font-size: 0.7rem;   }
 .session-schedule-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
 .session-schedule-option {
   display: flex;
@@ -16096,14 +16063,14 @@ textarea.workout-session-notes {
   padding: 0.65rem;
   border: 1px solid #ffffff14;
   border-radius: 12px;
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;  
   cursor: pointer;
 }
 .session-schedule-option--active { border-color: var(--accent-border); background: var(--accent-bg); }
 .session-schedule-option input { margin-top: 0.1rem; accent-color: var(--color-primary); }
 .session-schedule-option span { display: flex; flex-direction: column; gap: 0.2rem; }
-.session-schedule-option strong { font-size: 0.68rem; }
+.session-schedule-option strong { font-size: 0.7rem; }
 .session-schedule-option small { opacity: 0.58; line-height: 1.35; }
 @media (max-width: 520px) {
   .session-schedule-options { grid-template-columns: 1fr; }
@@ -16191,7 +16158,7 @@ textarea.workout-session-notes {
   border-radius: 25px;
   background: transparent;
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.01em;
@@ -16212,10 +16179,10 @@ textarea.workout-session-notes {
 .workout-logged__count {
   flex-shrink: 0;
   margin-left: 0.2rem;
-  font-family: var(--font-mono);
-  font-size: 0.55rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   letter-spacing: 0.3px;
-  text-transform: uppercase;
+  
   white-space: nowrap;
   opacity: 0.45;
 }
@@ -16247,7 +16214,7 @@ textarea.workout-session-notes {
   border: none;
   background: transparent;
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   text-align: left;
   cursor: pointer;
 }
@@ -16264,7 +16231,7 @@ textarea.workout-session-notes {
   white-space: nowrap;
 }
 .workout-logged__stamp {
-  font-size: 0.55rem;
+  font-size: 0.7rem;
   letter-spacing: 0.2px;
   white-space: nowrap;
   opacity: 0.4;
@@ -16289,8 +16256,8 @@ textarea.workout-session-notes {
   border-radius: 25px;
   background: #ffffff08;
   color: var(--color-light);
-  font-family: var(--font-mono);
-  font-size: 0.58rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   line-height: 1.4;
   white-space: nowrap;
   opacity: 0.72;
@@ -16304,7 +16271,7 @@ textarea.workout-session-notes {
   font-weight: 700;
   opacity: 1;
 }
-.workout-logged__chip--today { text-transform: uppercase; letter-spacing: 0.3px; }
+.workout-logged__chip--today {  letter-spacing: 0.3px; }
 .workout-logged__chevron { opacity: 0.45; }
 /* Icon-only and deliberately quiet: the row's own click target is the header,
    so a 30px danger circle read as the primary action rather than a last resort. */
@@ -16347,8 +16314,8 @@ textarea.workout-session-notes {
   border-left: 2px solid var(--accent-border);
   border-radius: 0 12px 12px 0;
   background: #ffffff05;
-  font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-style: italic;
   line-height: 1.5;
   opacity: 0.75;
@@ -16370,7 +16337,7 @@ textarea.workout-session-notes {
   border-radius: 25px;
   background: var(--accent-bg);
   border: 1px solid var(--accent-border);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.7rem;
 }
 .workout-notice__close {
@@ -16397,8 +16364,8 @@ textarea.workout-session-notes {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem5rem;
   opacity: 0.7;
 }
 
@@ -16418,10 +16385,10 @@ textarea.workout-session-notes {
   gap: 0.4rem;
   margin: 0;
   color: var(--color-light);
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.6px;
   opacity: 0.5;
 }
@@ -16431,7 +16398,7 @@ textarea.workout-session-notes {
   background: var(--accent-bg);
   border: 1px solid var(--accent-border);
   color: var(--color-primary);
-  font-size: 0.55rem;
+  font-size: 0.7rem;
   letter-spacing: 0.3px;
   opacity: 1;
 }
@@ -16445,14 +16412,14 @@ textarea.workout-session-notes {
 }
 .intensity-head .form-label { margin-bottom: 0; }
 .intensity-readout {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--color-primary);
   font-variant-numeric: tabular-nums;
 }
 .intensity-readout span {
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   font-weight: 400;
   opacity: 0.55;
   margin-left: 0.1rem;
@@ -16467,10 +16434,10 @@ textarea.workout-session-notes {
   display: flex;
   justify-content: space-between;
   margin-top: 0.15rem;
-  font-family: var(--font-mono);
-  font-size: 0.55rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   letter-spacing: 0.3px;
-  text-transform: uppercase;
+  
   opacity: 0.4;
 }
 
@@ -16484,8 +16451,8 @@ textarea.workout-session-notes {
   border-radius: 14px;
   background: #ffffff08;
   border: 1px solid #ffffff0f;
-  font-family: var(--font-mono);
-  font-size: 0.65rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem5rem;
 }
 .intensity-vs strong { font-weight: 700; }
 .intensity-vs__delta {
@@ -16566,7 +16533,7 @@ textarea.workout-session-notes {
   border-radius: 12px;
   background: transparent;
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   cursor: pointer;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
@@ -16582,7 +16549,7 @@ textarea.workout-session-notes {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   opacity: 0.55;
 }
 .pr-best__edit {
@@ -16599,8 +16566,8 @@ textarea.workout-session-notes {
   align-items: center;
   gap: 0.3rem;
   margin: 0.5rem 0 0;
-  font-family: var(--font-mono);
-  font-size: 0.6rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;
   color: var(--color-primary);
   opacity: 0.8;
 }
@@ -16619,7 +16586,7 @@ textarea.workout-session-notes {
   width: 100%;
   text-align: left;
   color: var(--color-light);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   cursor: pointer;
   border: 1px solid transparent;
 }
@@ -16644,7 +16611,7 @@ textarea.workout-session-notes {
   align-items: center;
   gap: 0.3rem;
   margin: 0;
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   opacity: 0.6;
   line-height: 1.4;
 }
@@ -16666,10 +16633,10 @@ textarea.workout-session-notes {
   .workout-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stats-rail { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stats-rail .analysis-card { padding: 0.6rem 0.45rem; min-height: 5.5rem; }
-  .stats-rail .analysis-card-label { font-size: 0.58rem; }
-  .stats-rail .analysis-card-hint { font-size: 0.58rem; }
+  .stats-rail .analysis-card-label { font-size: 0.7rem; }
+  .stats-rail .analysis-card-hint { font-size: 0.7rem; }
   .workout-rail--main .tabs { max-width: 100%; gap: 0.1rem; }
-  .workout-rail--main .tab { padding: 0.4rem 0.6rem 0.3rem; font-size: 0.62rem; }
+  .workout-rail--main .tab { padding: 0.4rem 0.6rem 0.3rem; font-size: 0.7rem;   }
   .workout-rail--main .tab--active::after { left: 0.6rem; right: 0.6rem; }
   .workout-card .card-header:has(> .semester-meta) { flex-wrap: wrap; row-gap: 0.25rem; }
 
@@ -16727,7 +16694,7 @@ textarea.workout-session-notes {
     position: fixed;
     inset: 0;
     z-index: 9998;
-    background-color: #172118;
+    background-color: #1a241a;
     background-image: linear-gradient(180deg, #243225 0%, #1f2b20 58%, #1b261d 86%, #162019 100%);
     background-size: cover;
     background-position: center;
@@ -16740,29 +16707,6 @@ textarea.workout-session-notes {
         left:  12rem;
     }
 }
-
-/* Phones/tablets: completely flat #1f2b20 background, no gradient anywhere,
-   including loading overlays and Android overscroll. */
-@media (max-width: 1023px) {
-  html,
-  body {
-    background-color: #1f2b20 !important;
-  }
-  body::before,
-  .loader-screen {
-    background-color: #1f2b20 !important;
-    background-image: none !important;
-  }
-}
-
-/* ---------------------------------------------------------------------------
-   Vault: the lock screen, the PIN pad, and the security settings.
-
-   Kept together because these are one feature and one colour set. The surface
-   colours come from the existing CSS variables rather than literals so the lock
-   screen follows the same theme as the rest of the app -- a lock screen that
-   ignores dark mode is the one screen nobody is going to debug carefully.
-   --------------------------------------------------------------------------- */
 
 .vault-lock-screen {
   position: fixed;
@@ -16988,7 +16932,7 @@ textarea.workout-session-notes {
 
 .vault-settings-heading {
   margin: 0;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 1.05rem;
   font-weight: 700;
   color: var(--color-light);
@@ -16996,7 +16940,7 @@ textarea.workout-session-notes {
 
 .vault-settings-subheading {
   margin: 0;
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.9rem;
   font-weight: 600;
   color: var(--color-light);
@@ -17067,7 +17011,7 @@ textarea.workout-session-notes {
 .vault-phrase li::before {
   content: counter(phrase);
   display: block;
-  font-size: 0.625rem;
+  font-size: 0.7rem25rem;
   opacity: 0.45;
 }
 
@@ -17233,9 +17177,8 @@ body.ambient-bar-visible .timer-page-wrapper {
   font-size: 0.7rem;
   line-height: 1;
   letter-spacing: 0.02em;
-  color: rgba(255, 255, 255, 0.68);
-  background: rgba(10, 10, 12, 0.8);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.75);
+  background: #161819;
   backdrop-filter: blur(12px);
 }
 body.topbar-visible .ambient-bar { top: 36px; }
@@ -17365,7 +17308,7 @@ body.topbar-visible .ambient-bar { top: 36px; }
   box-shadow: 0 14px 30px rgba(0, 0, 0, 0.55);
   z-index: 420;
 }
-.ambient-checkins-panel strong { font-size: 0.72rem; }
+.ambient-checkins-panel strong { font-size: 0.7rem; }
 .ambient-checkins-panel ul { list-style: none; display: grid; gap: 0.1rem; margin: 0.45rem 0 0; padding: 0; }
 .ambient-checkins-panel a {
   display: block;
@@ -17375,7 +17318,7 @@ body.topbar-visible .ambient-bar { top: 36px; }
   text-decoration: none;
 }
 .ambient-checkins-panel a:hover { color: var(--color-primary); background: rgba(255, 255, 255, 0.05); }
-.ambient-checkins-panel p { margin: 0.35rem 0 0; color: var(--text-muted); font-size: 0.67rem; }
+.ambient-checkins-panel p { margin: 0.35rem 0 0; color: var(--text-muted); font-size: 0.7rem7rem; }
 @media (max-width: 860px) {
   .ambient-date, .ambient-place, .ambient-deadline { display: none; }
   .ambient-bar { justify-content: space-between; }
@@ -17446,8 +17389,8 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .domain-actions .btn-primary,
 .domain-actions .btn-secondary { display: inline-flex; align-items: center; gap: 0.35rem; }
 .domain-check { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; color: var(--text-muted); margin-right: auto; }
-.domain-stat-label { font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-muted); }
-.domain-stat-inline { font-size: 0.72rem; color: var(--text-muted); }
+.domain-stat-label { font-size: 0.7rem;  letter-spacing: 0.08em; color: var(--text-muted); }
+.domain-stat-inline { font-size: 0.7rem; color: var(--text-muted); }
 
 .domain-icon-btn {
   display: inline-flex;
@@ -17474,12 +17417,12 @@ body.topbar-visible .ambient-bar { top: 36px; }
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: transparent;
   color: rgba(255, 255, 255, 0.7);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   cursor: pointer;
 }
 .domain-chip:hover { border-color: rgba(255, 255, 255, 0.28); color: var(--color-light); }
 .domain-chip--on { border-color: var(--accent-border); background: var(--accent-bg); color: var(--color-primary); }
-.domain-chip--sm { padding: 0.18rem 0.4rem; font-size: 0.66rem; }
+.domain-chip--sm { padding: 0.18rem 0.4rem; font-size: 0.7rem6rem; }
 .domain-chip-x {
   display: inline-flex;
   border: 0;
@@ -17538,11 +17481,11 @@ body.topbar-visible .ambient-bar { top: 36px; }
 }
 .nutrition-kcal { display: flex; align-items: baseline; gap: 0.25rem; margin-left: auto; }
 .nutrition-kcal-value { font-size: 0.82rem; font-weight: 600; line-height: 1.2; color: var(--color-primary); font-variant-numeric: tabular-nums; }
-.nutrition-kcal-unit { font-size: 0.62rem; color: var(--text-muted); }
+.nutrition-kcal-unit { font-size: 0.7rem;   color: var(--text-muted); }
 .nutrition-kcal-target { font-size: 0.7rem; color: var(--text-muted); margin-left: 0.3rem; }
 .nutrition-macros { display: flex; flex-wrap: wrap; gap: 0.85rem; flex: 1; }
 .nutrition-macro { display: flex; flex-direction: column; gap: 0.05rem; }
-.nutrition-macro-label { font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-muted); }
+.nutrition-macro-label { font-size: 0.7rem;    letter-spacing: 0.07em; color: var(--text-muted); }
 .nutrition-macro-value { font-size: 0.82rem; font-variant-numeric: tabular-nums; }
 .nutrition-macrobar { display: flex; height: 6px; width: 100%; border-radius: 999px; overflow: hidden; background: rgba(255, 255, 255, 0.07); }
 .nutrition-macrobar-p { background: #4da6ff; }
@@ -17550,7 +17493,7 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .nutrition-macrobar-f { background: #ff7ba9; }
 .nutrition-meals { display: grid; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); gap: 0.9rem; margin-bottom: 0.9rem; }
 .nutrition-meal { margin-bottom: 0; }
-.nutrition-meal-kcal { font-size: 0.72rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.nutrition-meal-kcal { font-size: 0.7rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .nutrition-entries { list-style: none; display: flex; flex-direction: column; gap: 0.2rem; }
 .nutrition-entry { display: flex; align-items: center; gap: 0.4rem; }
 .nutrition-entry-main {
@@ -17569,13 +17512,13 @@ body.topbar-visible .ambient-bar { top: 36px; }
 }
 .nutrition-entry-main:hover { background: rgba(255, 255, 255, 0.05); }
 .nutrition-entry-name { font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nutrition-entry-meta { font-size: 0.68rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.nutrition-entry-meta { font-size: 0.7rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .nutrition-lib { list-style: none; display: flex; flex-direction: column; gap: 0.35rem; }
 .nutrition-lib-item { display: flex; align-items: center; gap: 0.6rem; padding: 0.35rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
 .nutrition-lib-item:last-child { border-bottom: 0; }
 .nutrition-lib-item > div:first-child { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .nutrition-lib-name { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.82rem; }
-.nutrition-lib-meta { font-size: 0.68rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.nutrition-lib-meta { font-size: 0.7rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .nutrition-lib-actions { display: flex; align-items: center; gap: 0.25rem; flex-wrap: wrap; justify-content: flex-end; }
 .confirm-modal-card--content { max-width: 560px; text-align: left; }
 .confirm-modal-content { margin-bottom: 0.25rem; }
@@ -17588,8 +17531,8 @@ body.topbar-visible .ambient-bar { top: 36px; }
 }
 .nutrition-paste-example-title {
   display: block;
-  font-size: 0.66rem;
-  text-transform: uppercase;
+  font-size: 0.7rem6rem;
+  
   letter-spacing: 0.08em;
   color: var(--text-muted);
   margin-bottom: 0.5rem;
@@ -17599,16 +17542,16 @@ body.topbar-visible .ambient-bar { top: 36px; }
   grid-template-columns: minmax(0, auto) minmax(0, 1fr);
   align-items: baseline;
   gap: 0.3rem 0.75rem;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
 }
 .nutrition-paste-example-rows code {
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   color: var(--color-primary);
   overflow-wrap: anywhere;
 }
 .nutrition-paste-example-rows span { color: var(--text-muted); }
-.nutrition-paste-example-note { margin-top: 0.55rem; font-size: 0.68rem; color: var(--text-muted); }
-.nutrition-paste-example-note code { font-family: var(--font-mono); color: var(--color-light); }
+.nutrition-paste-example-note { margin-top: 0.55rem; font-size: 0.7rem; color: var(--text-muted); }
+.nutrition-paste-example-note code { font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;   color: var(--color-light); }
 .nutrition-paste { min-height: 8rem; resize: vertical; margin-top: 0; font-size: 0.78rem; }
 /* Saved foods lives on its own page, reached from the icon row above the
    nutrition breakdown. */
@@ -17621,7 +17564,7 @@ body.topbar-visible .ambient-bar { top: 36px; }
   margin-bottom: 1rem;
 }
 .saved-foods-back { text-decoration: none; }
-.saved-foods-date { font-size: 0.72rem; color: var(--text-muted); }
+.saved-foods-date { font-size: 0.7rem; color: var(--text-muted); }
 .saved-foods-layout {
   display: grid;
   grid-template-columns: 1fr;
@@ -17672,10 +17615,10 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .health-page-intro__eyebrow {
   display: block;
   color: #fb7185;
-  font-size: 0.62rem;
+  font-size: 0.7rem;  
   font-weight: 700;
   letter-spacing: 0.11em;
-  text-transform: uppercase;
+  
 }
 .health-page-intro h2 {
   margin: 0.1rem 0 0;
@@ -17686,7 +17629,7 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .health-page-intro p {
   margin: 0.15rem 0 0;
   color: var(--text-muted);
-  font-size: 0.72rem;
+  font-size: 0.7rem;
 }
 @media (min-width: 1280px) {
   .daily-logs-card.health-card {
@@ -17705,7 +17648,7 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .health-week-label {
   min-width: 7.5rem;
   text-align: center;
-  font-size: 0.66rem;
+  font-size: 0.7rem6rem;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -17731,12 +17674,12 @@ body.topbar-visible .ambient-bar { top: 36px; }
   background: var(--accent-bg);
 }
 .health-week-day__weekday {
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   color: var(--text-muted);
-  text-transform: uppercase;
+  
 }
 .health-week-day__date {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-variant-numeric: tabular-nums;
 }
 .health-week-day__mark {
@@ -17744,7 +17687,7 @@ body.topbar-visible .ambient-bar { top: 36px; }
   padding: 0.05rem 0.25rem;
   border-radius: 999px;
   text-align: center;
-  font-size: 0.62rem;
+  font-size: 0.7rem;  
   font-variant-numeric: tabular-nums;
   background: rgba(255, 255, 255, 0.07);
 }
@@ -17815,12 +17758,12 @@ body.topbar-visible .ambient-bar { top: 36px; }
   display: block;
   margin-bottom: 0.15rem;
   color: var(--text-muted);
-  font-size: 0.61rem;
+  font-size: 0.7rem1rem;
   font-weight: 600;
-  text-transform: uppercase;
+  
   letter-spacing: 0.07em;
 }
-.journal-prompt p { margin: 0; color: var(--color-light); font-size: 0.72rem; line-height: 1.45; }
+.journal-prompt p { margin: 0; color: var(--color-light); font-size: 0.7rem; line-height: 1.45; }
 .journal-prompt__refresh {
   display: grid;
   place-items: center;
@@ -17851,8 +17794,8 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .note-table-tools > span {
   margin-right: auto;
   color: var(--text-muted);
-  font-size: 0.65rem;
-  text-transform: uppercase;
+  font-size: 0.7rem5rem;
+  
   letter-spacing: 0.06em;
 }
 .note-table-tools button {
@@ -17864,7 +17807,7 @@ body.topbar-visible .ambient-bar { top: 36px; }
   border-radius: 6px;
   color: var(--color-light);
   background: rgba(255, 255, 255, 0.04);
-  font-size: 0.67rem;
+  font-size: 0.7rem7rem;
   cursor: pointer;
 }
 .note-table-tools button:hover { color: var(--color-primary); border-color: var(--accent-border); }
@@ -17898,10 +17841,10 @@ body.topbar-visible .ambient-bar { top: 36px; }
   }
 }
 .money-hero-eyebrow {
-  font-family: var(--font-mono);
-  font-size: 0.62rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem;  
   letter-spacing: 0.12em;
-  text-transform: uppercase;
+  
   color: var(--text-muted);
 }
 .money-hero-lines {
@@ -17970,7 +17913,7 @@ body.topbar-visible .ambient-bar { top: 36px; }
   margin-top: 0;
   border-radius: 20px;
   border: 1px solid rgba(255, 255, 255, 0.16);
-  font-family: var(--font-mono);
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
   font-size: 0.82rem;
   font-weight: 600;
   line-height: 1.2;
@@ -18032,7 +17975,7 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .domain-form-ui .scored-input-wrap > :is(select, input[type="date"], input[type="time"]).scored-input + .scored-input-label {
   top: 0.2rem;
   transform: translateY(0);
-  font-size: 0.6rem;
+  font-size: 0.7rem;
   letter-spacing: 0.3px;
   margin-bottom: 0;
 }
@@ -18084,7 +18027,7 @@ body.topbar-visible .ambient-bar { top: 36px; }
   background: #ffffff0a;
   color: var(--color-light);
   opacity: 0.75;
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   transition: background 0.15s ease, color 0.15s ease, opacity 0.15s ease;
 }
 @media (min-width: 1280px) {
@@ -18181,21 +18124,21 @@ body.topbar-visible .ambient-bar { top: 36px; }
   outline: none;
 }
 .nutrition-food-result-name { font-size: 0.76rem; }
-.nutrition-food-result-meta { font-size: 0.64rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.nutrition-food-result-meta { font-size: 0.7rem4rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .nutrition-selected-food {
   display: flex;
   align-items: center;
   gap: 0.5rem;
   margin: -0.2rem 0 0.6rem;
-  font-size: 0.66rem;
+  font-size: 0.7rem6rem;
   color: var(--text-muted);
 }
 .nutrition-text-btn {
   border: 0;
   background: transparent;
   color: var(--color-primary);
-  font-family: var(--font-mono);
-  font-size: 0.66rem;
+  font-family: var(--default-font-family, ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji")!important;  
+  font-size: 0.7rem6rem;
   cursor: pointer;
   padding: 0;
 }
@@ -18215,7 +18158,7 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .money-hero-split { display: flex; gap: 0.8rem; font-size: 0.74rem; color: var(--text-muted); }
 .money-hero-split span { display: inline-flex; align-items: center; gap: 0.25rem; }
 .money-account { display: flex; flex-direction: column; gap: 0.2rem; }
-.money-account-kind { font-size: 0.68rem; text-transform: capitalize; color: var(--text-muted); }
+.money-account-kind { font-size: 0.7rem; text-transform: capitalize; color: var(--text-muted); }
 .money-account-balance { font-size: 1.25rem; font-variant-numeric: tabular-nums; }
 .money-invest-summary { display: flex; align-items: baseline; gap: 0.75rem; }
 .money-invest-value { font-size: 1.3rem; font-variant-numeric: tabular-nums; color: var(--color-primary); }
@@ -18228,7 +18171,7 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .money-txn-kind--transfer { color: var(--chart-blue); }
 .money-txn-main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .money-txn-payee { font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.money-txn-meta { font-size: 0.68rem; color: var(--text-muted); }
+.money-txn-meta { font-size: 0.7rem; color: var(--text-muted); }
 .money-txn-amount { font-variant-numeric: tabular-nums; font-size: 0.82rem; }
 .money-txn-amount--income { color: var(--color-good); }
 .money-txn-amount--expense { color: rgba(255, 255, 255, 0.85); }
@@ -18243,12 +18186,12 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .money-recurring-item { display: flex; align-items: center; gap: 0.6rem; padding: 0.45rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
 .money-recurring-item > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .money-recurring-name { font-size: 0.82rem; }
-.money-recurring-meta { font-size: 0.68rem; color: var(--text-muted); }
+.money-recurring-meta { font-size: 0.7rem; color: var(--text-muted); }
 .money-holdings { list-style: none; display: flex; flex-direction: column; gap: 0.4rem; }
 .money-holding { display: flex; align-items: center; gap: 0.7rem; padding: 0.5rem 0; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
 .money-holding-main { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .money-holding-symbol { font-weight: 600; font-size: 0.84rem; }
-.money-holding-name { font-size: 0.68rem; color: var(--text-muted); }
+.money-holding-name { font-size: 0.7rem; color: var(--text-muted); }
 .money-holding-numbers { display: flex; flex-direction: column; align-items: flex-end; gap: 0.1rem; font-size: 0.7rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
 .money-holding-value { font-size: 0.86rem; color: var(--color-light); }
 .money-gain { color: var(--color-good); }
@@ -18276,7 +18219,7 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .reading-item:hover { background: rgba(255, 255, 255, 0.05); }
 .reading-item--active { border-color: var(--accent-border); background: var(--accent-bg); }
 .reading-item-title { font-size: 0.82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.reading-item-meta { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.68rem; color: var(--text-muted); }
+.reading-item-meta { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.7rem; color: var(--text-muted); }
 .reading-hint { font-size: 0.76rem; color: var(--text-muted); line-height: 1.5; }
 .reading-editor { display: flex; flex-direction: column; gap: 0.75rem; min-height: 20rem; padding: 1rem 1.1rem; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.07); background: rgba(255, 255, 255, 0.025); }
 .reading-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.6rem; color: var(--text-muted); font-size: 0.82rem; min-height: 16rem; }
@@ -18291,10 +18234,10 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .reading-summary { min-height: 12rem; resize: vertical; }
 .reading-takeaways { min-height: 6rem; resize: vertical; }
 .reading-editor-foot { display: flex; align-items: center; justify-content: flex-end; gap: 0.8rem; }
-.reading-saved { font-size: 0.72rem; color: var(--text-muted); }
+.reading-saved { font-size: 0.7rem; color: var(--text-muted); }
 .reading-editor-scroll { display: flex; flex-direction: column; padding-right: 0.25rem; }
 .reading-editor-title { min-width: 0; }
-.reading-count { font-size: 0.72rem; color: var(--text-muted); }
+.reading-count { font-size: 0.7rem; color: var(--text-muted); }
 .reading-book-card {
   border: 1px solid transparent;
   cursor: pointer;
@@ -18305,7 +18248,7 @@ body.topbar-visible .ambient-bar { top: 36px; }
   background: var(--accent-bg);
 }
 .reading-check { color: var(--color-primary); flex-shrink: 0; }
-.reading-book-rating { display: inline-flex; align-items: center; gap: 0.15rem; font-size: 0.66rem; color: #ffb84d; }
+.reading-book-rating { display: inline-flex; align-items: center; gap: 0.15rem; font-size: 0.7rem6rem; color: #ffb84d; }
 .reading-editor-scroll textarea.scored-input { line-height: 1.45; }
 .reading-editor-scroll .scored-input-wrap:last-of-type { margin-bottom: 0.8rem; }
 .reading-editor-scroll .reading-editor-head { margin-bottom: 0.8rem; }
@@ -18347,7 +18290,7 @@ body.topbar-visible .ambient-bar { top: 36px; }
   margin-bottom: 0.75rem;
 }
 .mind-charts-panel-head h3 { font-size: 0.95rem; }
-.mind-charts-panel-head span { font-size: 0.72rem; color: var(--text-muted); }
+.mind-charts-panel-head span { font-size: 0.7rem; color: var(--text-muted); }
 
 /* Goals page (Settings > Goals) */
 .goals-head { margin-bottom: 1rem; }
@@ -18358,11 +18301,11 @@ body.topbar-visible .ambient-bar { top: 36px; }
 .goals-card .domain-hint { margin: 0 0 0.2rem; }
 .goals-current {
   margin-left: auto;
-  font-size: 0.68rem;
+  font-size: 0.7rem;
   color: var(--color-primary);
   white-space: nowrap;
 }
-.goals-field { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.72rem; color: var(--text-muted); }
+.goals-field { display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.7rem; color: var(--text-muted); }
 .goals-field .form-control { min-width: 8rem; }
 .goals-footnote { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 1rem; }
 .domain-error {
@@ -18390,10 +18333,10 @@ body.topbar-visible .ambient-bar { top: 36px; }
     gap: 0.5rem;
     padding-left: max(0.75rem, env(safe-area-inset-left, 0px));
     padding-right: max(0.75rem, env(safe-area-inset-right, 0px));
-    font-size: 0.66rem;
+    font-size: 0.7rem6rem;
   }
   .ambient-bar-left, .ambient-bar-right { gap: 0.45rem; min-width: 0; }
-  .ambient-clock { font-size: 0.72rem; letter-spacing: 0.03em; }
+  .ambient-clock { font-size: 0.7rem; letter-spacing: 0.03em; }
   .ambient-checkins-panel,
   .ambient-weather-panel { max-width: calc(100vw - 1rem); }
   .mobile-navbar { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
@@ -18440,7 +18383,7 @@ body.topbar-visible .ambient-bar { top: 36px; }
   .notes-pane-blank { min-height: 30vh; padding: 1.25rem 0.75rem; }
 }
 @media (max-width: 560px) {
-  .ambient-checkins-trigger { font-size: 0.64rem; }
+  .ambient-checkins-trigger { font-size: 0.7rem4rem; }
   .ambient-weather-trigger { padding: 0.15rem 0.2rem; }
   .domain-card { padding: 0.8rem 0.8rem; }
   .domain-card-head { flex-wrap: wrap; }
