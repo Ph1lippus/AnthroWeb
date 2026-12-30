@@ -272,7 +272,7 @@ body::before {
   position: fixed;
   inset: 0;
   z-index: -1;
-  background-color: #1b1326;
+  background-color: #180343d1;
   background-image:
     radial-gradient(at 0% 0%, rgba(16, 232, 152, 0.32) 0px, transparent 50%),
     radial-gradient(at 100% 10%, rgba(27, 94, 196, 0.45) 0px, transparent 48%),
