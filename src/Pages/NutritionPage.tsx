@@ -18,7 +18,7 @@ import { addDays, formatDayLabel, isDateString, todayString } from '../utils/dat
 import { useNutrition } from '../hooks/useNutrition';
 import { useUserSettings } from '../hooks/useUserSettings';
 import {
-    deleteFoodEntry, saveFoodEntries, saveFoodEntry, syncDailyLogFromFood, fetchFoodByBarcode, startBarcodeScan as startBarcodeScanService,
+    deleteFoodEntry, saveFoodEntries, saveFoodEntry, syncDailyLogFromFood, fetchFoodByBarcode,
 } from '../services/nutritionService';
 import type { Food, FoodEntry, FoodMeal, NutritionTotals } from '../services/nutritionService';
 import { parseDayTotals, parseFoodPaste, toFoodEntry } from '../utils/nutritionParse';
@@ -191,9 +191,67 @@ const NutritionPage: React.FC = () => {
         return foods.filter(food => food.name.toLowerCase().includes(query));
     }, [foods, draft.name, selectedFoodId]);
 
+    const [scannerOpen, setScannerOpen] = useState(false);
+    const videoRef = useRef<HTMLVideoElement | null>(null);
+    const mediaStreamRef = useRef<MediaStream | null>(null);
+    const scanningRef = useRef(false);
+
     const startBarcodeScan = async () => {
-        // Now calling the service-layer implementation
-        await startBarcodeScanService();
+        if (!('BarcodeDetector' in window)) {
+            alert('Live camera barcode scanning requires the BarcodeDetector API, which is supported in Chrome, Android WebView, and modern mobile browsers. You can also upload a barcode image using the upload button.');
+            return;
+        }
+        setScannerOpen(true);
+        scanningRef.current = true;
+
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({
+                video: { facingMode: 'environment' }
+            });
+            mediaStreamRef.current = stream;
+            if (videoRef.current) {
+                videoRef.current.srcObject = stream;
+                void videoRef.current.play();
+            }
+
+            const formats = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'code_93', 'codabar', 'qr_code', 'data_matrix'];
+            const detector = new (window as any).BarcodeDetector({ formats });
+
+            const scanFrame = async () => {
+                if (!scanningRef.current || !videoRef.current) return;
+                try {
+                    if (videoRef.current.readyState === videoRef.current.HAVE_ENOUGH_DATA) {
+                        const results = await detector.detect(videoRef.current);
+                        if (results && results.length > 0) {
+                            const barcode = results[0].rawValue;
+                            stopBarcodeScan();
+                            await handleBarcode(barcode);
+                            return;
+                        }
+                    }
+                } catch (err) {
+                    // ignore frame detection errors during continuous scanning
+                }
+                if (scanningRef.current) {
+                    requestAnimationFrame(scanFrame);
+                }
+            };
+
+            requestAnimationFrame(scanFrame);
+        } catch (err) {
+            console.error('Error accessing camera:', err);
+            alert('Unable to access camera. Please check camera permissions or upload a barcode image.');
+            stopBarcodeScan();
+        }
+    };
+
+    const stopBarcodeScan = () => {
+        scanningRef.current = false;
+        if (mediaStreamRef.current) {
+            mediaStreamRef.current.getTracks().forEach(track => track.stop());
+            mediaStreamRef.current = null;
+        }
+        setScannerOpen(false);
     };
 
     const handleFileUpload = async (event: ChangeEvent<HTMLInputElement>) => {
@@ -203,19 +261,43 @@ const NutritionPage: React.FC = () => {
         const reader = new FileReader();
         reader.onload = (e) => {
             const img = new Image();
-            img.onload = () => {
-                const canvas = document.createElement('canvas');
-                canvas.width = img.width;
-                canvas.height = img.height;
-                const ctx = canvas.getContext('2d');
-                if (!ctx) return;
-                ctx.drawImage(img, 0, 0);
-                const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-                const code = jsQR(imageData.data, imageData.width, imageData.height);
-                if (code) {
-                    handleBarcode(code.data);
+            img.onload = async () => {
+                let barcodeValue: string | null = null;
+
+                // 1. Try native BarcodeDetector first (supports EAN-13, UPC-A, UPC-E, EAN-8, Code 128, etc.)
+                if ('BarcodeDetector' in window) {
+                    try {
+                        const formats = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'code_93', 'codabar', 'qr_code', 'data_matrix'];
+                        const detector = new (window as any).BarcodeDetector({ formats });
+                        const results = await detector.detect(img);
+                        if (results && results.length > 0) {
+                            barcodeValue = results[0].rawValue;
+                        }
+                    } catch (err) {
+                        console.warn('BarcodeDetector error on image:', err);
+                    }
+                }
+
+                // 2. Fallback to jsQR if BarcodeDetector didn't find anything or isn't supported (for QR codes)
+                if (!barcodeValue) {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = img.width;
+                    canvas.height = img.height;
+                    const ctx = canvas.getContext('2d');
+                    if (ctx) {
+                        ctx.drawImage(img, 0, 0);
+                        const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+                        const code = jsQR(imageData.data, imageData.width, imageData.height);
+                        if (code) {
+                            barcodeValue = code.data;
+                        }
+                    }
+                }
+
+                if (barcodeValue) {
+                    await handleBarcode(barcodeValue);
                 } else {
-                    alert('No barcode found in image.');
+                    alert('No barcode found in image. Please ensure the barcode (UPC/EAN/QR) is clear and well-lit.');
                 }
             };
             img.src = e.target?.result as string;
@@ -1135,6 +1217,42 @@ const NutritionPage: React.FC = () => {
                     </div>
                 )}
             />
+
+            {scannerOpen && (
+                <div className="scanner-modal-overlay" style={{
+                    position: 'fixed',
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    background: 'rgba(0,0,0,0.85)',
+                    zIndex: 9999,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    padding: '20px'
+                }}>
+                    <div style={{ position: 'relative', width: '100%', maxWidth: '400px', background: '#111', borderRadius: '12px', overflow: 'hidden', boxShadow: '0 8px 32px rgba(0,0,0,0.5)' }}>
+                        <video
+                            ref={videoRef}
+                            playsInline
+                            muted
+                            style={{ width: '100%', height: '300px', objectFit: 'cover', display: 'block' }}
+                        />
+                        <div style={{ padding: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#1e1e1e', color: '#fff' }}>
+                            <span style={{ fontSize: '14px' }}>Point camera at barcode (UPC / EAN / QR)</span>
+                            <button
+                                type="button"
+                                className="domain-btn domain-btn-secondary"
+                                onClick={stopBarcodeScan}
+                            >
+                                Cancel
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
         </>
     );
 };
