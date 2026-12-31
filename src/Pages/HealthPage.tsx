@@ -149,18 +149,24 @@ const HealthPage: React.FC = () => {
     const groups = useMemo<BreakdownGroup[]>(() => {
         const doseChips: BreakdownChip[] = [
             ...doses.map(dose => ({
+            const tone: 'value' | 'missing' = dose.status === 'pending' ? 'missing' : 'value';
+            return {
                 key: `${dose.schedule.id}-${dose.dueIso}`,
                 label: `${clock(dose.dueAt)} ${dose.medication.name}`,
                 value: STATUS_LABEL[dose.status],
-                tone: (dose.status === 'pending' ? 'missing' : 'value') as const,
+                tone,
                 color: statusColor(dose.status),
+            };
             })),
             ...unscheduledToday.map(log => ({
+            const tone: 'value' | 'missing' = log.status === 'taken' ? 'value' : 'missing';
+            return {
                 key: `ad-hoc-${log.id ?? `${log.medication_id}-${log.taken_at ?? ''}`}`,
                 label: `${clock(new Date(log.taken_at ?? log.scheduled_for ?? `${today}T00:00:00`))} ${medNameById.get(log.medication_id) ?? 'Medication'}`,
                 value: STATUS_LABEL[log.status],
-                tone: (log.status === 'taken' ? 'value' : 'missing') as const,
+                tone,
                 color: statusColor(log.status),
+            };
             })),
         ];
         const handled = doses.filter(dose => dose.status !== 'pending').length
