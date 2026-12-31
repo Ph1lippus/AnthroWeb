@@ -46,8 +46,7 @@ export const downloadCsv = (filename: string, rows: Record<string, unknown>[]): 
     downloadTextFile(filename, rowsToCsv(rows), 'text/csv;charset=utf-8');
 };
 
-export const copyCsvToClipboard = async (rows: Record<string, unknown>[]): Promise<boolean> => {
-    const text = rowsToCsv(rows);
+export const copyTextToClipboard = async (text: string): Promise<boolean> => {
     try {
         await navigator.clipboard.writeText(text);
         return true;
@@ -67,3 +66,6 @@ export const copyCsvToClipboard = async (rows: Record<string, unknown>[]): Promi
         }
     }
 };
+
+export const copyCsvToClipboard = async (rows: Record<string, unknown>[]): Promise<boolean> =>
+    copyTextToClipboard(rowsToCsv(rows));

@@ -2,8 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState, type ChangeEv
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
-    BookMarked, Calendar, CalendarCheck2, ChevronLeft, ChevronRight,
-    ClipboardPaste, Minus, Plus, Trash2, X, Camera,
+    BookMarked, Calendar, CalendarCheck2, Check, ChevronLeft, ChevronRight,
+    ClipboardPaste, Copy, Minus, Plus, Trash2, X, Camera,
 } from 'lucide-react';
 import jsQR from 'jsqr';
 import Title from '../Components/Title';
@@ -18,6 +18,8 @@ import {
 } from '../services/nutritionService';
 import type { Food, FoodEntry, FoodMeal, NutritionTotals } from '../services/nutritionService';
 import { parseDayTotals, parseFoodPaste, toFoodEntry } from '../utils/nutritionParse';
+import { formatNutritionDayForCopy } from '../utils/nutritionCopy';
+import { copyTextToClipboard } from '../utils/exportFiles';
 import {
     hydrationForEntry, normalizeUnit, VOLUME_UNIT_ML, volumeToMl,
 } from '../utils/nutritionHydration';
@@ -33,6 +35,7 @@ import { latestGoals, parseGoalHistory } from '../utils/goalHistory';
 import { queryKeys } from '../utils/queryKeys';
 import { useBootHold } from '../services/bootScreen';
 import { useConfirmModal } from '../hooks/useConfirmModal';
+import { useNotice } from '../Components/Feedback/useNotice';
 
 const MEALS: Array<{ id: FoodMeal; label: string }> = [
     { id: 'breakfast', label: 'Breakfast' },
@@ -111,6 +114,7 @@ const NutritionPage: React.FC = () => {
     });
     const queryClient = useQueryClient();
     const { showConfirm } = useConfirmModal();
+    const { notify } = useNotice();
     const { settings } = useUserSettings();
     const { foods, entries, totals, byMeal, isLoading } = useNutrition(date);
 
@@ -127,8 +131,14 @@ const NutritionPage: React.FC = () => {
     const [pasteOpen, setPasteOpen] = useState(false);
     const [pasteText, setPasteText] = useState('');
     const [pasteError, setPasteError] = useState<string | null>(null);
+    const [copied, setCopied] = useState(false);
+    const copyTimer = useRef<number | null>(null);
 
     useBootHold(isLoading);
+
+    useEffect(() => () => {
+        if (copyTimer.current != null) window.clearTimeout(copyTimer.current);
+    }, []);
 
     useEffect(() => {
         if (!searchFocused) return;
@@ -691,6 +701,22 @@ const NutritionPage: React.FC = () => {
         setPasteError(null);
     };
 
+    const copyDay = async () => {
+        if (!entries.length) {
+            notify('info', 'Nothing to copy for this day.');
+            return;
+        }
+        const ok = await copyTextToClipboard(formatNutritionDayForCopy(entries));
+        if (!ok) {
+            notify('error', 'Could not copy the day to the clipboard.');
+            return;
+        }
+        setCopied(true);
+        notify('success', `Copied ${entries.length} food ${entries.length === 1 ? 'entry' : 'entries'} to clipboard.`);
+        if (copyTimer.current != null) window.clearTimeout(copyTimer.current);
+        copyTimer.current = window.setTimeout(() => setCopied(false), 1800);
+    };
+
     const isToday = date === today;
     const savedFoodsHref = `/Nutrition/Saved-Foods${isToday ? '' : `?date=${date}`}`;
 
@@ -782,6 +808,15 @@ const NutritionPage: React.FC = () => {
                                     >
                                         <BookMarked size={14} aria-hidden="true" />
                                     </Link>
+                                    <button
+                                        type="button"
+                                        className="daily-log-daynav-btn"
+                                        onClick={() => { void copyDay(); }}
+                                        data-tip={copied ? 'Copied' : 'Copy day'}
+                                        aria-label={copied ? 'Day copied' : 'Copy day'}
+                                    >
+                                        {copied ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
+                                    </button>
                                 </div>
                             </div>
                             <ScoreCard
