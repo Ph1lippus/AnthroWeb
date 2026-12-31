@@ -13,7 +13,7 @@ import {
     activeGoalFor,
 } from '../../services/goalsService';
 import { monthWindow, netWorth, periodTotals } from '../../services/financeService';
-import { dueDosesForDate } from '../../utils/health';
+import { dueDosesForDate, unscheduledLogsForDate } from '../../utils/health';
 import { todayString, addDays } from '../../utils/dates';
 
 /**
@@ -120,16 +120,19 @@ const DomainOverview: React.FC = () => {
         }
 
         const doses = dueDosesForDate(medications, schedules, logs, today);
-        if (healthLoading || doses.length > 0) {
-            const taken = doses.filter(dose => dose.status === 'taken').length;
+        const adHocTaken = unscheduledLogsForDate(logs, today)
+            .filter(log => log.status === 'taken').length;
+        if (healthLoading || doses.length > 0 || adHocTaken > 0) {
+            const taken = doses.filter(dose => dose.status === 'taken').length + adHocTaken;
+            const total = doses.length + adHocTaken;
             out.push({
                 key: 'meds',
                 to: '/Health',
                 label: 'Doses today',
-                value: healthLoading ? '--' : `${taken}/${doses.length}`,
-                hint: doses.length === 0 ? 'Nothing scheduled' : taken === doses.length ? 'All taken' : 'Some still due',
+                value: healthLoading ? '--' : `${taken}/${total}`,
+                hint: total === 0 ? 'Nothing scheduled' : taken === total ? 'All taken' : 'Some still due',
                 icon: Pill,
-                tone: doses.length > 0 && taken === doses.length ? 'good' : 'flat',
+                tone: total > 0 && taken === total ? 'good' : 'flat',
             });
         }
 

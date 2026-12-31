@@ -95,6 +95,27 @@ export const dueDosesForDate = (
     return doses.sort((a, b) => a.dueAt.getTime() - b.dueAt.getTime());
 };
 
+/**
+ * Doses recorded without a schedule ("Mark taken now") on `date`.
+ *
+ * A log's `schedule_id` also becomes null when its schedule is deleted; that
+ * log keeps its `scheduled_for` instant and still belongs to the day it was due.
+ * Returning both means a recorded dose never vanishes from the day it happened
+ * just because there was no recurring time attached to it.
+ */
+export const unscheduledLogsForDate = (
+    logs: MedicationLog[],
+    date: string,
+): MedicationLog[] =>
+    logs
+        .filter(log => {
+            if (log.schedule_id != null) return false;
+            const instant = log.taken_at ?? log.scheduled_for;
+            return instant != null && isoDate(new Date(instant)) === date;
+        })
+        .sort((a, b) =>
+            (b.taken_at ?? b.scheduled_for ?? '').localeCompare(a.taken_at ?? a.scheduled_for ?? ''));
+
 export const ADHERENCE_WINDOW_DAYS = 30;
 
 /** Taken / (taken + skipped + missed) over the last `days` days. */

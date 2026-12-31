@@ -20,11 +20,12 @@ const DOSE_POINTS: Record<DoseStatus, number | null> = {
     pending: null,
 };
 
-/** How well today's scheduled doses were handled, or null if none were due. */
-export const doseScore = (doses: DueDose[]): number | null => {
+/** How well today's doses were handled, or null if none were due or taken. */
+export const doseScore = (doses: DueDose[], adHocTaken = 0): number | null => {
     const points = doses
         .map(dose => DOSE_POINTS[dose.status])
         .filter((value): value is number => value != null);
+    for (let index = 0; index < adHocTaken; index += 1) points.push(DOSE_POINTS.taken!);
     if (points.length === 0) return null;
     return Math.round(points.reduce((sum, value) => sum + value, 0) / points.length);
 };
@@ -41,9 +42,10 @@ export const healthScoreFor = (
     doses: DueDose[],
     painToday: PainEntry[],
     adherence: number | null,
+    adHocTaken = 0,
 ): number => {
     const values = [
-        doseScore(doses),
+        doseScore(doses, adHocTaken),
         painScore(painToday),
         adherence == null ? null : Math.round(adherence * 100),
     ].filter((value): value is number => value != null);

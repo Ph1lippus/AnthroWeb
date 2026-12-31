@@ -361,6 +361,8 @@ export const parseFoodPaste = (text: string): ParsedFoodRow[] => {
         // Markdown separator row: |---|---|
         if (/^\|?\s*:?-{2,}/.test(line)) continue;
         if (/^\|?\s*:?-+/.test(line) && line.includes('-')) continue;
+        // Skip header row
+        if (line.toLowerCase().includes('name') && line.toLowerCase().includes('kcal')) continue;
 
         const mealHit = mealFromLine(line);
         if (mealHit) {

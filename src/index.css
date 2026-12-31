@@ -17672,6 +17672,8 @@ body.topbar-visible .ambient-bar { top: 36px; }
 }
 .health-pain-list--history { max-height: 20rem; overflow-y: auto; }
 
+.health-taken-now { margin-top: 0.6rem; display: flex; flex-direction: column; gap: 0.35rem; }
+.health-taken-now-title { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
 .health-doses { list-style: none; display: flex; flex-direction: column; gap: 0.4rem; }
 .health-dose {
   display: flex;

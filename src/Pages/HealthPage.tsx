@@ -8,15 +8,18 @@ import ScoreCard from '../Components/DailyLog/ScoreCard';
 import type { BreakdownChip, BreakdownGroup } from '../Components/DailyLog/BreakdownPanel';
 import { useHealth } from '../hooks/useHealth';
 import { useConfirmModal } from '../hooks/useConfirmModal';
+import { useNotice } from '../Components/Feedback/useNotice';
 import {
-    deleteMedication, deleteMedicationSchedule, deletePainEntry, markDose,
-    saveMedication, saveMedicationSchedule, savePainEntry,
+    deleteMedication, deleteMedicationLog, deleteMedicationSchedule, deletePainEntry,
+    markDose, saveMedication, saveMedicationSchedule, savePainEntry,
 } from '../services/healthService';
 import type {
     Medication, MedicationKind, PainDepth, PainEntry,
 } from '../services/healthService';
 import { PAIN_TYPES } from '../services/healthService';
-import { adherenceRate, ADHERENCE_WINDOW_DAYS, dueDosesForDate } from '../utils/health';
+import {
+    adherenceRate, ADHERENCE_WINDOW_DAYS, dueDosesForDate, unscheduledLogsForDate,
+} from '../utils/health';
 import type { DoseStatus } from '../utils/health';
 import { healthScoreFor } from '../utils/healthScore';
 import { BODY_REGIONS, regionLabel } from '../utils/bodyMap';
@@ -94,10 +97,13 @@ const HealthPage: React.FC = () => {
     const today = todayString();
     const queryClient = useQueryClient();
     const { showConfirm } = useConfirmModal();
+    const { notify } = useNotice();
     const { medications, schedules, logs, pain, isLoading } = useHealth();
     const [busy, setBusy] = useState(false);
 
     const [medDraft, setMedDraft] = useState<Medication>(blankMedication());
+    const [medScheduleTime, setMedScheduleTime] = useState('');
+    const [medScheduleDays, setMedScheduleDays] = useState<number[]>([1, 2, 3, 4, 5, 6, 7]);
     const [scheduleTime, setScheduleTime] = useState<Record<string, string>>({});
     const [scheduleDays, setScheduleDays] = useState<Record<string, number[]>>({});
 
@@ -112,6 +118,16 @@ const HealthPage: React.FC = () => {
         [medications, schedules, logs, today],
     );
 
+    const unscheduledToday = useMemo(
+        () => unscheduledLogsForDate(logs, today),
+        [logs, today],
+    );
+
+    const medNameById = useMemo(
+        () => new Map(medications.map(medication => [medication.id, medication.name])),
+        [medications],
+    );
+
     const painToday = useMemo(
         () => pain.filter(entry => entry.pain_date === today),
         [pain, today],
@@ -123,19 +139,32 @@ const HealthPage: React.FC = () => {
     );
 
     const score = useMemo(
-        () => healthScoreFor(doses, painToday, adherence),
-        [doses, painToday, adherence],
+        () => healthScoreFor(
+            doses, painToday, adherence,
+            unscheduledToday.filter(log => log.status === 'taken').length,
+        ),
+        [doses, painToday, adherence, unscheduledToday],
     );
 
     const groups = useMemo<BreakdownGroup[]>(() => {
-        const doseChips: BreakdownChip[] = doses.map(dose => ({
-            key: `${dose.schedule.id}-${dose.dueIso}`,
-            label: `${clock(dose.dueAt)} ${dose.medication.name}`,
-            value: STATUS_LABEL[dose.status],
-            tone: dose.status === 'pending' ? 'missing' : 'value',
-            color: statusColor(dose.status),
-        }));
-        const handled = doses.filter(dose => dose.status !== 'pending').length;
+        const doseChips: BreakdownChip[] = [
+            ...doses.map(dose => ({
+                key: `${dose.schedule.id}-${dose.dueIso}`,
+                label: `${clock(dose.dueAt)} ${dose.medication.name}`,
+                value: STATUS_LABEL[dose.status],
+                tone: dose.status === 'pending' ? 'missing' : 'value',
+                color: statusColor(dose.status),
+            })),
+            ...unscheduledToday.map(log => ({
+                key: `ad-hoc-${log.id ?? `${log.medication_id}-${log.taken_at ?? ''}`}`,
+                label: `${clock(new Date(log.taken_at ?? log.scheduled_for ?? `${today}T00:00:00`))} ${medNameById.get(log.medication_id) ?? 'Medication'}`,
+                value: STATUS_LABEL[log.status],
+                tone: log.status === 'taken' ? 'value' : 'missing',
+                color: statusColor(log.status),
+            })),
+        ];
+        const handled = doses.filter(dose => dose.status !== 'pending').length
+            + unscheduledToday.length;
 
         const painChips: BreakdownChip[] = painToday.map(entry => ({
             key: entry.id ?? `${entry.pain_date}-${entry.pain_time ?? ''}-${entry.intensity}`,
@@ -149,7 +178,7 @@ const HealthPage: React.FC = () => {
             {
                 key: 'doses',
                 title: 'Doses',
-                count: `${handled}/${doses.length}`,
+                count: `${handled}/${doseChips.length}`,
                 chips: doseChips.length
                     ? doseChips
                     : [{ key: 'doses-none', label: 'No doses due', value: '-', tone: 'missing' }],
@@ -177,7 +206,7 @@ const HealthPage: React.FC = () => {
                     }],
             },
         ];
-    }, [doses, painToday, adherence]);
+    }, [doses, unscheduledToday, medNameById, painToday, adherence, today]);
 
     const dateLabel = useMemo(
         () => new Date(`${today}T00:00:00`).toLocaleDateString('en-US', {
@@ -227,6 +256,9 @@ const HealthPage: React.FC = () => {
                 doseUnit: dose.medication.dose_unit ?? null,
             });
             await refresh();
+            notify('success', `${dose.medication.name} marked ${status}.`);
+        } catch {
+            notify('error', `Could not mark ${dose.medication.name} as ${status}.`);
         } finally {
             setBusy(false);
         }
@@ -245,6 +277,23 @@ const HealthPage: React.FC = () => {
             });
             setAdHocId('');
             await refresh();
+            notify('success', `${medication.name} marked taken now.`);
+        } catch {
+            notify('error', `Could not mark ${medication.name} as taken.`);
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const removeAdHocLog = async (log: typeof unscheduledToday[number]) => {
+        if (!log.id) return;
+        setBusy(true);
+        try {
+            await deleteMedicationLog(log.id);
+            await refresh();
+            notify('info', 'Taken dose removed.');
+        } catch {
+            notify('error', 'Could not remove the taken dose.');
         } finally {
             setBusy(false);
         }
@@ -254,9 +303,23 @@ const HealthPage: React.FC = () => {
         if (!medDraft.name.trim() || busy) return;
         setBusy(true);
         try {
-            await saveMedication({ ...medDraft, name: medDraft.name.trim() });
+            const saved = await saveMedication({ ...medDraft, name: medDraft.name.trim() });
+            if (medScheduleTime && saved.id && medScheduleDays.length > 0) {
+                await saveMedicationSchedule({
+                    medication_id: saved.id,
+                    time_of_day: `${medScheduleTime}:00`,
+                    days_of_week: medScheduleDays,
+                });
+            }
             setMedDraft(blankMedication());
+            setMedScheduleTime('');
+            setMedScheduleDays([1, 2, 3, 4, 5, 6, 7]);
             await refresh();
+            notify('success', medScheduleTime
+                ? `${saved.name} saved with a schedule.`
+                : `${saved.name} saved.`);
+        } catch {
+            notify('error', 'Could not save the medication.');
         } finally {
             setBusy(false);
         }
@@ -278,9 +341,9 @@ const HealthPage: React.FC = () => {
     };
 
     const addSchedule = async (medication: Medication) => {
-        const time = scheduleTime[medication.id!] || '08:00';
+        const time = scheduleTime[medication.id!];
         const days = scheduleDays[medication.id!] ?? [1, 2, 3, 4, 5, 6, 7];
-        if (days.length === 0 || !medication.id) return;
+        if (!time || days.length === 0 || !medication.id) return;
         setBusy(true);
         try {
             await saveMedicationSchedule({
@@ -290,6 +353,9 @@ const HealthPage: React.FC = () => {
             });
             setScheduleTime(current => ({ ...current, [medication.id!]: '' }));
             await refresh();
+            notify('success', `Schedule added for ${medication.name}.`);
+        } catch {
+            notify('error', `Could not add a schedule for ${medication.name}.`);
         } finally {
             setBusy(false);
         }
@@ -729,11 +795,45 @@ const HealthPage: React.FC = () => {
                                             </div>
                                         </div>
 
+                                        <div className="health-schedule-form">
+                                            <div className="scored-input-wrap health-schedule-time-wrap">
+                                                <input
+                                                    id="med-schedule-time"
+                                                    type="time"
+                                                    className="scored-input"
+                                                    value={medScheduleTime}
+                                                    onChange={event => setMedScheduleTime(event.target.value)}
+                                                />
+                                                <label className="scored-input-label" htmlFor="med-schedule-time">
+                                                    Schedule time
+                                                </label>
+                                            </div>
+                                            <div className="health-days">
+                                                {WEEKDAYS.map(day => (
+                                                    <button
+                                                        key={day.value}
+                                                        type="button"
+                                                        className={`domain-chip domain-chip--sm${medScheduleDays.includes(day.value) ? ' domain-chip--on' : ''}`}
+                                                        aria-pressed={medScheduleDays.includes(day.value)}
+                                                        onClick={() => setMedScheduleDays(
+                                                            current => toggleDay(current, day.value),
+                                                        )}
+                                                    >
+                                                        {day.label}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        </div>
+
                                         <div className="domain-actions">
                                             <button
                                                 type="button"
                                                 className="btn-secondary"
-                                                onClick={() => setMedDraft(blankMedication())}
+                                                onClick={() => {
+                                                    setMedDraft(blankMedication());
+                                                    setMedScheduleTime('');
+                                                    setMedScheduleDays([1, 2, 3, 4, 5, 6, 7]);
+                                                }}
                                             >
                                                 Clear
                                             </button>
@@ -813,6 +913,57 @@ const HealthPage: React.FC = () => {
                                                     </li>
                                                 ))}
                                             </ul>
+                                        )}
+
+                                        {unscheduledToday.length > 0 && (
+                                            <div className="health-taken-now">
+                                                <span className="health-taken-now-title">
+                                                    Taken without a schedule today
+                                                </span>
+                                                <ul className="health-doses">
+                                                    {unscheduledToday.map(log => (
+                                                        <li
+                                                            key={log.id ?? `${log.medication_id}-${log.taken_at ?? ''}`}
+                                                            className={`health-dose health-dose--${log.status}`}
+                                                        >
+                                                            <div className="health-dose-time">
+                                                                {clock(new Date(
+                                                                    log.taken_at
+                                                                    ?? log.scheduled_for
+                                                                    ?? `${today}T00:00:00`,
+                                                                ))}
+                                                            </div>
+                                                            <div className="health-dose-main">
+                                                                <span>
+                                                                    {medNameById.get(log.medication_id) ?? 'Medication'}
+                                                                </span>
+                                                                <span>
+                                                                    {log.dose_amount != null
+                                                                        ? `${log.dose_amount} ${log.dose_unit ?? ''}`
+                                                                        : 'Ad-hoc dose'}
+                                                                </span>
+                                                            </div>
+                                                            <div className="health-dose-actions">
+                                                                <span className="domain-chip domain-chip--on">
+                                                                    <Check size={12} /> {STATUS_LABEL[log.status]}
+                                                                </span>
+                                                                {log.id && (
+                                                                    <button
+                                                                        type="button"
+                                                                        className="book-action-btn book-action-btn--danger"
+                                                                        disabled={busy}
+                                                                        onClick={() => void removeAdHocLog(log)}
+                                                                        data-tip="Remove taken dose"
+                                                                        aria-label="Remove taken dose"
+                                                                    >
+                                                                        <X size={12} />
+                                                                    </button>
+                                                                )}
+                                                            </div>
+                                                        </li>
+                                                    ))}
+                                                </ul>
+                                            </div>
                                         )}
                                     </div>
                                 </div>
@@ -918,7 +1069,7 @@ const HealthPage: React.FC = () => {
                                                                     type="button"
                                                                     className="btn-secondary"
                                                                     onClick={() => void addSchedule(medication)}
-                                                                    disabled={busy}
+                                                                    disabled={busy || !scheduleTime[medication.id!]}
                                                                 >
                                                                     Add time
                                                                 </button>
