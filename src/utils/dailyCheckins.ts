@@ -1,13 +1,9 @@
 import type { DailyLog } from '../services/dailyLogService';
 import { parseJournalDocument } from './journalContent';
+import { CHECKIN_HOURS } from './timeOfDay';
 import { readingIndex, readingsFromLog } from './wellbeing';
 
-const CHECKIN_HOURS = {
-    morning: 6,
-    afternoon: 13,
-    evening: 19,
-    lateDay: 22,
-} as const;
+export { CHECKIN_HOURS };
 
 export interface DailyCheckin {
     label: string;

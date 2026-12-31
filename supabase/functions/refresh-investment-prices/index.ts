@@ -3,12 +3,13 @@
  *
  * Called either by the signed-in app (refresh button / once per day on open) or
  * by the weekday scheduler with `x-cron-secret`. Reads distinct auto symbols,
- * fetches the latest daily close from Yahoo Finance, and inserts new rows into
- * `investment_prices` with ON CONFLICT DO NOTHING: history is append-only and a
- * retry on the same day is a no-op.
+ * fetches the latest finalized regular-session close from Yahoo Finance, and
+ * inserts new rows into `investment_prices` with ON CONFLICT DO NOTHING: history
+ * is append-only and a retry on the same day is a no-op. Symbols whose regular
+ * session has not closed yet are reported as `pending` instead of written.
  */
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.8';
-import { CORS_HEADERS, fetchDailyClose } from '../_shared/yahoo.ts';
+import { CORS_HEADERS, MarketNotClosedError, fetchDailyClose } from '../_shared/yahoo.ts';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -25,6 +26,9 @@ Deno.serve(async (req: Request) => {
     const cronSecret = Deno.env.get('CRON_SECRET');
     const providedSecret = req.headers.get('x-cron-secret');
     const isScheduled = !!cronSecret && providedSecret === cronSecret;
+    if (!isScheduled && !cronSecret && providedSecret) {
+        return json({ error: 'CRON_SECRET is not configured on the Edge Function' }, 503);
+    }
 
     let userId: string | null = null;
     if (!isScheduled) {
@@ -61,6 +65,7 @@ Deno.serve(async (req: Request) => {
 
     const quotes = new Map<string, Awaited<ReturnType<typeof fetchDailyClose>>>();
     const failed: string[] = [];
+    const pending: string[] = [];
     const list = [...symbols.entries()];
     for (let i = 0; i < list.length; i += 4) {
         const batch = list.slice(i, i + 4);
@@ -70,6 +75,7 @@ Deno.serve(async (req: Request) => {
         results.forEach((result, index) => {
             const [symbol] = batch[index];
             if (result.status === 'fulfilled') quotes.set(symbol, result.value);
+            else if (result.reason instanceof MarketNotClosedError) pending.push(symbol);
             else failed.push(symbol);
         });
     }
@@ -100,12 +106,13 @@ Deno.serve(async (req: Request) => {
         const { data: inserted, error } = await admin
             .from('investment_prices')
             .upsert([...unique.values()], {
-                onConflict: 'user_id,symbol,price_date'
+                onConflict: 'user_id,symbol,price_date',
+                ignoreDuplicates: true,
             })
             .select('id');
         if (error) return json({ error: error.message }, 500);
         updated = inserted?.length ?? 0;
     }
 
-    return json({ updated, symbols: symbols.size, failed });
+    return json({ updated, symbols: symbols.size, failed, pending });
 });

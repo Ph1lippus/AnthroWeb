@@ -22,6 +22,14 @@ export interface DailyClose {
     currency: string;
 }
 
+/** Yahoo has not published a finalized regular-session close for this symbol yet. */
+export class MarketNotClosedError extends Error {
+    constructor(symbol: string) {
+        super(`Regular session has not closed yet for ${symbol}`);
+        this.name = 'MarketNotClosedError';
+    }
+}
+
 /** Search symbols by company/index name or ticker. */
 export const searchSymbols = async (query: string): Promise<YahooQuote[]> => {
     const url = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(query)}&quotesCount=15&newsCount=0`;
@@ -69,7 +77,16 @@ const normalizeQuote = (close: number, rawCurrency: string | undefined, fallback
     };
 };
 
-/** Latest available daily close for one Yahoo symbol, plus its trading date. */
+/**
+ * Latest finalized regular-session daily close for one Yahoo symbol, plus its
+ * trading date in the exchange's local calendar.
+ *
+ * Yahoo's last `1d` bar is the in-progress session while an exchange is open,
+ * and `fulldayPrice` can include extended-hours trades. Only accept bars no
+ * newer than the last regular trade (`regularMarketTime`), and require today's
+ * regular session (`currentTradingPeriod.regular.end`) to have finished before
+ * accepting a bar dated today.
+ */
 export const fetchDailyClose = async (
     symbol: string,
     fallbackCurrency: string,
@@ -83,7 +100,15 @@ export const fetchDailyClose = async (
     const body = await response.json() as {
         chart?: {
             result?: Array<{
-                meta?: { currency?: string; symbol?: string };
+                meta?: {
+                    currency?: string;
+                    symbol?: string;
+                    gmtoffset?: number;
+                    regularMarketTime?: number;
+                    currentTradingPeriod?: {
+                        regular?: { end?: number; gmtoffset?: number };
+                    };
+                };
                 timestamp?: number[];
                 indicators?: { quote?: Array<{ close?: Array<number | null> }> };
             }> | null;
@@ -95,6 +120,17 @@ export const fetchDailyClose = async (
         throw new Error(body.chart?.error?.description ?? 'No quote found');
     }
 
+    const meta = result.meta;
+    const gmtoffset = meta?.gmtoffset ?? meta?.currentTradingPeriod?.regular?.gmtoffset ?? 0;
+    const offsetMs = gmtoffset * 1000;
+    const nowSec = Math.floor(Date.now() / 1000);
+    const localToday = new Date(Date.now() + offsetMs).toISOString().slice(0, 10);
+    const regularEnd = meta?.currentTradingPeriod?.regular?.end;
+    const regularMarketTime = meta?.regularMarketTime;
+    const lastRegularDate = regularMarketTime == null
+        ? localToday
+        : new Date(regularMarketTime * 1000 + offsetMs).toISOString().slice(0, 10);
+
     const timestamps = result.timestamp ?? [];
     const closes = result.indicators?.quote?.[0]?.close ?? [];
     let latest: DailyClose | null = null;
@@ -102,9 +138,11 @@ export const fetchDailyClose = async (
         const close = closes[i];
         const stamp = timestamps[i];
         if (close == null || !Number.isFinite(close) || close <= 0 || stamp == null) continue;
-        const price_date = new Date(stamp * 1000).toISOString().slice(0, 10);
+        const price_date = new Date(stamp * 1000 + offsetMs).toISOString().slice(0, 10);
+        if (price_date > lastRegularDate || price_date > localToday) continue;
+        if (price_date === localToday && (regularEnd == null || regularEnd > nowSec)) continue;
         if (!latest || price_date > latest.price_date) {
-            const normalized = normalizeQuote(close, result.meta?.currency, fallbackCurrency);
+            const normalized = normalizeQuote(close, meta?.currency, fallbackCurrency);
             latest = {
                 symbol,
                 price_date,
@@ -113,6 +151,6 @@ export const fetchDailyClose = async (
             };
         }
     }
-    if (!latest) throw new Error('No recent close available');
+    if (!latest) throw new MarketNotClosedError(symbol);
     return latest;
 };

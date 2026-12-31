@@ -15,6 +15,7 @@ import type {
     WellbeingReadings,
     WellbeingSlot,
 } from '../../utils/wellbeing';
+import { timeOfDayForHour } from '../../utils/timeOfDay';
 
 interface WellbeingScaleProps {
     factor: WellbeingFactorKey;
@@ -83,12 +84,13 @@ const SLOT_ICONS: Record<WellbeingSlot, typeof Sunrise> = {
  *
  * A slot selector rather than twenty-one scales at once. The rail is narrow and
  * would otherwise be three screens tall, and the time of day is already the
- * question -- you do not rate the afternoon in the morning. Each tab keeps its
- * own seven answers -- mood plus the six factors -- so switching is a view change
- * rather than a write.
+ * question -- the tab opens on the current check-in slot, so rating at 10pm
+ * starts in the evening rather than the morning. Each tab keeps its own seven
+ * answers -- mood plus the six factors -- so switching is a view change rather
+ * than a write.
  */
 const WellbeingPanel: React.FC<WellbeingPanelProps> = ({ readings, onChange }) => {
-    const [slot, setSlot] = useState<WellbeingSlot>('morning');
+    const [slot, setSlot] = useState<WellbeingSlot>(() => timeOfDayForHour(new Date().getHours()));
     const current = readingFor({ wellbeing_readings: readings }, slot);
     const score = readingIndex(current);
     const slotDefinition = WELLBEING_SLOTS.find(entry => entry.key === slot)!;

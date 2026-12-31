@@ -23,11 +23,21 @@ const wellbeing = {
     readingsFromLog: log => log?.wellbeing_readings ?? {},
     readingIndex: reading => reading && Object.values(reading).some(value => value != null) ? 5 : null,
 };
+const timeOfDaySource = ts.transpileModule(readFileSync('src/utils/timeOfDay.ts', 'utf8'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS },
+}).outputText;
+const timeOfDayMod = { exports: {} };
+new Function('module', 'exports', timeOfDaySource)(timeOfDayMod, timeOfDayMod.exports);
+
 const mod = { exports: {} };
 new Function('module', 'exports', 'require', source)(
     mod,
     mod.exports,
-    path => path === './journalContent' ? { parseJournalDocument } : wellbeing,
+    path => path === './journalContent'
+        ? { parseJournalDocument }
+        : path === './timeOfDay'
+            ? timeOfDayMod.exports
+            : wellbeing,
 );
 const { dailyCheckinsFor } = mod.exports;
 

@@ -2,7 +2,8 @@ name: Refresh investment prices
 
 on:
   schedule:
-    # After European market close (CET/CEST) and after US market close.
+    # GitHub Actions cron is UTC: 17:30 UTC = 18:30 CET / 19:30 CEST (after
+    # European close), 22:00 UTC = 23:00 CET / 00:00 CEST (after US close).
     - cron: '30 17 * * 1-5'
     - cron: '0 22 * * 1-5'
   workflow_dispatch:
@@ -14,9 +15,14 @@ jobs:
       - name: Fetch latest closes
         env:
           SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          # Must match the CRON_SECRET configured in Supabase Edge Functions secrets.
           CRON_SECRET: ${{ secrets.CRON_SECRET }}
         run: |
-          curl --fail --show-error --silent --max-time 120 \
+          if [ -z "$SUPABASE_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "::error::Missing SUPABASE_URL (GitHub secret VITE_SUPABASE_URL) or CRON_SECRET GitHub secret" >&2
+            exit 1
+          fi
+          curl --fail-with-body --show-error --silent --max-time 120 \
             -X POST "$SUPABASE_URL/functions/v1/refresh-investment-prices" \
             -H "x-cron-secret: $CRON_SECRET" \
             -H "Content-Type: application/json"

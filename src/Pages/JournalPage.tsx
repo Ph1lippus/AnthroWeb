@@ -8,6 +8,8 @@ import type { DailyLog } from '../services/dailyLogService';
 import type { UserSettings } from '../services/profileService';
 import { Sparkles, Calendar, ChevronLeft, ChevronRight, CalendarCheck2, Eye, Lightbulb, RotateCw } from 'lucide-react';
 import { todayString, addDays, isDateString, formatDayLabel } from '../utils/dates';
+import { timeOfDayForHour } from '../utils/timeOfDay';
+import type { TimeOfDay } from '../utils/timeOfDay';
 import { journalHabitFor } from '../utils/journalHabit';
 import { useBootHold } from '../services/bootScreen';
 import { useDailyLogs } from '../hooks/useDailyLogs';
@@ -25,16 +27,38 @@ import {
 } from '../utils/topicAliases';
 import { topicLabelsForLog } from '../Components/MindCharts/graph';
 
-const JOURNAL_PROMPTS = [
-    'What is one thing you want to remember about today?',
-    'What gave you energy, and what drained it?',
-    'What is one small win you had today?',
-    'What has been on your mind that you have not said out loud?',
-    'What would make tomorrow feel a little easier?',
-    'What are you grateful for, even if today was difficult?',
-    'What did you learn about yourself today?',
-    'What can you let go of before the day ends?',
-];
+/** Writing prompts grouped by the same local-hour slots as the check-ins. */
+const JOURNAL_PROMPTS: Record<TimeOfDay, readonly string[]> = {
+    morning: [
+        'What is one thing you want to get done today, and why does it matter?',
+        'How did you sleep, and how does your body feel this morning?',
+        'What is one intention you want to carry into the day?',
+        'What are you looking forward to today?',
+        'What is one habit you want to protect today?',
+        'What would make today feel calm and focused from the start?',
+    ],
+    afternoon: [
+        'What has gone well so far today?',
+        'What is draining your energy right now, and what could recharge it?',
+        'What deserves your attention before the day winds down?',
+        'What is one small reset you can take this afternoon?',
+        'Which task are you avoiding, and what is the smallest first step?',
+        'Who or what has helped you today?',
+    ],
+    evening: [
+        'What is one thing you want to remember about today?',
+        'What gave you energy, and what drained it?',
+        'What is one small win you had today?',
+        'What has been on your mind that you have not said out loud?',
+        'What are you grateful for, even if today was difficult?',
+        'What can you let go of before the day ends?',
+        'What would make tomorrow feel a little easier?',
+        'What did you learn about yourself today?',
+    ],
+};
+
+const randomPromptIndex = (slot: TimeOfDay): number =>
+    Math.floor(Math.random() * JOURNAL_PROMPTS[slot].length);
 
 /**
  * The journal, laid out like the daily log.
@@ -77,8 +101,11 @@ const JournalPage: React.FC = () => {
      */
     const [wellbeing, setWellbeing] = useState<WellbeingReadings>({});
     const [focusMode, setFocusMode] = useState(false);
+    const [promptSlot, setPromptSlot] = useState<TimeOfDay>(
+        () => timeOfDayForHour(new Date().getHours()),
+    );
     const [promptIndex, setPromptIndex] = useState(
-        () => Math.floor(Math.random() * JOURNAL_PROMPTS.length),
+        () => randomPromptIndex(timeOfDayForHour(new Date().getHours())),
     );
 
     const aliases = useMemo(
@@ -122,41 +149,6 @@ const JournalPage: React.FC = () => {
         }, { replace: true });
     }, [setSearchParams]);
 
-    // const journalTips = [
-    //     "What's one thing you're grateful for today?",
-    //     "Describe a challenge you faced and how you handled it.",
-    //     "What did you learn about yourself today?",
-    //     "Write about a moment that made you smile.",
-    //     "What would you do differently tomorrow?",
-    //     "Describe your energy levels throughout the day.",
-    //     "What are you looking forward to tomorrow?",
-    //     "Did you stick to your habits? What helped or hindered you?",
-    //     "Write about your meals - what did you enjoy most?",
-    //     "How did your body feel today? Any aches, pains, or improvements?",
-    //     "What's one small win you had today?",
-    //     "Describe your sleep quality in detail.",
-    //     "Did you have any interesting dreams?",
-    //     "How did you manage stress today?",
-    //     "What's on your mind right now?",
-    //     "What would make today feel meaningful, even if it is small?",
-    //     "Which upcoming event deserves your best energy?",
-    //     "What is one habit you want to protect today?",
-    //     "What did your dreams seem to be telling you?",
-    //     "Where did your energy rise, and what caused it?",
-    //     "What boundary would make the rest of the day easier?",
-    //     "Which task are you avoiding, and what is the smallest first step?",
-    //     "Who helped you today, and how could you acknowledge it?",
-    //     "What friction kept repeating today?",
-    //     "What did you handle better than you would have last month?",
-    //     "What quote, idea, or conversation stayed with you?",
-    //     "What can you release before going to sleep?",
-    //     "What deserves gratitude even though it was difficult?",
-    //     "What should your future self remember about today?",
-    // ];
-
-    // const getRandomTip = () => journalTips[Math.floor(Math.random() * journalTips.length)];
-    // const [setRandomTip] = useState(getRandomTip);
-
     /**
      * Whether the day's breakdown is expanded.
      *
@@ -169,9 +161,17 @@ const JournalPage: React.FC = () => {
         () => typeof window === 'undefined' || window.matchMedia('(min-width: 768px)').matches,
     );
 
-    // const refreshTip = () => {
-    //     setRandomTip(getRandomTip());
-    // };
+    // Keep the prompt appropriate when the page stays open across a slot boundary.
+    useEffect(() => {
+        const timer = window.setInterval(() => {
+            const next = timeOfDayForHour(new Date().getHours());
+            if (next !== promptSlot) {
+                setPromptSlot(next);
+                setPromptIndex(randomPromptIndex(next));
+            }
+        }, 60_000);
+        return () => window.clearInterval(timer);
+    }, [promptSlot]);
 
     // Load user settings
     useEffect(() => {
@@ -584,23 +584,6 @@ const JournalPage: React.FC = () => {
                                             </button>
                                         )}
                                     </div>
-                                    {/* {showTips && (
-                                        <div className="journal-tip-card">
-                                            <Lightbulb className="journal-tip-icon" aria-hidden="true" />
-                                            <span className="journal-tip-text">{randomTip}</span>
-                                            <button type="button" onClick={refreshTip} className="journal-tip-refresh" aria-label="Another journal prompt" data-tip="Another prompt">
-                                                <RotateCw />
-                                            </button>
-                                            <button type="button" onClick={() => setShowTips(false)} className="journal-tip-close" aria-label="Dismiss tip">
-                                                <X />
-                                            </button>
-                                        </div>
-                                    )}
-                                    {!showTips && (
-                                        <button type="button" onClick={() => { setShowTips(true); refreshTip(); }} className="journal-show-tips">
-                                            <Lightbulb className="mr-1" />Show tip
-                                        </button>
-                                    )} */}
                                 </div>
                                 <div className="journal-top-bar__status">
                                     <button
@@ -623,14 +606,15 @@ const JournalPage: React.FC = () => {
                                 <Lightbulb size={15} aria-hidden="true" />
                                 <div>
                                     <span className="journal-prompt__label">Need a starting point?</span>
-                                    <p>{JOURNAL_PROMPTS[promptIndex]}</p>
+                                    <p>{JOURNAL_PROMPTS[promptSlot][promptIndex]}</p>
                                 </div>
                                 <button
                                     type="button"
                                     className="journal-prompt__refresh"
                                     onClick={() => setPromptIndex(index => {
-                                        const offset = 1 + Math.floor(Math.random() * (JOURNAL_PROMPTS.length - 1));
-                                        return (index + offset) % JOURNAL_PROMPTS.length;
+                                        const length = JOURNAL_PROMPTS[promptSlot].length;
+                                        const offset = 1 + Math.floor(Math.random() * (length - 1));
+                                        return (index + offset) % length;
                                     })}
                                     aria-label="Show another writing prompt"
                                     data-tip="Another prompt"
