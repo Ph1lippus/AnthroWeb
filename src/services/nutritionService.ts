@@ -111,16 +111,6 @@ export const getFoodEntries = async (date: string): Promise<FoodEntry[]> => {
     return (data ?? []) as FoodEntry[];
 };
 
-export const startBarcodeScan = async () => {
-    // Placeholder for native camera scanning; NutritionPage's file-upload path
-    // decodes barcodes from images with jsQR in the meantime.
-    if ('BarcodeDetector' in window) {
-        alert('BarcodeDetector API is available, but implementation needs more context.');
-    } else {
-        alert('BarcodeDetector API not supported in this browser.');
-    }
-};
-
 /**
  * Keep sparse rows sparse: an insert omits null/undefined optional columns so
  * the database default (NULL) applies instead of storing explicit null keys.

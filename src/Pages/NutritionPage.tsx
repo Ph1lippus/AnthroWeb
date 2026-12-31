@@ -6,10 +6,6 @@ import {
     ClipboardPaste, Minus, Plus, Trash2, X, Camera,
 } from 'lucide-react';
 import jsQR from 'jsqr';
-// import type { BarcodeScannerPlugin } from '@capacitor-community/barcode-scanner';
-// import { BarcodeScanner } from '@capacitor-community/barcode-scanner';
-//
-// const Scanner = BarcodeScanner as BarcodeScannerPlugin;
 import Title from '../Components/Title';
 import ConfirmModal from '../Components/ConfirmModal';
 import ScoreCard from '../Components/DailyLog/ScoreCard';
@@ -209,28 +205,33 @@ const NutritionPage: React.FC = () => {
                 video: { facingMode: 'environment' }
             });
             mediaStreamRef.current = stream;
-            if (videoRef.current) {
-                videoRef.current.srcObject = stream;
-                void videoRef.current.play();
-            }
 
             const formats = ['ean_13', 'ean_8', 'upc_a', 'upc_e', 'code_128', 'code_39', 'code_93', 'codabar', 'qr_code', 'data_matrix'];
             const detector = new (window as any).BarcodeDetector({ formats });
 
             const scanFrame = async () => {
-                if (!scanningRef.current || !videoRef.current) return;
-                try {
-                    if (videoRef.current.readyState === videoRef.current.HAVE_ENOUGH_DATA) {
-                        const results = await detector.detect(videoRef.current);
+                if (!scanningRef.current) return;
+                const video = videoRef.current;
+                // The scanner modal renders asynchronously, so the <video>
+                // element may not exist yet when the stream arrives (or the
+                // stream may arrive before the modal mounts). Attach it here,
+                // idempotently, so the preview shows up in either order.
+                if (video && mediaStreamRef.current && video.srcObject !== mediaStreamRef.current) {
+                    video.srcObject = mediaStreamRef.current;
+                    void video.play().catch(() => { /* muted + playsInline, so this should not reject */ });
+                }
+                if (video && video.readyState >= HTMLMediaElement.HAVE_ENOUGH_DATA) {
+                    try {
+                        const results = await detector.detect(video);
                         if (results && results.length > 0) {
                             const barcode = results[0].rawValue;
                             stopBarcodeScan();
                             await handleBarcode(barcode);
                             return;
                         }
+                    } catch (err) {
+                        // ignore frame detection errors during continuous scanning
                     }
-                } catch (err) {
-                    // ignore frame detection errors during continuous scanning
                 }
                 if (scanningRef.current) {
                     requestAnimationFrame(scanFrame);
@@ -251,8 +252,24 @@ const NutritionPage: React.FC = () => {
             mediaStreamRef.current.getTracks().forEach(track => track.stop());
             mediaStreamRef.current = null;
         }
+        if (videoRef.current) {
+            videoRef.current.srcObject = null;
+        }
         setScannerOpen(false);
     };
+
+    // Stop the camera if the page unmounts mid-scan (e.g. user navigates
+    // away while the scanner is open), otherwise the stream stays live and
+    // the camera indicator stays on.
+    useEffect(() => {
+        return () => {
+            scanningRef.current = false;
+            if (mediaStreamRef.current) {
+                mediaStreamRef.current.getTracks().forEach(track => track.stop());
+                mediaStreamRef.current = null;
+            }
+        };
+    }, []);
 
     const handleFileUpload = async (event: ChangeEvent<HTMLInputElement>) => {
         const file = event.target.files?.[0];

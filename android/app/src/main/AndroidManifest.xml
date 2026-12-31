@@ -50,4 +50,11 @@
          comment. A merger that cannot parse this file fails the whole release
          build, which is how this reached CI. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+
+    <!-- Camera for the nutrition page's live barcode scanner. `getUserMedia`
+         in the WebView asks Capacitor's bridge to launch the native runtime
+         permission prompt, but Android denies any request for a permission
+         that is not declared here, so without this line the camera preview
+         cannot open at all. -->
+    <uses-permission android:name="android.permission.CAMERA" />
 </manifest>
