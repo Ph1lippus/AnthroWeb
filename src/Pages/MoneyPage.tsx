@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-    ArrowDownLeft, ArrowUpRight, Landmark, PiggyBank, RefreshCw, Trash2, TrendingUp, X,
+    ArrowDownLeft, ArrowUpRight, RefreshCw, Trash2, X,
 } from 'lucide-react';
 import Title from '../Components/Title';
 import { useFinance } from '../hooks/useFinance';
@@ -473,9 +473,7 @@ const MoneyPage: React.FC = () => {
                                         <div className="daily-log-col">
                                             <div className="card puzzle-card">
                                                 <div className="card-header">
-                                                    <h3 className="card-title">
-                                                        <Landmark size={14} aria-hidden="true" /> Accounts
-                                                    </h3>
+                                                    <h3 className="card-title">Accounts</h3>
                                                     <span className="text-sm opacity-70 ml-2">
                                                         {activeAccounts.length}
                                                     </span>
@@ -527,9 +525,7 @@ const MoneyPage: React.FC = () => {
                                         <div className="daily-log-col">
                                             <div className="card puzzle-card">
                                                 <div className="card-header">
-                                                    <h3 className="card-title">
-                                                        <PiggyBank size={14} aria-hidden="true" /> Investments
-                                                    </h3>
+                                                    <h3 className="card-title">Investments</h3>
                                                     <button
                                                         type="button"
                                                         className="btn-secondary"
@@ -757,9 +753,7 @@ const MoneyPage: React.FC = () => {
                                         <div className="daily-log-col">
                                             <div className="card puzzle-card">
                                                 <div className="card-header">
-                                                    <h3 className="card-title">
-                                                        <TrendingUp size={14} aria-hidden="true" /> Holdings
-                                                    </h3>
+                                                    <h3 className="card-title">Holdings</h3>
                                                     <span className="text-sm opacity-70 ml-2">{holdings.length}</span>
                                                 </div>
                                                 <div className="card-body">

@@ -17848,7 +17848,8 @@ body.topbar-visible .ambient-bar { top: 36px; }
   color: var(--color-light);
   font-variant-numeric: tabular-nums;
 }
-.money-tabs-row { margin-bottom: 1rem; }
+/* .money-tabs-row is a grid item in .daily-log-main, whose 1rem gap already
+   separates it from the panel below -- an extra margin-bottom doubled the gap. */
 .money-account-list { list-style: none; display: flex; flex-direction: column; gap: 0.3rem; }
 .money-account-row {
   display: flex;
