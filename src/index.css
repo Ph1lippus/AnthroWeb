@@ -17152,6 +17152,18 @@ body.topbar-visible .ambient-bar { top: 36px; }
 @media (min-width: 1024px) {
   .ambient-bar { left:  12rem; }
 }
+/* Installed PWA with display_override: window-controls-overlay draws the OS
+   minimize/maximize/close buttons over the top-right corner of the viewport.
+   `titlebar-area-x` + `titlebar-area-width` mark where those buttons begin, so
+   reserving the remaining width on the right keeps the check-ins, weather and
+   next academic deadline to the left of them instead of underneath. Regular
+   browser tabs report display-mode: browser and get none of this padding. */
+@media (display-mode: window-controls-overlay) and (min-width: 1024px) {
+  .ambient-bar {
+    --wco-controls-width: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+    padding-right: calc(var(--wco-controls-width) + 0.75rem);
+  }
+}
 .ambient-bar-left,
 .ambient-bar-right {
   display: flex;
