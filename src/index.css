@@ -16666,47 +16666,14 @@ textarea.workout-session-notes {
   .daily-score-breakdown__inner > * { transition: none; }
 }
 /* ===========================================================================
-   APP-WIDE LOADING BAR
+   APP-WIDE LOADING STATE
 
-   One shared, centered loading bar replaces every per-page spinner. It is
-   rendered once at the app shell level (see `LoadingBarProvider`) and shows
-   whenever any query is fetching, any mutation is pending, or a manual load is
-   in flight. It sits just below the boot splash's `z-index` so it is covered
-   during startup, then floats above page content while pages load.
-
-   The track is 2px rounded with a `linear-gradient` + `scaleX` fill that eases
-   over a short window and holds at 100%, so slow loads stay legible without
-   looping. The bar fades away the moment the last load finishes.
+   There is no visual loader: nothing covers the page while a route or its
+   data loads, so the shell and the aurora background (`body::before`) stay
+   exactly as they are until content is ready. The only loading surface left
+   is `LoadingBar`'s screen-reader status announcement (see `.sr-only`),
+   rendered at the app shell level via `LoadingBarProvider`.
    ========================================================================== */
-
-.loader-bar {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    z-index: 9998;
-    padding: 0.35rem 1rem 0;
-    pointer-events: none;
-    box-sizing: border-box;
-}
-
-.loader-screen {
-    position: fixed;
-    inset: 0;
-    z-index: 9998;
-    background-color: #1a241a;
-    background-image: linear-gradient(180deg, #243225 0%, #1f2b20 58%, #1b261d 86%, #162019 100%);
-    background-size: cover;
-    background-position: center;
-    background-repeat: no-repeat;
-    pointer-events: none;
-}
-
-@media (min-width: 1024px) {
-    .loader-screen {
-        left:  12rem;
-    }
-}
 
 .vault-lock-screen {
   position: fixed;
