@@ -4,6 +4,7 @@ import {
     Check, ChevronLeft, ChevronRight, SkipForward, Trash2, X,
 } from 'lucide-react';
 import Title from '../Components/Title';
+import Tabs, { TabPanel } from '../Components/Tabs';
 import ScoreCard from '../Components/DailyLog/ScoreCard';
 import type { BreakdownChip, BreakdownGroup } from '../Components/DailyLog/BreakdownPanel';
 import { useHealth } from '../hooks/useHealth';
@@ -18,7 +19,7 @@ import type {
 } from '../services/healthService';
 import { PAIN_TYPES } from '../services/healthService';
 import {
-    adherenceRate, ADHERENCE_WINDOW_DAYS, dueDosesForDate, unscheduledLogsForDate,
+    adherenceRate, ADHERENCE_WINDOW_DAYS, dueDosesForDate, isoDate, unscheduledLogsForDate,
 } from '../utils/health';
 import type { DoseStatus } from '../utils/health';
 import { healthScoreFor } from '../utils/healthScore';
@@ -93,6 +94,22 @@ const blankPain = (): PainDraft => ({
 const clock = (date: Date): string =>
     date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
+/** Local date + time, so display order and sort order agree across time zones. */
+const localStamp = (date: Date): string =>
+    `${isoDate(date)}T${date.toTimeString().slice(0, 8)}`;
+
+type HistoryDose = {
+    key: string;
+    /** Present only for recorded doses; derived "missed" entries have no row to delete. */
+    logId?: string;
+    date: string;
+    time: string | null;
+    name: string;
+    dose: string | null;
+    status: DoseStatus;
+    sortKey: string;
+};
+
 const HealthPage: React.FC = () => {
     const today = todayString();
     const queryClient = useQueryClient();
@@ -112,6 +129,7 @@ const HealthPage: React.FC = () => {
 
     /** 0 is the seven days ending today; each arrow moves a whole week back. */
     const [historyWeek, setHistoryWeek] = useState(0);
+    const [historyTab, setHistoryTab] = useState<'meds' | 'pain'>('meds');
 
     const doses = useMemo(
         () => dueDosesForDate(medications, schedules, logs, today),
@@ -234,6 +252,55 @@ const HealthPage: React.FC = () => {
             .sort((a, b) => `${b.pain_date}${b.pain_time ?? ''}`.localeCompare(`${a.pain_date}${a.pain_time ?? ''}`)),
         [pain, historyDays],
     );
+
+    // Every recorded dose in the selected week (including now-inactive medications
+    // and ad-hoc doses), plus scheduled doses that went unlogged and are therefore
+    // missed. Missed is derived, never stored -- see utils/health.ts.
+    const historyDoses = useMemo<HistoryDose[]>(() => {
+        const days = new Set(historyDays);
+        const entries: HistoryDose[] = [];
+
+        for (const log of logs) {
+            const instant = log.scheduled_for ?? log.taken_at;
+            if (!instant) continue;
+            const at = new Date(instant);
+            if (Number.isNaN(at.getTime())) continue;
+            const date = isoDate(at);
+            if (!days.has(date)) continue;
+            entries.push({
+                key: `log-${log.id ?? `${log.medication_id}-${instant}`}`,
+                logId: log.id,
+                date,
+                time: clock(at),
+                name: medNameById.get(log.medication_id) ?? 'Medication',
+                dose: log.dose_amount != null
+                    ? `${log.dose_amount} ${log.dose_unit ?? ''}`
+                    : null,
+                status: log.status,
+                sortKey: localStamp(at),
+            });
+        }
+
+        for (const day of historyDays) {
+            for (const dose of dueDosesForDate(medications, schedules, logs, day)) {
+                if (dose.status !== 'missed') continue;
+                entries.push({
+                    key: `missed-${dose.schedule.id}-${dose.dueIso}`,
+                    date: day,
+                    time: clock(dose.dueAt),
+                    name: dose.medication.name,
+                    dose: dose.medication.dose_amount != null
+                        ? `${dose.medication.dose_amount} ${dose.medication.dose_unit ?? ''}`
+                        : null,
+                    status: 'missed',
+                    sortKey: localStamp(dose.dueAt),
+                });
+            }
+        }
+
+        return entries.sort((a, b) => b.sortKey.localeCompare(a.sortKey));
+    }, [historyDays, logs, medNameById, medications, schedules]);
+
     const historyLabel = useMemo(() => {
         const first = new Date(`${historyDays[0]}T00:00:00`);
         const last = new Date(`${historyDays[6]}T00:00:00`);
@@ -300,6 +367,20 @@ const HealthPage: React.FC = () => {
             notify('info', 'Taken dose removed.');
         } catch {
             notify('error', 'Could not remove the taken dose.');
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const removeHistoryDose = async (entry: HistoryDose) => {
+        if (!entry.logId || busy) return;
+        setBusy(true);
+        try {
+            await deleteMedicationLog(entry.logId);
+            await refresh();
+            notify('info', 'Dose removed.');
+        } catch {
+            notify('error', 'Could not remove the dose.');
         } finally {
             setBusy(false);
         }
@@ -442,6 +523,15 @@ const HealthPage: React.FC = () => {
 
                             <div className="card puzzle-card health-history-card">
                                 <div className="card-header">
+                                    <Tabs
+                                        tabs={[
+                                            { id: 'meds', label: 'Meds', badge: historyDoses.length },
+                                            { id: 'pain', label: 'Pain', badge: historyPain.length },
+                                        ]}
+                                        active={historyTab}
+                                        onChange={id => setHistoryTab(id as 'meds' | 'pain')}
+                                        label="Health history"
+                                    />
                                     <div className="health-week-nav">
                                         <button
                                             type="button"
@@ -472,6 +562,16 @@ const HealthPage: React.FC = () => {
                                             const peak = entries.length
                                                 ? Math.max(...entries.map(entry => entry.intensity))
                                                 : null;
+                                            const dayDoses = historyDoses.filter(entry => entry.date === day);
+                                            const taken = dayDoses.filter(entry => entry.status === 'taken').length;
+                                            const markLabel = historyTab === 'meds'
+                                                ? (dayDoses.length ? String(dayDoses.length) : '–')
+                                                : (peak != null ? String(peak) : '–');
+                                            const markColor = historyTab === 'meds'
+                                                ? (dayDoses.length
+                                                    ? getScoreColor(Math.round((taken / dayDoses.length) * 100))
+                                                    : undefined)
+                                                : (peak != null ? getScoreColor(100 - peak * 10) : undefined);
                                             const weekday = new Date(`${day}T00:00:00`)
                                                 .toLocaleDateString('en-US', { weekday: 'narrow' });
                                             return (
@@ -483,58 +583,104 @@ const HealthPage: React.FC = () => {
                                                     <span className="health-week-day__date">{day.slice(8)}</span>
                                                     <span
                                                         className="health-week-day__mark"
-                                                        style={peak != null ? { background: getScoreColor(100 - peak * 10) } : undefined}
+                                                        style={markColor ? { background: markColor } : undefined}
+                                                        data-tip={historyTab === 'meds' ? 'Doses' : 'Peak pain /10'}
                                                     >
-                                                        {peak ?? '–'}
+                                                        {markLabel}
                                                     </span>
                                                 </div>
                                             );
                                         })}
                                     </div>
 
-                                    {historyPain.length === 0 ? (
-                                        <p className="domain-empty">No pain logged in these seven days.</p>
-                                    ) : (
-                                        <ul className="health-pain-list health-pain-list--history">
-                                            {historyPain.map(entry => (
-                                                <li key={entry.id} className="health-pain">
-                                                    <div className="health-pain-head">
-                                                        <span className="health-pain-date">
-                                                            {entry.pain_date}
-                                                            {entry.pain_time ? ` ${entry.pain_time.slice(0, 5)}` : ''}
-                                                        </span>
-                                                        <span className="health-pain-intensity">
-                                                            {entry.intensity}/10
-                                                        </span>
-                                                        <button
-                                                            type="button"
-                                                            className="book-action-btn book-action-btn--danger"
-                                                            onClick={() => removePain(entry)}
-                                                            aria-label="Delete pain entry"
-                                                        >
-                                                            <Trash2 size={13} />
-                                                        </button>
-                                                    </div>
-                                                    <div className="domain-chips">
-                                                        {entry.regions.map(region => (
-                                                            <span key={region} className="domain-chip domain-chip--sm">
-                                                                {regionLabel(region)}
+                                    <TabPanel id="meds" hidden={historyTab !== 'meds'}>
+                                        {historyDoses.length === 0 ? (
+                                            <p className="domain-empty">No medication doses in these seven days.</p>
+                                        ) : (
+                                            <ul className="health-med-history-list">
+                                                {historyDoses.map(entry => (
+                                                    <li
+                                                        key={entry.key}
+                                                        className={`health-med-history-item health-med-history-item--${entry.status}`}
+                                                    >
+                                                        <div className="health-med-history-head">
+                                                            <span className="health-pain-date">
+                                                                {entry.date}
+                                                                {entry.time ? ` ${entry.time}` : ''}
                                                             </span>
-                                                        ))}
-                                                        {entry.types.map(type => (
-                                                            <span key={type} className="domain-chip domain-chip--sm">{type}</span>
-                                                        ))}
-                                                        {entry.depth && (
-                                                            <span className="domain-chip domain-chip--sm">{entry.depth}</span>
+                                                            <span
+                                                                className={`domain-chip domain-chip--sm health-history-status--${entry.status}`}
+                                                            >
+                                                                {STATUS_LABEL[entry.status]}
+                                                            </span>
+                                                            {entry.logId && (
+                                                                <button
+                                                                    type="button"
+                                                                    className="book-action-btn book-action-btn--danger"
+                                                                    disabled={busy}
+                                                                    onClick={() => void removeHistoryDose(entry)}
+                                                                    data-tip="Delete dose"
+                                                                    aria-label={`Delete ${entry.name} dose`}
+                                                                >
+                                                                    <Trash2 size={13} />
+                                                                </button>
+                                                            )}
+                                                        </div>
+                                                        <span className="health-med-history-name">{entry.name}</span>
+                                                        {entry.dose && (
+                                                            <span className="health-med-history-dose">{entry.dose}</span>
                                                         )}
-                                                    </div>
-                                                    {entry.description && (
-                                                        <p className="health-pain-note">{entry.description}</p>
-                                                    )}
-                                                </li>
-                                            ))}
-                                        </ul>
-                                    )}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
+                                    </TabPanel>
+
+                                    <TabPanel id="pain" hidden={historyTab !== 'pain'}>
+                                        {historyPain.length === 0 ? (
+                                            <p className="domain-empty">No pain logged in these seven days.</p>
+                                        ) : (
+                                            <ul className="health-pain-list health-pain-list--history">
+                                                {historyPain.map(entry => (
+                                                    <li key={entry.id} className="health-pain">
+                                                        <div className="health-pain-head">
+                                                            <span className="health-pain-date">
+                                                                {entry.pain_date}
+                                                                {entry.pain_time ? ` ${entry.pain_time.slice(0, 5)}` : ''}
+                                                            </span>
+                                                            <span className="health-pain-intensity">
+                                                                {entry.intensity}/10
+                                                            </span>
+                                                            <button
+                                                                type="button"
+                                                                className="book-action-btn book-action-btn--danger"
+                                                                onClick={() => removePain(entry)}
+                                                                aria-label="Delete pain entry"
+                                                            >
+                                                                <Trash2 size={13} />
+                                                            </button>
+                                                        </div>
+                                                        <div className="domain-chips">
+                                                            {entry.regions.map(region => (
+                                                                <span key={region} className="domain-chip domain-chip--sm">
+                                                                    {regionLabel(region)}
+                                                                </span>
+                                                            ))}
+                                                            {entry.types.map(type => (
+                                                                <span key={type} className="domain-chip domain-chip--sm">{type}</span>
+                                                            ))}
+                                                            {entry.depth && (
+                                                                <span className="domain-chip domain-chip--sm">{entry.depth}</span>
+                                                            )}
+                                                        </div>
+                                                        {entry.description && (
+                                                            <p className="health-pain-note">{entry.description}</p>
+                                                        )}
+                                                    </li>
+                                                ))}
+                                            </ul>
+                                        )}
+                                    </TabPanel>
                                 </div>
                             </div>
                         </div>

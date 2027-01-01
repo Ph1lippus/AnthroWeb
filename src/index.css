@@ -17670,7 +17670,43 @@ body.topbar-visible .ambient-bar { top: 36px; }
   font-variant-numeric: tabular-nums;
   background: rgba(255, 255, 255, 0.07);
 }
+.health-history-card .card-header {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+.health-history-card .card-header .tabs { align-self: flex-start; }
+.health-history-card .health-week-nav { align-self: center; margin-bottom: 0; }
+.health-history-card .tab-panel { gap: 0; }
 .health-pain-list--history { max-height: 20rem; overflow-y: auto; }
+.health-med-history-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  max-height: 20rem;
+  overflow-y: auto;
+}
+.health-med-history-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+.health-med-history-item--taken { border-color: rgba(23, 236, 101, 0.2); }
+.health-med-history-item--skipped { opacity: 0.65; }
+.health-med-history-item--missed { border-color: rgba(244, 63, 94, 0.2); }
+.health-med-history-head { display: flex; align-items: center; gap: 0.45rem; }
+.health-med-history-head .domain-chip { margin-left: auto; cursor: default; }
+.health-med-history-name { font-size: 0.82rem; font-weight: 600; color: var(--color-light); }
+.health-med-history-dose { font-size: 0.7rem; color: var(--text-muted); }
+.health-history-status--taken { color: var(--color-primary); border-color: rgba(23, 236, 101, 0.24); }
+.health-history-status--skipped { color: var(--text-muted); }
+.health-history-status--missed { color: var(--color-danger); border-color: rgba(244, 63, 94, 0.28); }
 
 .health-taken-now { margin-top: 0.6rem; display: flex; flex-direction: column; gap: 0.35rem; }
 .health-taken-now-title { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--text-muted); }
