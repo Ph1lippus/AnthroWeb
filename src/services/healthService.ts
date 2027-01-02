@@ -55,6 +55,11 @@ export interface MedicationLog {
     updated_at?: string;
 }
 
+export interface PainRegionIntensity {
+    label: string;
+    intensity: number;
+}
+
 export interface PainEntry {
     id?: string;
     user_id?: string;
@@ -63,6 +68,7 @@ export interface PainEntry {
     intensity: number;
     depth?: PainDepth | null;
     regions: string[];
+    region_intensities?: PainRegionIntensity[] | null;
     types: string[];
     duration_minutes?: number | null;
     triggers: string[];
@@ -147,6 +153,7 @@ export const markDose = async (input: {
     medicationId: string;
     scheduleId?: string | null;
     scheduledFor?: string | null;
+    takenAt?: string | null;
     status: DoseStatus;
     doseAmount?: number | null;
     doseUnit?: string | null;
@@ -160,7 +167,7 @@ export const markDose = async (input: {
         medication_id: input.medicationId,
         schedule_id: input.scheduleId ?? null,
         scheduled_for: input.scheduledFor ?? null,
-        taken_at: new Date().toISOString(),
+        taken_at: input.takenAt ?? new Date().toISOString(),
         status: input.status,
         dose_amount: input.doseAmount ?? null,
         dose_unit: input.doseUnit ?? null,

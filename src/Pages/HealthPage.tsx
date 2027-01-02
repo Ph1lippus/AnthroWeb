@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
-    Check, ChevronLeft, ChevronRight, SkipForward, Trash2, X,
+    Check, ChevronLeft, ChevronRight, Pencil, SkipForward, Trash2, X,
 } from 'lucide-react';
 import Title from '../Components/Title';
 import Tabs, { TabPanel } from '../Components/Tabs';
@@ -15,7 +15,7 @@ import {
     markDose, saveMedication, saveMedicationSchedule, savePainEntry,
 } from '../services/healthService';
 import type {
-    Medication, MedicationKind, PainDepth, PainEntry,
+    Medication, MedicationKind, MedicationSchedule, PainDepth, PainEntry, PainRegionIntensity,
 } from '../services/healthService';
 import { PAIN_TYPES } from '../services/healthService';
 import {
@@ -23,7 +23,7 @@ import {
 } from '../utils/health';
 import type { DoseStatus } from '../utils/health';
 import { healthScoreFor } from '../utils/healthScore';
-import { BODY_REGIONS, regionLabel } from '../utils/bodyMap';
+import { BODY_REGION_GROUPS, BODY_REGIONS, regionLabel } from '../utils/bodyMap';
 import { getScoreColor } from '../utils/dailyScoring';
 import { addDays, todayString } from '../utils/dates';
 import { queryKeys } from '../utils/queryKeys';
@@ -67,12 +67,13 @@ const blankMedication = (): Medication => ({
     is_active: true,
 });
 
+type PainRegionDraft = { label: string; intensity: number };
 type PainDraft = {
     date: string;
     time: string;
     intensity: number;
     depth: PainDepth | '';
-    regions: string[];
+    regions: PainRegionDraft[];
     types: string[];
     duration: string;
     triggers: string;
@@ -89,6 +90,16 @@ const blankPain = (): PainDraft => ({
     duration: '',
     triggers: '',
     description: '',
+});
+
+const blankAdHoc = () => ({
+    medicationId: '',
+    doseAmount: '' as string | number,
+    doseUnit: '',
+    date: todayString(),
+    time: new Date().toTimeString().slice(0, 5),
+    status: 'taken' as 'taken' | 'skipped',
+    note: '',
 });
 
 const clock = (date: Date): string =>
@@ -124,8 +135,16 @@ const HealthPage: React.FC = () => {
     const [scheduleTime, setScheduleTime] = useState<Record<string, string>>({});
     const [scheduleDays, setScheduleDays] = useState<Record<string, number[]>>({});
 
-    const [adHocId, setAdHocId] = useState('');
+    const [adHoc, setAdHoc] = useState(blankAdHoc());
+    const [medSearch, setMedSearch] = useState('');
+    const [scheduleMedId, setScheduleMedId] = useState('');
+    const [editingMedId, setEditingMedId] = useState<string | null>(null);
+    const [editingScheduleId, setEditingScheduleId] = useState<string | null>(null);
+    const [scheduleStart, setScheduleStart] = useState('');
+    const [scheduleEnd, setScheduleEnd] = useState('');
+    const [regionSearch, setRegionSearch] = useState('');
     const [painDraft, setPainDraft] = useState<PainDraft>(blankPain());
+    const [editingPainId, setEditingPainId] = useState<string | null>(null);
 
     /** 0 is the seven days ending today; each arrow moves a whole week back. */
     const [historyWeek, setHistoryWeek] = useState(0);
@@ -145,6 +164,30 @@ const HealthPage: React.FC = () => {
         () => new Map(medications.map(medication => [medication.id, medication.name])),
         [medications],
     );
+
+    const filteredMeds = useMemo(() => {
+        const q = medSearch.trim().toLowerCase();
+        if (!q) return medications;
+        return medications.filter(medication =>
+            medication.name.toLowerCase().includes(q)
+            || medication.kind.toLowerCase().includes(q)
+            || (medication.form ?? '').toLowerCase().includes(q));
+    }, [medications, medSearch]);
+
+    const scheduleMed = useMemo(
+        () => medications.find(med => med.id === (scheduleMedId || filteredMeds[0]?.id)) ?? filteredMeds[0] ?? null,
+        [medications, scheduleMedId, filteredMeds],
+    );
+
+    const filteredRegionGroups = useMemo(() => {
+        const q = regionSearch.trim().toLowerCase();
+        return BODY_REGION_GROUPS.map(group => ({
+            group,
+            regions: BODY_REGIONS.filter(region =>
+                region.group === group
+                && (!q || region.label.toLowerCase().includes(q) || region.id.includes(q.replace(/\s+/g, '_')))),
+        })).filter(entry => entry.regions.length > 0);
+    }, [regionSearch]);
 
     const painToday = useMemo(
         () => pain.filter(entry => entry.pain_date === today),
@@ -338,21 +381,27 @@ const HealthPage: React.FC = () => {
     };
 
     const logAdHoc = async () => {
-        const medication = medications.find(item => item.id === adHocId);
-        if (!medication?.id) return;
+        const medication = medications.find(item => item.id === adHoc.medicationId);
+        if (!medication?.id || busy) return;
+        const amount = adHoc.doseAmount === '' ? (medication.dose_amount ?? null) : Number(adHoc.doseAmount);
+        const takenAt = adHoc.date
+            ? new Date(`${adHoc.date}T${adHoc.time || '00:00'}:00`).toISOString()
+            : new Date().toISOString();
         setBusy(true);
         try {
             await markDose({
                 medicationId: medication.id,
-                status: 'taken',
-                doseAmount: medication.dose_amount ?? null,
-                doseUnit: medication.dose_unit ?? null,
+                takenAt,
+                status: adHoc.status,
+                doseAmount: Number.isFinite(amount as number) ? (amount as number) : null,
+                doseUnit: (adHoc.doseUnit || medication.dose_unit || null) as string | null,
+                note: adHoc.note.trim() || null,
             });
-            setAdHocId('');
+            setAdHoc(blankAdHoc());
             await refresh();
-            notify('success', `${medication.name} marked taken now.`);
+            notify('success', `${medication.name} logged.`);
         } catch {
-            notify('error', `Could not mark ${medication.name} as taken.`);
+            notify('error', `Could not log ${medication.name}.`);
         } finally {
             setBusy(false);
         }
@@ -388,10 +437,18 @@ const HealthPage: React.FC = () => {
 
     const submitMedication = async () => {
         if (!medDraft.name.trim() || busy) return;
+        if (medDraft.start_on && medDraft.end_on && medDraft.end_on < medDraft.start_on) {
+            notify('error', 'End date cannot be before start date.');
+            return;
+        }
         setBusy(true);
         try {
-            const saved = await saveMedication({ ...medDraft, name: medDraft.name.trim() });
-            if (medScheduleTime && saved.id && medScheduleDays.length > 0) {
+            const saved = await saveMedication({
+                ...medDraft,
+                id: editingMedId ?? medDraft.id,
+                name: medDraft.name.trim(),
+            });
+            if (!editingMedId && medScheduleTime && saved.id && medScheduleDays.length > 0) {
                 await saveMedicationSchedule({
                     medication_id: saved.id,
                     time_of_day: `${medScheduleTime}:00`,
@@ -399,10 +456,11 @@ const HealthPage: React.FC = () => {
                 });
             }
             setMedDraft(blankMedication());
+            setEditingMedId(null);
             setMedScheduleTime('');
             setMedScheduleDays([1, 2, 3, 4, 5, 6, 7]);
             await refresh();
-            notify('success', medScheduleTime
+            notify('success', !editingMedId && medScheduleTime
                 ? `${saved.name} saved with a schedule.`
                 : `${saved.name} saved.`);
         } catch {
@@ -410,6 +468,14 @@ const HealthPage: React.FC = () => {
         } finally {
             setBusy(false);
         }
+    };
+
+    const startEditMedication = (medication: Medication) => {
+        setEditingMedId(medication.id ?? null);
+        setMedDraft({ ...medication });
+        setMedScheduleTime('');
+        setMedScheduleDays([1, 2, 3, 4, 5, 6, 7]);
+        window.scrollTo?.({ top: 0, behavior: 'smooth' });
     };
 
     const removeMedication = (medication: Medication) => {
@@ -431,21 +497,45 @@ const HealthPage: React.FC = () => {
         const time = scheduleTime[medication.id!];
         const days = scheduleDays[medication.id!] ?? [1, 2, 3, 4, 5, 6, 7];
         if (!time || days.length === 0 || !medication.id) return;
+        if (scheduleStart && scheduleEnd && scheduleEnd < scheduleStart) {
+            notify('error', 'Schedule end date cannot be before start date.');
+            return;
+        }
         setBusy(true);
         try {
             await saveMedicationSchedule({
+                ...(editingScheduleId ? { id: editingScheduleId } : {}),
                 medication_id: medication.id,
                 time_of_day: `${time}:00`,
                 days_of_week: days,
+                starts_on: scheduleStart || null,
+                ends_on: scheduleEnd || null,
             });
             setScheduleTime(current => ({ ...current, [medication.id!]: '' }));
+            setEditingScheduleId(null);
+            setScheduleStart('');
+            setScheduleEnd('');
             await refresh();
-            notify('success', `Schedule added for ${medication.name}.`);
+            notify('success', editingScheduleId
+                ? `Schedule updated for ${medication.name}.`
+                : `Schedule added for ${medication.name}.`);
         } catch {
-            notify('error', `Could not add a schedule for ${medication.name}.`);
+            notify('error', editingScheduleId
+                ? `Could not update the schedule for ${medication.name}.`
+                : `Could not add a schedule for ${medication.name}.`);
         } finally {
             setBusy(false);
         }
+    };
+
+    const startEditSchedule = (schedule: MedicationSchedule) => {
+        if (!schedule.medication_id) return;
+        setScheduleMedId(schedule.medication_id);
+        setScheduleTime(current => ({ ...current, [schedule.medication_id]: schedule.time_of_day.slice(0, 5) }));
+        setScheduleDays(current => ({ ...current, [schedule.medication_id]: schedule.days_of_week }));
+        setScheduleStart(schedule.starts_on ?? '');
+        setScheduleEnd(schedule.ends_on ?? '');
+        setEditingScheduleId(schedule.id ?? null);
     };
 
     const removeSchedule = (id: string) => {
@@ -464,24 +554,63 @@ const HealthPage: React.FC = () => {
 
     const submitPain = async () => {
         if (busy) return;
+        if (!painDraft.date) {
+            notify('error', 'Choose a date for the pain entry.');
+            return;
+        }
+        if (painDraft.duration && (!Number.isFinite(Number(painDraft.duration)) || Number(painDraft.duration) < 0)) {
+            notify('error', 'Duration cannot be negative.');
+            return;
+        }
+        const regionIntensities = painDraft.regions;
+        const overallIntensity = regionIntensities.length
+            ? Math.max(painDraft.intensity, ...regionIntensities.map(region => region.intensity))
+            : painDraft.intensity;
         setBusy(true);
         try {
             await savePainEntry({
+                ...(editingPainId ? { id: editingPainId } : {}),
                 pain_date: painDraft.date,
                 pain_time: painDraft.time ? `${painDraft.time}:00` : null,
-                intensity: painDraft.intensity,
+                intensity: overallIntensity,
                 depth: painDraft.depth || null,
-                regions: painDraft.regions,
+                regions: regionIntensities.map(region => region.label),
+                region_intensities: regionIntensities,
                 types: painDraft.types,
                 duration_minutes: painDraft.duration ? Number(painDraft.duration) : null,
                 triggers: painDraft.triggers.split(',').map(value => value.trim()).filter(Boolean),
                 description: painDraft.description.trim() || null,
+                body_map: regionIntensities.length
+                    ? { version: 1, regions: regionIntensities }
+                    : null,
             });
             setPainDraft(blankPain());
+            setEditingPainId(null);
             await refresh();
         } finally {
             setBusy(false);
         }
+    };
+
+    const startEditPain = (entry: PainEntry) => {
+        const regionIntensities: PainRegionIntensity[] = Array.isArray(entry.region_intensities) && entry.region_intensities.length
+            ? entry.region_intensities
+            : Array.isArray((entry.body_map as any)?.regions)
+                ? ((entry.body_map as any).regions as PainRegionIntensity[])
+                : entry.regions.map(label => ({ label, intensity: entry.intensity }));
+        setEditingPainId(entry.id ?? null);
+        setPainDraft({
+            date: entry.pain_date,
+            time: entry.pain_time ? entry.pain_time.slice(0, 5) : '',
+            intensity: entry.intensity,
+            depth: entry.depth ?? '',
+            regions: regionIntensities,
+            types: [...entry.types],
+            duration: entry.duration_minutes != null ? String(entry.duration_minutes) : '',
+            triggers: entry.triggers.join(', '),
+            description: entry.description ?? '',
+        });
+        window.scrollTo?.({ top: 0, behavior: 'smooth' });
     };
 
     const removePain = (entry: PainEntry) => {
@@ -653,6 +782,15 @@ const HealthPage: React.FC = () => {
                                                             </span>
                                                             <button
                                                                 type="button"
+                                                                className="book-action-btn"
+                                                                onClick={() => startEditPain(entry)}
+                                                                data-tip="Edit pain entry"
+                                                                aria-label="Edit pain entry"
+                                                            >
+                                                                <Pencil size={13} />
+                                                            </button>
+                                                            <button
+                                                                type="button"
                                                                 className="book-action-btn book-action-btn--danger"
                                                                 onClick={() => removePain(entry)}
                                                                 aria-label="Delete pain entry"
@@ -673,6 +811,20 @@ const HealthPage: React.FC = () => {
                                                                 <span className="domain-chip domain-chip--sm">{entry.depth}</span>
                                                             )}
                                                         </div>
+                                                        {(() => {
+                                                            const fromColumn = Array.isArray(entry.region_intensities) && entry.region_intensities.length
+                                                                ? entry.region_intensities
+                                                                : Array.isArray((entry.body_map as any)?.regions)
+                                                                    ? ((entry.body_map as any).regions as PainRegionIntensity[])
+                                                                    : [];
+                                                            return fromColumn.length ? (
+                                                                <div className="health-region-intensity-history">
+                                                                    {fromColumn.map((r: PainRegionIntensity) => (
+                                                                        <span key={r.label} className="domain-chip domain-chip--sm">{r.label}: {r.intensity}/10</span>
+                                                                    ))}
+                                                                </div>
+                                                            ) : null;
+                                                        })()}
                                                         {entry.description && (
                                                             <p className="health-pain-note">{entry.description}</p>
                                                         )}
@@ -691,7 +843,7 @@ const HealthPage: React.FC = () => {
                                 <div className="daily-log-col" style={{ gridColumn: '1 / -1' }}>
                                     <div className="card puzzle-card">
                                         <div className="card-header">
-                                            <h3 className="card-title">Log pain</h3>
+                                            <h3 className="card-title">{editingPainId ? 'Edit pain entry' : 'Log pain'}</h3>
                                         </div>
                                         <div className="card-body">
                                             <div className="grid grid-cols-2 gap-4">
@@ -732,7 +884,7 @@ const HealthPage: React.FC = () => {
                                                         placeholder=" "
                                                     />
                                                     <label className="scored-input-label">
-                                                        Intensity<span className="scored-input-goal-inline">/10</span>
+                                                        Overall intensity<span className="scored-input-goal-inline">/10</span>
                                                     </label>
                                                 </div>
                                                 <div className="scored-input-wrap">
@@ -768,22 +920,72 @@ const HealthPage: React.FC = () => {
                                             </div>
 
                                             <div className="domain-picker">
-                                                <span className="form-label">Regions</span>
-                                                <div className="domain-chips">
-                                                    {BODY_REGIONS.map(region => (
-                                                        <button
-                                                            key={region.id}
-                                                            type="button"
-                                                            className={`domain-chip${painDraft.regions.includes(region.label) ? ' domain-chip--on' : ''}`}
-                                                            onClick={() => setPainDraft({
-                                                                ...painDraft,
-                                                                regions: toggleList(painDraft.regions, region.label),
-                                                            })}
-                                                        >
-                                                            {region.label}
-                                                        </button>
+                                                <span className="form-label">Regions (select & set intensity)</span>
+                                                <div className="scored-input-wrap" style={{ marginBottom: '0.5rem' }}>
+                                                    <input
+                                                        className="scored-input"
+                                                        value={regionSearch}
+                                                        onChange={event => setRegionSearch(event.target.value)}
+                                                        placeholder=" "
+                                                    />
+                                                    <label className="scored-input-label">Search regions (e.g. jaw)</label>
+                                                </div>
+                                                <div className="health-region-groups">
+                                                    {filteredRegionGroups.map(({ group, regions }) => (
+                                                        <div key={group} className="health-region-group">
+                                                            <span className="health-region-group__title">{group}</span>
+                                                            <div className="domain-chips">
+                                                                {regions.map(region => {
+                                                                    const selected = painDraft.regions.some(item => item.label === region.label);
+                                                                    return (
+                                                                        <button
+                                                                            key={region.id}
+                                                                            type="button"
+                                                                            className={`domain-chip${selected ? ' domain-chip--on' : ''}`}
+                                                                            onClick={() => setPainDraft(current => {
+                                                                                const exists = current.regions.some(item => item.label === region.label);
+                                                                                return {
+                                                                                    ...current,
+                                                                                    regions: exists
+                                                                                        ? current.regions.filter(item => item.label !== region.label)
+                                                                                        : [...current.regions, { label: region.label, intensity: current.intensity }],
+                                                                                };
+                                                                            })}
+                                                                        >
+                                                                            {region.label}
+                                                                        </button>
+                                                                    );
+                                                                })}
+                                                            </div>
+                                                        </div>
                                                     ))}
                                                 </div>
+                                                {painDraft.regions.length > 0 && (
+                                                    <div className="health-region-intensities">
+                                                        <span className="form-label">Intensity per region</span>
+                                                        {painDraft.regions.map(region => (
+                                                            <div key={region.label} className="health-region-intensity-row">
+                                                                <span className="health-region-intensity-name">{region.label}</span>
+                                                                <input
+                                                                    type="range"
+                                                                    min={0}
+                                                                    max={10}
+                                                                    value={region.intensity}
+                                                                    onChange={event => {
+                                                                        const value = Number(event.target.value);
+                                                                        setPainDraft(current => ({
+                                                                            ...current,
+                                                                            regions: current.regions.map(item =>
+                                                                                item.label === region.label ? { ...item, intensity: value } : item),
+                                                                        }));
+                                                                    }}
+                                                                    aria-label={`${region.label} intensity`}
+                                                                />
+                                                                <span className="health-region-intensity-value">{region.intensity}/10</span>
+                                                            </div>
+                                                        ))}
+                                                    </div>
+                                                )}
                                             </div>
 
                                             <div className="domain-picker">
@@ -828,9 +1030,12 @@ const HealthPage: React.FC = () => {
                                                 <button
                                                     type="button"
                                                     className="btn-secondary"
-                                                    onClick={() => setPainDraft(blankPain())}
+                                                    onClick={() => {
+                                                        setPainDraft(blankPain());
+                                                        setEditingPainId(null);
+                                                    }}
                                                 >
-                                                    Clear
+                                                    {editingPainId ? 'Cancel edit' : 'Clear'}
                                                 </button>
                                                 <button
                                                     type="button"
@@ -838,7 +1043,7 @@ const HealthPage: React.FC = () => {
                                                     onClick={() => void submitPain()}
                                                     disabled={busy}
                                                 >
-                                                    Save entry
+                                                    {editingPainId ? 'Update entry' : 'Save entry'}
                                                 </button>
                                             </div>
                                         </div>
@@ -848,9 +1053,121 @@ const HealthPage: React.FC = () => {
 
                             {/* Right track: add, then what is due, then the records. */}
                             <div className="daily-log-habits daily-log-col">
+
+<div className="card puzzle-card">
+                                    <div className="card-header">
+                                        <h3 className="card-title">Log dose (no schedule)</h3>
+                                    </div>
+                                    <div className="card-body">
+                                        {medications.length === 0 ? (
+                                            <p className="domain-empty">
+                                                Add a medication or supplement first.
+                                            </p>
+                                        ) : (
+                                            <div className="health-adhoc-form">
+                                                <div className="scored-input-wrap">
+                                                    <select
+                                                        className="scored-input"
+                                                        value={adHoc.medicationId}
+                                                        onChange={event => {
+                                                            const id = event.target.value;
+                                                            const med = medications.find(item => item.id === id);
+                                                            setAdHoc(current => ({
+                                                                ...current,
+                                                                medicationId: id,
+                                                                doseAmount: med?.dose_amount ?? '',
+                                                                doseUnit: med?.dose_unit ?? '',
+                                                            }));
+                                                        }}
+                                                    >
+                                                        <option value="">Choose medication</option>
+                                                        {medications.filter(med => med.is_active).map(med => (
+                                                            <option key={med.id} value={med.id}>{med.name}</option>
+                                                        ))}
+                                                    </select>
+                                                    <label className="scored-input-label">Medication</label>
+                                                </div>
+                                                <div className="grid grid-cols-2 gap-4">
+                                                    <div className="scored-input-wrap">
+                                                        <input
+                                                            className="scored-input"
+                                                            type="number"
+                                                            min={0}
+                                                            step="any"
+                                                            value={adHoc.doseAmount}
+                                                            onChange={event => setAdHoc(current => ({ ...current, doseAmount: event.target.value === '' ? '' : Number(event.target.value) }))}
+                                                            placeholder=" "
+                                                        />
+                                                        <label className="scored-input-label">Amount</label>
+                                                    </div>
+                                                    <div className="scored-input-wrap">
+                                                        <input
+                                                            className="scored-input"
+                                                            value={adHoc.doseUnit}
+                                                            onChange={event => setAdHoc(current => ({ ...current, doseUnit: event.target.value }))}
+                                                            placeholder=" "
+                                                        />
+                                                        <label className="scored-input-label">Unit</label>
+                                                    </div>
+                                                </div>
+                                                <div className="grid grid-cols-2 gap-4">
+                                                    <div className="scored-input-wrap">
+                                                        <input
+                                                            type="date"
+                                                            className="scored-input"
+                                                            value={adHoc.date}
+                                                            onChange={event => setAdHoc(current => ({ ...current, date: event.target.value }))}
+                                                        />
+                                                        <label className="scored-input-label">Date</label>
+                                                    </div>
+                                                    <div className="scored-input-wrap">
+                                                        <input
+                                                            type="time"
+                                                            className="scored-input"
+                                                            value={adHoc.time}
+                                                            onChange={event => setAdHoc(current => ({ ...current, time: event.target.value }))}
+                                                        />
+                                                        <label className="scored-input-label">Time</label>
+                                                    </div>
+                                                </div>
+                                                <div className="scored-input-wrap">
+                                                    <select
+                                                        className="scored-input"
+                                                        value={adHoc.status}
+                                                        onChange={event => setAdHoc(current => ({ ...current, status: event.target.value as 'taken' | 'skipped' }))}
+                                                    >
+                                                        <option value="taken">Taken</option>
+                                                        <option value="skipped">Skipped</option>
+                                                    </select>
+                                                    <label className="scored-input-label">Status</label>
+                                                </div>
+                                                <div className="scored-input-wrap">
+                                                    <input
+                                                        className="scored-input"
+                                                        value={adHoc.note}
+                                                        onChange={event => setAdHoc(current => ({ ...current, note: event.target.value }))}
+                                                        placeholder=" "
+                                                    />
+                                                    <label className="scored-input-label">Note (optional)</label>
+                                                </div>
+                                                <div className="domain-actions">
+                                                    <button type="button" className="btn-secondary" onClick={() => setAdHoc(blankAdHoc())}>Clear</button>
+                                                    <button
+                                                        type="button"
+                                                        className="btn-primary"
+                                                        onClick={() => void logAdHoc()}
+                                                        disabled={!adHoc.medicationId || busy}
+                                                    >
+                                                        Log dose
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                </div>
                                 <div className="card puzzle-card">
                                     <div className="card-header">
-                                        <h3 className="card-title">Add medication</h3>
+                                        <h3 className="card-title">{editingMedId ? 'Edit medication' : 'Add medication'}</h3>
                                     </div>
                                     <div className="card-body">
                                         <div className="grid grid-cols-2 gap-4">
@@ -947,6 +1264,25 @@ const HealthPage: React.FC = () => {
                                             </div>
                                         </div>
 
+                                        <div className="scored-input-wrap">
+                                            <input
+                                                className="scored-input"
+                                                value={medDraft.notes ?? ''}
+                                                onChange={event => setMedDraft({ ...medDraft, notes: event.target.value })}
+                                                placeholder=" "
+                                            />
+                                            <label className="scored-input-label">Notes (optional)</label>
+                                        </div>
+
+                                        <label className="health-active-toggle">
+                                            <input
+                                                type="checkbox"
+                                                checked={medDraft.is_active}
+                                                onChange={event => setMedDraft({ ...medDraft, is_active: event.target.checked })}
+                                            />
+                                            Active medication
+                                        </label>
+
                                         <div className="health-schedule-form">
                                             <div className="scored-input-wrap health-schedule-time-wrap">
                                                 <input
@@ -983,11 +1319,12 @@ const HealthPage: React.FC = () => {
                                                 className="btn-secondary"
                                                 onClick={() => {
                                                     setMedDraft(blankMedication());
+                                                    setEditingMedId(null);
                                                     setMedScheduleTime('');
                                                     setMedScheduleDays([1, 2, 3, 4, 5, 6, 7]);
                                                 }}
                                             >
-                                                Clear
+                                                {editingMedId ? 'Cancel edit' : 'Clear'}
                                             </button>
                                             <button
                                                 type="button"
@@ -995,7 +1332,7 @@ const HealthPage: React.FC = () => {
                                                 onClick={() => void submitMedication()}
                                                 disabled={busy || !medDraft.name.trim()}
                                             >
-                                                Save
+                                                {editingMedId ? 'Update' : 'Save'}
                                             </button>
                                         </div>
                                     </div>
@@ -1122,6 +1459,138 @@ const HealthPage: React.FC = () => {
 
                                 <div className="card puzzle-card">
                                     <div className="card-header">
+                                        <h3 className="card-title">Schedule</h3>
+                                    </div>
+                                    <div className="card-body">
+                                        <div className="scored-input-wrap">
+                                            <input
+                                                className="scored-input"
+                                                value={medSearch}
+                                                onChange={event => setMedSearch(event.target.value)}
+                                                placeholder=" "
+                                            />
+                                            <label className="scored-input-label">Search saved meds/supplements</label>
+                                        </div>
+                                        {filteredMeds.length === 0 ? (
+                                            <p className="domain-empty">No medications match your search.</p>
+                                        ) : (
+                                            <>
+                                                <div className="scored-input-wrap">
+                                                    <select
+                                                        className="scored-input"
+                                                        value={scheduleMed?.id ?? ''}
+                                                        onChange={event => setScheduleMedId(event.target.value)}
+                                                    >
+                                                        {filteredMeds.map(med => (
+                                                            <option key={med.id} value={med.id}>{med.name} ({med.kind})</option>
+                                                        ))}
+                                                    </select>
+                                                    <label className="scored-input-label">Medication</label>
+                                                </div>
+                                                {scheduleMed?.id && (
+                                                    <div className="health-schedule-form">
+                                                        <div className="scored-input-wrap health-schedule-time-wrap">
+                                                            <input
+                                                                type="time"
+                                                                className="scored-input"
+                                                                value={scheduleTime[scheduleMed.id] ?? ''}
+                                                                onChange={event => setScheduleTime(current => ({ ...current, [scheduleMed.id!]: event.target.value }))}
+                                                            />
+                                                            <label className="scored-input-label">Dose time</label>
+                                                        </div>
+                                                        <div className="health-days">
+                                                            {WEEKDAYS.map(day => {
+                                                                const days = scheduleDays[scheduleMed.id!] ?? [1, 2, 3, 4, 5, 6, 7];
+                                                                return (
+                                                                    <button
+                                                                        key={day.value}
+                                                                        type="button"
+                                                                        className={`domain-chip domain-chip--sm${days.includes(day.value) ? ' domain-chip--on' : ''}`}
+                                                                        aria-pressed={days.includes(day.value)}
+                                                                        onClick={() => setScheduleDays(current => ({
+                                                                            ...current,
+                                                                            [scheduleMed.id!]: toggleDay(days, day.value),
+                                                                        }))}
+                                                                    >
+                                                                        {day.label}
+                                                                    </button>
+                                                                );
+                                                            })}
+                                                        </div>
+                                                        <div className="grid grid-cols-2 gap-4" style={{ width: '100%' }}>
+                                                            <div className="scored-input-wrap">
+                                                                <input
+                                                                    type="date"
+                                                                    className="scored-input"
+                                                                    value={scheduleStart}
+                                                                    onChange={event => setScheduleStart(event.target.value)}
+                                                                />
+                                                                <label className="scored-input-label">Start date</label>
+                                                            </div>
+                                                            <div className="scored-input-wrap">
+                                                                <input
+                                                                    type="date"
+                                                                    className="scored-input"
+                                                                    value={scheduleEnd}
+                                                                    onChange={event => setScheduleEnd(event.target.value)}
+                                                                />
+                                                                <label className="scored-input-label">End date</label>
+                                                            </div>
+                                                        </div>
+                                                        {editingScheduleId && (
+                                                            <button
+                                                                type="button"
+                                                                className="btn-secondary"
+                                                                onClick={() => {
+                                                                    setEditingScheduleId(null);
+                                                                    setScheduleTime(current => ({ ...current, [scheduleMed.id!]: '' }));
+                                                                    setScheduleStart('');
+                                                                    setScheduleEnd('');
+                                                                }}
+                                                            >
+                                                                Cancel edit
+                                                            </button>
+                                                        )}
+                                                        <button
+                                                            type="button"
+                                                            className="btn-primary"
+                                                            onClick={() => void addSchedule(scheduleMed)}
+                                                            disabled={busy || !scheduleTime[scheduleMed.id!]}
+                                                        >
+                                                            {editingScheduleId ? 'Save schedule' : 'Add schedule'}
+                                                        </button>
+                                                    </div>
+                                                )}
+                                                {scheduleMed?.id && (
+                                                    <ul className="health-schedules" style={{ marginTop: '0.6rem' }}>
+                                                        {schedules.filter(s => s.medication_id === scheduleMed.id).length === 0 && (
+                                                            <li className="domain-empty">No schedule yet for {scheduleMed.name}.</li>
+                                                        )}
+                                                        {schedules.filter(s => s.medication_id === scheduleMed.id).map(schedule => (
+                                                            <li key={schedule.id} className="health-schedule">
+                                                                <span className="health-schedule-time">{schedule.time_of_day.slice(0, 5)}</span>
+                                                                <span className="health-schedule-days">
+                                                                    {schedule.days_of_week.length === 7 ? 'Every day' : schedule.days_of_week.map(day => WEEKDAYS.find(item => item.value === day)?.label).join(' ')}
+                                                                    {schedule.starts_on ? ` from ${schedule.starts_on}` : ''}
+                                                                    {schedule.ends_on ? ` until ${schedule.ends_on}` : ''}
+                                                                </span>
+                                                                <button type="button" className="book-action-btn" onClick={() => startEditSchedule(schedule)} data-tip="Edit schedule" aria-label="Edit schedule">
+                                                                    <Pencil size={13} />
+                                                                </button>
+                                                                <button type="button" className="book-action-btn book-action-btn--danger" onClick={() => removeSchedule(schedule.id!)} aria-label="Remove schedule">
+                                                                    <X size={13} />
+                                                                </button>
+                                                            </li>
+                                                        ))}
+                                                    </ul>
+                                                )}
+                                            </>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="card puzzle-card">
+                                    <div className="card-header">
                                         <h3 className="card-title">Medications &amp; supplements</h3>
                                         <span className="text-sm opacity-70 ml-2">{medications.length}</span>
                                     </div>
@@ -1150,6 +1619,15 @@ const HealthPage: React.FC = () => {
                                                                         : 'No dose set'}
                                                                     {medication.is_active ? '' : ' · inactive'}
                                                                 </span>
+                                                                <button
+                                                                    type="button"
+                                                                    className="book-action-btn"
+                                                                    onClick={() => startEditMedication(medication)}
+                                                                    data-tip={`Edit ${medication.name}`}
+                                                                    aria-label={`Edit ${medication.name}`}
+                                                                >
+                                                                    <Pencil size={13} />
+                                                                </button>
                                                                 <button
                                                                     type="button"
                                                                     className="book-action-btn book-action-btn--danger"
@@ -1234,42 +1712,7 @@ const HealthPage: React.FC = () => {
                                     </div>
                                 </div>
 
-                                <div className="card puzzle-card">
-                                    <div className="card-header">
-                                        <h3 className="card-title">Ad-hoc dose</h3>
-                                    </div>
-                                    <div className="card-body">
-                                        {medications.length === 0 ? (
-                                            <p className="domain-empty">
-                                                Add a medication or supplement first.
-                                            </p>
-                                        ) : (
-                                            <div className="domain-inline-form">
-                                                <div className="scored-input-wrap domain-inline-field">
-                                                    <select
-                                                        className="scored-input"
-                                                        value={adHocId}
-                                                        onChange={event => setAdHocId(event.target.value)}
-                                                    >
-                                                        <option value="">Choose…</option>
-                                                        {medications.filter(med => med.is_active).map(med => (
-                                                            <option key={med.id} value={med.id}>{med.name}</option>
-                                                        ))}
-                                                    </select>
-                                                    <label className="scored-input-label">Medication</label>
-                                                </div>
-                                                <button
-                                                    type="button"
-                                                    className="btn-primary"
-                                                    onClick={() => void logAdHoc()}
-                                                    disabled={!adHocId || busy}
-                                                >
-                                                    Mark taken now
-                                                </button>
-                                            </div>
-                                        )}
-                                    </div>
-                                </div>
+                                
                             </div>
                         </div>
                     </div>

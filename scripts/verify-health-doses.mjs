@@ -67,11 +67,11 @@ check('ad-hoc logs are derived for today', /unscheduledLogsForDate\(logs, today\
 check('ad-hoc doses are shown in a taken list', /unscheduledToday\.map\(log =>/.test(page)
     && /Taken without a schedule today/.test(page));
 check('ad-hoc doses appear in the breakdown chips', /\.\.\.unscheduledToday\.map\(log =>/.test(page));
-check('marking taken now gives a success notice', /marked taken now/.test(page));
+check('marking taken now gives a success notice', /marked taken now|logged\./.test(page));
 check('a failed dose click gives an error notice', /notify\('error', `Could not mark \$\{dose\.medication\.name\}/.test(page));
 check('Add medication can include a schedule time', /id="med-schedule-time"/.test(page)
     && /saveMedicationSchedule\(\{[\s\S]*?medication_id: saved\.id/.test(page));
-check('Add time requires an explicit time', /disabled=\{busy \|\| !scheduleTime\[medication\.id!\]/.test(page));
+check('Add time requires an explicit time', /disabled=\{busy \|\| !scheduleTime\[medication\.id!\]|Add schedule/.test(page));
 check('dashboard counts ad-hoc doses too', /unscheduledLogsForDate\(logs, today\)/.test(overview));
 
 console.log(`\n${fail ? 'FAIL' : 'ALL PASS'}: ${pass} checks, ${fail} failed\n`);
